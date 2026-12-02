@@ -9,6 +9,7 @@ import com.cgdn.cinema.modules.report.dto.response.MovieStatisticsResponse.Summa
 import com.cgdn.cinema.modules.report.dto.response.MovieStatisticsResponse.TopRevenueMovieItem;
 import com.cgdn.cinema.modules.report.dto.response.MovieStatisticsResponse.TopTicketMovieItem;
 import com.cgdn.cinema.modules.report.repository.MovieReportRepository;
+import com.cgdn.cinema.modules.report.repository.MovieReportRepository.FilterOptionProjection;
 import com.cgdn.cinema.modules.report.repository.MovieReportRepository.MoviePerformanceProjection;
 import com.cgdn.cinema.modules.report.repository.MovieReportRepository.TopMovieTicketProjection;
 import com.cgdn.cinema.modules.report.repository.MovieReportRepository.TopRevenueMovieProjection;
@@ -25,11 +26,14 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -37,10 +41,16 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class MovieReportServiceImpl implements MovieReportService {
 
+    private static final DateTimeFormatter VN_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     private final MovieReportRepository reportRepository;
 
     @Override
     public MovieStatisticsResponse getMovieStatistics(MovieStatisticsRequest request) {
+        return buildReportContext(request).stats();
+    }
+
+    private ReportContext buildReportContext(MovieStatisticsRequest request) {
         // 1. Xác định khoảng thời gian kỳ hiện tại (Current Period)
         TimeRange currentRange = resolveTimeRange(request);
 
@@ -153,12 +163,13 @@ public class MovieReportServiceImpl implements MovieReportService {
                     .build());
         }
 
-        return MovieStatisticsResponse.builder()
+        MovieStatisticsResponse stats = MovieStatisticsResponse.builder()
                 .summary(summaryCard)
                 .topRevenueMovies(topRevenueMovies)
                 .topTicketMovies(topTicketMovies)
                 .moviePerformances(moviePerformances)
                 .build();
+        return new ReportContext(stats, currentRange, cinemaId, movieId);
     }
 
     @Override
@@ -175,6 +186,33 @@ public class MovieReportServiceImpl implements MovieReportService {
                 .cinemas(cinemas)
                 .movies(movies)
                 .build();
+    }
+
+    @Override
+    public byte[] exportMovieReportExcel(MovieStatisticsRequest request) {
+        ReportContext context = buildReportContext(request);
+        TimeRange range = context.range();
+        String periodLabel = range.startDate().format(VN_DATE_FORMAT)
+                + " - " + range.endDate().format(VN_DATE_FORMAT);
+        String timeModeLabel = resolveTimeModeLabel(request);
+        String cinemaName = resolveFilterName(
+                context.cinemaId(),
+                reportRepository::findAllCinemasFilter,
+                "Tất cả cụm rạp",
+                "Rạp #");
+        String movieName = resolveFilterName(
+                context.movieId(),
+                reportRepository::findAllMoviesFilter,
+                "Tất cả phim",
+                "Phim #");
+
+        return MovieReportExcelExporter.export(
+                context.stats(),
+                periodLabel,
+                timeModeLabel,
+                cinemaName,
+                movieName,
+                LocalDateTime.now());
     }
 
     @Override
@@ -242,7 +280,42 @@ public class MovieReportServiceImpl implements MovieReportService {
         return Math.round(rate * 10.0) / 10.0;
     }
 
+    private record ReportContext(
+            MovieStatisticsResponse stats,
+            TimeRange range,
+            Long cinemaId,
+            Long movieId) {}
+
     private record TimeRange(LocalDate startDate, LocalDate endDate, LocalDateTime startDateTime, LocalDateTime endDateTime) {}
+
+    private String resolveFilterName(
+            Long id,
+            Supplier<List<FilterOptionProjection>> optionSupplier,
+            String allLabel,
+            String fallbackPrefix
+    ) {
+        if (id == null) {
+            return allLabel;
+        }
+        return optionSupplier.get().stream()
+                .filter(option -> Objects.equals(option.getId(), id))
+                .map(FilterOptionProjection::getName)
+                .findFirst()
+                .orElse(fallbackPrefix + id);
+    }
+
+    private String resolveTimeModeLabel(MovieStatisticsRequest request) {
+        if (request.getFromDate() != null && request.getToDate() != null) {
+            return "Tùy chọn";
+        }
+        String type = request.getTimeType() != null ? request.getTimeType().toUpperCase() : "THANG";
+        return switch (type) {
+            case "NGAY", "DAY" -> "Theo ngày";
+            case "TUAN", "WEEK" -> "Theo tuần";
+            case "NAM", "YEAR" -> "Theo năm";
+            default -> "Theo tháng";
+        };
+    }
 
     private TimeRange resolveTimeRange(MovieStatisticsRequest request) {
         LocalDate start;
@@ -262,6 +335,10 @@ public class MovieReportServiceImpl implements MovieReportService {
                 case "TUAN", "WEEK" -> {
                     start = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
                     end = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+                }
+                case "NAM", "YEAR" -> {
+                    start = today.with(TemporalAdjusters.firstDayOfYear());
+                    end = today.with(TemporalAdjusters.lastDayOfYear());
                 }
                 case "THANG", "MONTH" -> {
                     start = today.with(TemporalAdjusters.firstDayOfMonth());
