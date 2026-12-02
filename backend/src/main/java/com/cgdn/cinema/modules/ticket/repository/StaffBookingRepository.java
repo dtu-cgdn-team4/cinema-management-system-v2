@@ -94,6 +94,14 @@ public class StaffBookingRepository {
             order by payment.thoi_diem, payment.id
             """;
 
+    private static final String MARK_COLLECTED = """
+            update dat_ve
+            set nhan_ve_luc = :now, ngay_cap_nhat = :now
+            where id = :bookingId
+              and trang_thai_dat_ve = :paidStatus
+              and nhan_ve_luc is null
+            """;
+
     private final NamedParameterJdbcTemplate jdbcTemplate;
 
     public StaffBookingRepository(NamedParameterJdbcTemplate jdbcTemplate) {
@@ -208,6 +216,15 @@ public class StaffBookingRepository {
             return new Detail(withSeats, h.customerEmail(), h.subtotal(), h.discountAmount(),
                     seats, payments);
         });
+    }
+
+    /** Cập nhật nguyên tử nhan_ve_luc khi đơn chưa nhận để chặn nhận trùng. */
+    public int markCollectedAtomically(long bookingId, LocalDateTime now) {
+        Assert.notNull(now, "now must not be null");
+        MapSqlParameterSource params = new MapSqlParameterSource("bookingId", bookingId)
+                .addValue("paidStatus", PAID_STATUS)
+                .addValue("now", now);
+        return jdbcTemplate.update(MARK_COLLECTED, params);
     }
 
     private Map<Long, List<String>> loadSeatCodes(List<Long> bookingIds) {
