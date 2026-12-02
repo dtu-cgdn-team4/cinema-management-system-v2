@@ -50,6 +50,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -960,6 +961,468 @@ class AdminEmployeeControllerIntegrationTest {
         assertThat(reloaded.getUsername()).isEqualTo("staff_edit");
         assertThat(reloaded.getRole()).isEqualTo(Role.NHAN_VIEN);
         assertThat(reloaded.getCinemaId()).isEqualTo(activeCinema2Id);
+    }
+
+    @Test
+    void adminEditEmployee_partialUpdateNormalizesAndPreservesUnmodifiedFields() throws Exception {
+        User staff = createUser(
+                "staff_partial", "staff.partial@cinema.vn", "0905111333", "048099111333",
+                Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode());
+        staff.setAddress("100 Nguyễn Văn Linh");
+        staff.setAvatarUrl("https://res.cloudinary.com/demo/image/upload/v1/cinema/employees/avatars/partial.jpg");
+        staff = userRepository.save(staff);
+        String passwordHash = staff.getPassword();
+
+        // GET chi tiết trả username (chỉ đọc) và không lộ mật khẩu/hash
+        MvcResult getResult = mockMvc.perform(get("/api/v1/admin/employees/" + staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("staff_partial"))
+                .andExpect(jsonPath("$.data.password").doesNotExist())
+                .andReturn();
+        assertThat(getResult.getResponse().getContentAsString()).doesNotContain(passwordHash);
+
+        // PATCH một phần: fullName, phoneNumber (+84 -> 0), citizenId; các trường khác giữ nguyên
+        MvcResult patchResult = mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fullName": "  Trần Thị B  ",
+                                  "phoneNumber": "+84905111444",
+                                  "citizenId": "048099111444"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("staff_partial"))
+                .andExpect(jsonPath("$.data.fullName").value("Trần Thị B"))
+                .andExpect(jsonPath("$.data.phoneNumber").value("0905111444"))
+                .andExpect(jsonPath("$.data.citizenId").value("048099111444"))
+                .andExpect(jsonPath("$.data.email").value("staff.partial@cinema.vn"))
+                .andExpect(jsonPath("$.data.dateOfBirth").value("2000-01-15"))
+                .andExpect(jsonPath("$.data.gender").value("MALE"))
+                .andExpect(jsonPath("$.data.address").value("100 Nguyễn Văn Linh"))
+                .andExpect(jsonPath("$.data.cinemaId").value(activeCinema1Id))
+                .andExpect(jsonPath("$.data.password").doesNotExist())
+                .andReturn();
+        assertThat(patchResult.getResponse().getContentAsString()).doesNotContain(passwordHash);
+
+        // PATCH một phần khác: email, dateOfBirth, gender, address; các trường trước đó giữ nguyên
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "PARTIAL.NEW@Cinema.VN",
+                                  "dateOfBirth": "1999-03-15",
+                                  "gender": "Nữ",
+                                  "address": "  123 Lê Duẩn, Đà Nẵng  "
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.fullName").value("Trần Thị B"))
+                .andExpect(jsonPath("$.data.phoneNumber").value("0905111444"))
+                .andExpect(jsonPath("$.data.citizenId").value("048099111444"))
+                .andExpect(jsonPath("$.data.email").value("partial.new@cinema.vn"))
+                .andExpect(jsonPath("$.data.dateOfBirth").value("1999-03-15"))
+                .andExpect(jsonPath("$.data.gender").value("FEMALE"))
+                .andExpect(jsonPath("$.data.address").value("123 Lê Duẩn, Đà Nẵng"));
+
+        // Có thể xóa địa chỉ tùy chọn bằng chuỗi rỗng mà không ảnh hưởng trường khác
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"address\":\"   \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.address").isEmpty())
+                .andExpect(jsonPath("$.data.fullName").value("Trần Thị B"));
+    }
+
+    @Test
+    void adminEditEmployee_duplicateChecksAllowOwnValuesAndRejectOtherUsersValues() throws Exception {
+        User other = userRepository.save(createUser(
+                "other_user_dup", "other.dup@cinema.vn", "0905222111", "048099222111",
+                Role.KHACH_HANG, null, RecordStatus.ACTIVE.getCode()));
+        assertThat(other.getId()).isNotNull();
+
+        User staff = userRepository.save(createUser(
+                "staff_dup", "staff.dup@cinema.vn", "0905222222", "048099222222",
+                Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode()));
+
+        // Giữ lại giá trị hiện tại của chính nhân viên (kể cả viết hoa email hoặc +84 SĐT) phải thành công
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "STAFF.DUP@CINEMA.VN",
+                                  "phoneNumber": "+84905222222",
+                                  "citizenId": "048099222222"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.email").value("staff.dup@cinema.vn"))
+                .andExpect(jsonPath("$.data.phoneNumber").value("0905222222"))
+                .andExpect(jsonPath("$.data.citizenId").value("048099222222"));
+
+        // Trùng email tài khoản khác -> 409 EMAIL_EXISTS
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"OTHER.DUP@cinema.vn\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("EMAIL_EXISTS"))
+                .andExpect(jsonPath("$.errors.email").exists());
+
+        // Trùng SĐT tài khoản khác (sau chuẩn hóa +84 -> 0) -> 409 PHONE_EXISTS
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phoneNumber\":\"+84905222111\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("PHONE_EXISTS"))
+                .andExpect(jsonPath("$.errors.phoneNumber").exists());
+
+        // Trùng CCCD tài khoản khác -> 409 CITIZEN_ID_EXISTS
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"citizenId\":\"048099222111\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("CITIZEN_ID_EXISTS"))
+                .andExpect(jsonPath("$.errors.citizenId").exists());
+    }
+
+    @Test
+    void adminEditEmployee_rejectsForbiddenFieldsInJsonAndMultipartAndRejectsInvalidAvatar() throws Exception {
+        User staff = createUser(
+                "staff_forbidden", "staff.forbidden@cinema.vn", "0905333111", "048099333111",
+                Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode());
+        staff.setAvatarUrl("https://res.cloudinary.com/demo/image/upload/v1/cinema/employees/avatars/keep.jpg");
+        staff = userRepository.save(staff);
+
+        // JSON PATCH từ chối status
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":2}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"));
+
+        // Multipart PATCH từ chối username, password, role, status, avatarUrl
+        for (String forbiddenParam : new String[]{"username", "password", "role", "status", "avatarUrl"}) {
+            MockMultipartHttpServletRequestBuilder patchMultipart = multipart("/api/v1/admin/employees/" + staff.getId());
+            patchMultipart.with(req -> {
+                req.setMethod("PATCH");
+                return req;
+            });
+            mockMvc.perform(patchMultipart
+                            .param(forbiddenParam, "tamper")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"));
+        }
+
+        // Multipart PATCH với avatar giả mạo -> 400 VALIDATION_ERROR, không upload và không xóa ảnh cũ
+        MockMultipartHttpServletRequestBuilder spoofedPatch = multipart("/api/v1/admin/employees/" + staff.getId());
+        spoofedPatch.with(req -> {
+            req.setMethod("PATCH");
+            return req;
+        });
+        MockMultipartFile spoofedAvatar = new MockMultipartFile(
+                "avatar", "fake.jpg", "image/jpeg", "not-an-image".getBytes(StandardCharsets.UTF_8));
+        mockMvc.perform(spoofedPatch
+                        .file(spoofedAvatar)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors.avatar").exists());
+
+        verify(avatarStorageService, never()).uploadEmployeeAvatar(any(), anyString());
+        verify(avatarStorageService, never()).deleteAvatarQuietly(anyString());
+    }
+
+    @Test
+    void adminEditEmployee_requiresAdminRole() throws Exception {
+        User staff = userRepository.save(createUser(
+                "staff_authz", "staff.authz@cinema.vn", "0905444111", "048099444111",
+                Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode()));
+        User customer = userRepository.save(createUser(
+                "customer_authz", "customer.authz@cinema.vn", "0905444222", "048099444222",
+                Role.KHACH_HANG, null, RecordStatus.ACTIVE.getCode()));
+        String customerToken = jwtTokenProvider.generateAccessToken(customer);
+
+        mockMvc.perform(get("/api/v1/admin/employees/" + staff.getId()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"No Auth\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+
+        mockMvc.perform(get("/api/v1/admin/employees/" + staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Customer Hack\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+    }
+
+    @Test
+    void adminChangeEmployeePassword_updatesPasswordAndAllowsLoginWithNewPasswordOnly() throws Exception {
+        User staff = userRepository.save(createUser(
+                "staff_pwd_ok", "staff.pwd.ok@cinema.vn", "0905555111", "048099555111",
+                Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode()));
+
+        MvcResult result = mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "Secret@123",
+                                  "newPassword": "NewSecret@456",
+                                  "confirmPassword": "NewSecret@456"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.message").value("Cập nhật mật khẩu nhân viên thành công"))
+                .andExpect(jsonPath("$.data").doesNotExist())
+                .andReturn();
+
+        String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(body).doesNotContain("Secret@123", "NewSecret@456", "$2a$", "$2b$");
+
+        User reloaded = userRepository.findById(staff.getId()).orElseThrow();
+        assertThat(passwordEncoder.matches("NewSecret@456", reloaded.getPassword())).isTrue();
+        assertThat(passwordEncoder.matches("Secret@123", reloaded.getPassword())).isFalse();
+
+        // Đăng nhập bằng mật khẩu mới thành công
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username": "staff_pwd_ok",
+                                  "password": "NewSecret@456"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty());
+
+        // Mật khẩu cũ không còn đăng nhập được
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username": "staff_pwd_ok",
+                                  "password": "Secret@123"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_CREDENTIALS"));
+    }
+
+    @Test
+    void adminChangeEmployeePassword_validatesCurrentPasswordGooglePolicyConfirmAndTarget() throws Exception {
+        User staff = userRepository.save(createUser(
+                "staff_pwd_val", "staff.pwd.val@cinema.vn", "0905555222", "048099555222",
+                Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode()));
+        User googleStaff = createUser(
+                "staff_pwd_google", "staff.pwd.google@cinema.vn", "0905555333", "048099555333",
+                Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode());
+        googleStaff.setPassword(null);
+        googleStaff.setGoogleId("google-sub-emp-1");
+        googleStaff = userRepository.save(googleStaff);
+
+        User disabledStaff = userRepository.save(createUser(
+                "staff_pwd_disabled", "staff.pwd.disabled@cinema.vn", "0905555444", "048099555444",
+                Role.NHAN_VIEN, activeCinema1Id, RecordStatus.DELETED.getCode()));
+        User customer = userRepository.save(createUser(
+                "cust_pwd_target", "cust.pwd.target@cinema.vn", "0905555555", "048099555555",
+                Role.KHACH_HANG, null, RecordStatus.ACTIVE.getCode()));
+
+        // Sai mật khẩu cũ -> 400 CURRENT_PASSWORD_INVALID
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "WrongPass@1",
+                                  "newPassword": "NewSecret@456",
+                                  "confirmPassword": "NewSecret@456"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("CURRENT_PASSWORD_INVALID"));
+
+        // Tài khoản Google chưa có mật khẩu -> 400 GOOGLE_PASSWORD_NOT_SET
+        mockMvc.perform(patch("/api/v1/admin/employees/" + googleStaff.getId() + "/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "Secret@123",
+                                  "newPassword": "NewSecret@456",
+                                  "confirmPassword": "NewSecret@456"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("GOOGLE_PASSWORD_NOT_SET"));
+
+        // Mật khẩu mới yếu -> 400 VALIDATION_ERROR (errors.newPassword)
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "Secret@123",
+                                  "newPassword": "weak",
+                                  "confirmPassword": "weak"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors.newPassword").exists());
+
+        // Mật khẩu mới quá 72 byte UTF-8 -> 400 VALIDATION_ERROR (errors.newPassword)
+        String over72Bytes = "Aa1" + "é".repeat(35);
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "currentPassword", "Secret@123",
+                                "newPassword", over72Bytes,
+                                "confirmPassword", over72Bytes))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors.newPassword").exists());
+
+        // Mật khẩu mới trùng mật khẩu cũ -> 400 VALIDATION_ERROR (errors.newPassword)
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "Secret@123",
+                                  "newPassword": "Secret@123",
+                                  "confirmPassword": "Secret@123"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors.newPassword").exists());
+
+        // confirmPassword không khớp -> 400 VALIDATION_ERROR (errors.confirmPassword)
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "Secret@123",
+                                  "newPassword": "NewSecret@456",
+                                  "confirmPassword": "Mismatch@456"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors.confirmPassword").exists());
+
+        // Nhân viên không tồn tại -> 404 EMPLOYEE_NOT_FOUND
+        mockMvc.perform(patch("/api/v1/admin/employees/999999/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "Secret@123",
+                                  "newPassword": "NewSecret@456",
+                                  "confirmPassword": "NewSecret@456"
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("EMPLOYEE_NOT_FOUND"));
+
+        // Target không phải NHAN_VIEN -> 404 EMPLOYEE_NOT_FOUND
+        mockMvc.perform(patch("/api/v1/admin/employees/" + customer.getId() + "/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "Secret@123",
+                                  "newPassword": "NewSecret@456",
+                                  "confirmPassword": "NewSecret@456"
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("EMPLOYEE_NOT_FOUND"));
+
+        // Nhân viên bị vô hiệu hóa -> 403 ACCOUNT_DISABLED
+        mockMvc.perform(patch("/api/v1/admin/employees/" + disabledStaff.getId() + "/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "Secret@123",
+                                  "newPassword": "NewSecret@456",
+                                  "confirmPassword": "NewSecret@456"
+                                }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("ACCOUNT_DISABLED"));
+
+        // PATCH /api/v1/admin/employees/{id} vẫn từ chối trường password trong JSON
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"NewSecret@456\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void adminChangeEmployeePassword_requiresAdminRole() throws Exception {
+        User staff = userRepository.save(createUser(
+                "staff_pwd_authz", "staff.pwd.authz@cinema.vn", "0905555666", "048099555666",
+                Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode()));
+        User customer = userRepository.save(createUser(
+                "cust_pwd_authz", "cust.pwd.authz@cinema.vn", "0905555777", "048099555777",
+                Role.KHACH_HANG, null, RecordStatus.ACTIVE.getCode()));
+        String staffToken = jwtTokenProvider.generateAccessToken(staff);
+        String customerToken = jwtTokenProvider.generateAccessToken(customer);
+
+        String payload = """
+                {
+                  "currentPassword": "Secret@123",
+                  "newPassword": "NewSecret@456",
+                  "confirmPassword": "NewSecret@456"
+                }
+                """;
+
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+
+        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
     }
 
     private User createUser(
