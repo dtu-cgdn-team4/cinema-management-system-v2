@@ -11,6 +11,7 @@ import com.cgdn.cinema.infrastructure.storage.AvatarStorageService;
 import com.cgdn.cinema.infrastructure.storage.AvatarUploadResult;
 import com.cgdn.cinema.modules.cinema.entity.Cinema;
 import com.cgdn.cinema.modules.cinema.service.CinemaService;
+import com.cgdn.cinema.modules.user.dto.request.ChangePasswordRequest;
 import com.cgdn.cinema.modules.user.dto.request.CreateEmployeeRequest;
 import com.cgdn.cinema.modules.user.dto.request.PromoteEmployeeRequest;
 import com.cgdn.cinema.modules.user.dto.request.UpdateEmployeeRequest;
@@ -472,6 +473,71 @@ public class AdminEmployeeService {
         }
     }
 
+    /**
+     * Cập nhật mật khẩu cho nhân viên đang hoạt động sau khi xác minh mật khẩu hiện tại.
+     * Thực hiện trong khóa ghi và transaction có PESSIMISTIC_WRITE để tránh race condition khi đổi mật khẩu đồng thời.
+     */
+    public void changeEmployeePassword(
+            Long employeeId,
+            ChangePasswordRequest request,
+            Long actorId,
+            String actorUsername) {
+        if (request == null) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
+        // Từ chối mọi trường ngoài hợp đồng (như userId, role, status) thay vì bỏ qua âm thầm.
+        if (!request.getUnknownFields().isEmpty()) {
+            String unknown = request.getUnknownFields().iterator().next();
+            throw new BusinessException(
+                    ErrorCode.INVALID_REQUEST,
+                    unknown,
+                    "Trường '" + unknown + "' không được phép gửi trong yêu cầu này.");
+        }
+
+        synchronized (employeeWriteLock) {
+            transactionTemplate.executeWithoutResult(status -> {
+                User employee = requireActiveEmployeeForUpdate(employeeId);
+                // Tài khoản nâng cấp từ Google chưa có mật khẩu nội bộ thì không thể xác minh mật khẩu cũ.
+                if (!StringUtils.hasText(employee.getPassword())) {
+                    throw new BusinessException(ErrorCode.GOOGLE_PASSWORD_NOT_SET);
+                }
+                // Không trim mật khẩu trước khi so khớp để giữ nguyên ký tự khoảng trắng nếu có trong credential.
+                if (request.getCurrentPassword() == null
+                        || !passwordEncoder.matches(request.getCurrentPassword(), employee.getPassword())) {
+                    throw new BusinessException(ErrorCode.CURRENT_PASSWORD_INVALID);
+                }
+
+                String newPassword = request.getNewPassword();
+                UserProfileValidator.validatePasswordPolicy(newPassword, "newPassword");
+                // So sánh bằng PasswordEncoder.matches vì mật khẩu hiện tại trong DB đang lưu dạng BCrypt hash.
+                if (passwordEncoder.matches(newPassword, employee.getPassword())) {
+                    throw new BusinessException(
+                            ErrorCode.VALIDATION_ERROR,
+                            "newPassword",
+                            "Mật khẩu mới không được trùng với mật khẩu hiện tại.");
+                }
+                if (!newPassword.equals(request.getConfirmPassword())) {
+                    throw new BusinessException(
+                            ErrorCode.VALIDATION_ERROR,
+                            "confirmPassword",
+                            "Mật khẩu xác nhận không khớp.");
+                }
+
+                employee.setPassword(passwordEncoder.encode(newPassword));
+                saveAndFlushMappingConflicts(employee);
+                // Chỉ ghi nhận hành động và username nhân viên, tuyệt đối không ghi mật khẩu thô hoặc hash vào log.
+                recordAudit(
+                        "CHANGE_EMPLOYEE_PASSWORD",
+                        employee.getId(),
+                        actorId,
+                        actorUsername,
+                        employee.getCinemaId(),
+                        employee.getCinemaId(),
+                        "Cập nhật mật khẩu nhân viên username=" + employee.getUsername());
+            });
+        }
+    }
+
     private void validateCustomerEligibleForPromotion(User target) {
         ErrorCode blocker = promotionBlocker(target);
         if (blocker == ErrorCode.ACCOUNT_LOCKED) {
@@ -593,33 +659,35 @@ public class AdminEmployeeService {
         }
     }
 
+    /** Kiểm tra bản ghi tồn tại và đúng vai trò NHAN_VIEN. */
     private User requireEmployee(Long employeeId) {
-        User user = userRepository.findById(employeeId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.EMPLOYEE_NOT_FOUND));
+        return requireEmployee(userRepository.findById(employeeId));
+    }
+
+    /** Kiểm tra nhân viên tồn tại, đúng vai trò NHAN_VIEN và đang hoạt động (ACTIVE). */
+    private User requireActiveEmployee(Long employeeId) {
+        return requireActiveEmployee(userRepository.findById(employeeId));
+    }
+
+    /** Tương tự requireActiveEmployee nhưng khóa bản ghi (PESSIMISTIC_WRITE) trước khi cập nhật DB. */
+    private User requireActiveEmployeeForUpdate(Long employeeId) {
+        return requireActiveEmployee(userRepository.findByIdForUpdate(employeeId));
+    }
+
+    private User requireEmployee(Optional<User> found) {
+        User user = found.orElseThrow(() -> new BusinessException(ErrorCode.EMPLOYEE_NOT_FOUND));
         if (user.getRole() != Role.NHAN_VIEN) {
             throw new BusinessException(ErrorCode.EMPLOYEE_NOT_FOUND);
         }
         return user;
     }
 
-    private User requireActiveEmployee(Long employeeId) {
-        User employee = requireEmployee(employeeId);
+    private User requireActiveEmployee(Optional<User> found) {
+        User employee = requireEmployee(found);
         if (!Integer.valueOf(RecordStatus.ACTIVE.getCode()).equals(employee.getStatus())) {
             throw new BusinessException(ErrorCode.ACCOUNT_DISABLED);
         }
         return employee;
-    }
-
-    private User requireActiveEmployeeForUpdate(Long employeeId) {
-        User user = userRepository.findByIdForUpdate(employeeId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.EMPLOYEE_NOT_FOUND));
-        if (user.getRole() != Role.NHAN_VIEN) {
-            throw new BusinessException(ErrorCode.EMPLOYEE_NOT_FOUND);
-        }
-        if (!Integer.valueOf(RecordStatus.ACTIVE.getCode()).equals(user.getStatus())) {
-            throw new BusinessException(ErrorCode.ACCOUNT_DISABLED);
-        }
-        return user;
     }
 
     private User saveAndFlushMappingConflicts(User user) {

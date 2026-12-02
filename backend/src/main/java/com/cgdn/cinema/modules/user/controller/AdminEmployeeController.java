@@ -4,6 +4,7 @@ import com.cgdn.cinema.common.response.ApiResponse;
 import com.cgdn.cinema.common.response.PageResponse;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
+import com.cgdn.cinema.modules.user.dto.request.ChangePasswordRequest;
 import com.cgdn.cinema.modules.user.dto.request.CreateEmployeeRequest;
 import com.cgdn.cinema.modules.user.dto.request.LookupCustomerRequest;
 import com.cgdn.cinema.modules.user.dto.request.PromoteEmployeeRequest;
@@ -154,6 +155,21 @@ public class AdminEmployeeController {
         EmployeeDetailResponse updated = adminEmployeeService.updateEmployee(
                 id, request, avatar, principal.getId(), principal.getUsername());
         return ApiResponse.success("Cập nhật nhân viên thành công", updated);
+    }
+
+    /**
+     * Cập nhật mật khẩu cho nhân viên đang hoạt động dựa trên mật khẩu hiện tại.
+     * Dùng endpoint riêng thay vì PATCH /{id} để tách biệt kiểm tra mật khẩu cũ và không cho sửa mật khẩu qua form hồ sơ.
+     */
+    @Operation(summary = "Cập nhật mật khẩu nhân viên theo mật khẩu hiện tại")
+    @PatchMapping(value = "/{id}/password", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ApiResponse<Void> changeEmployeePassword(
+            @AuthenticationPrincipal CustomUserDetails principal,
+            @PathVariable Long id,
+            @RequestBody ChangePasswordRequest request) {
+        requireAdminPrincipal(principal);
+        adminEmployeeService.changeEmployeePassword(id, request, principal.getId(), principal.getUsername());
+        return ApiResponse.success("Cập nhật mật khẩu nhân viên thành công", null);
     }
 
     private void requireAdminPrincipal(CustomUserDetails principal) {
