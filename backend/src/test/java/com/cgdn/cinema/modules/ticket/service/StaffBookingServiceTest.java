@@ -1,0 +1,101 @@
+package com.cgdn.cinema.modules.ticket.service;
+
+import com.cgdn.cinema.common.enums.RecordStatus;
+import com.cgdn.cinema.common.enums.Role;
+import com.cgdn.cinema.exception.BusinessException;
+import com.cgdn.cinema.exception.ErrorCode;
+import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Counts;
+import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PickupStatusFilter;
+import com.cgdn.cinema.modules.ticket.repository.StaffBookingRepository;
+import com.cgdn.cinema.modules.user.entity.User;
+import com.cgdn.cinema.security.CustomUserDetails;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+class StaffBookingServiceTest {
+
+    private static final Instant FIXED_INSTANT = Instant.parse("2026-11-25T11:00:00Z");
+    private static final LocalDateTime NOW_VN = LocalDateTime.of(2026, 11, 25, 18, 0);
+
+    private final StaffBookingRepository repository = mock(StaffBookingRepository.class);
+    private final Clock clock = Clock.fixed(FIXED_INSTANT, ZoneOffset.UTC);
+    private final StaffBookingService service = new StaffBookingService(repository, clock);
+
+    @Test
+    void staffUsesOwnCinemaScopeEvenWhenCinemaIdParamIsProvided() {
+        CustomUserDetails staff = principal(2L, Role.NHAN_VIEN, 1L);
+        when(repository.countBookings(1L, NOW_VN)).thenReturn(new Counts(1, 1, 0, 0, 1));
+        when(repository.findBookings(1L, "VE", PickupStatusFilter.ALL, NOW_VN, 0, 10))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+
+        var response = service.getBookings(staff, "VE", PickupStatusFilter.ALL, 99L, 0, 10);
+
+        assertThat(response.serverTime()).isEqualTo(NOW_VN);
+        assertThat(response.timeZone()).isEqualTo("Asia/Ho_Chi_Minh");
+        verify(repository).countBookings(1L, NOW_VN);
+        verify(repository).findBookings(1L, "VE", PickupStatusFilter.ALL, NOW_VN, 0, 10);
+    }
+
+    @Test
+    void adminCanFilterByCinemaOrViewAll() {
+        CustomUserDetails admin = principal(1L, Role.ADMIN, null);
+        when(repository.countBookings(3L, NOW_VN)).thenReturn(new Counts(2, 1, 1, 0, 1));
+        when(repository.findBookings(3L, null, PickupStatusFilter.PENDING, NOW_VN, 0, 6))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 6), 0));
+
+        var response = service.getBookings(admin, null, PickupStatusFilter.PENDING, 3L, 0, 6);
+
+        assertThat(response.counts().pending()).isEqualTo(1);
+        verify(repository).countBookings(3L, NOW_VN);
+    }
+
+    @Test
+    void customerIsRejectedBeforeDatabaseAccess() {
+        CustomUserDetails customer = principal(4L, Role.KHACH_HANG, null);
+
+        assertThatThrownBy(() -> service.getBookings(
+                customer, null, PickupStatusFilter.ALL, null, 0, 10))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void qrLookupReturnsQrCodeInvalidWhenMissing() {
+        CustomUserDetails staff = principal(2L, Role.NHAN_VIEN, 1L);
+        when(repository.findDetailByCode("BAD-QR", 1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getBookingDetail(staff, "BAD-QR", "QR"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.QR_CODE_INVALID);
+    }
+
+    private CustomUserDetails principal(long id, Role role, Long cinemaId) {
+        User user = new User();
+        user.setId(id);
+        user.setUsername("user" + id);
+        user.setPassword("hashed");
+        user.setFullName("User " + id);
+        user.setEmail("user" + id + "@example.test");
+        user.setRole(role);
+        user.setCinemaId(cinemaId);
+        user.setStatus(RecordStatus.ACTIVE.getCode());
+        return new CustomUserDetails(user);
+    }
+}
