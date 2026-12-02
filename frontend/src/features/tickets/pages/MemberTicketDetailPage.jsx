@@ -5,6 +5,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import PaymentDetailsCard from '../components/PaymentDetailsCard';
 import TicketQrPanel from '../components/TicketQrPanel';
 import useMemberTicketDetail from '../hooks/useMemberTicketDetail';
+import { handleMovieImageError } from '@/utils/imageFallback';
 
 const VIETNAM_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 
@@ -207,6 +208,7 @@ export default function MemberTicketDetailPage() {
                   <img
                     src={movie.posterUrl}
                     alt={`Poster phim ${movie.title || ''}`}
+                    onError={handleMovieImageError}
                     className="aspect-[2/3] w-24 shrink-0 rounded-xl border border-white/10 object-cover sm:w-28"
                   />
                 ) : (

@@ -33,7 +33,7 @@ export default function MovieFilterSelect({ label, value, options, onChange, dis
         <ChevronDown className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
       </summary>
       <div id={id} role="group" aria-label={label}
-        className="absolute inset-x-0 top-full mt-1 max-h-[min(16rem,45dvh)] overflow-y-auto overscroll-contain rounded-xl border border-[#303D53] bg-[#131B2A] p-1 shadow-xl">
+        className="absolute inset-x-0 top-full mt-1 rounded-xl border border-[#303D53] bg-[#131B2A] p-1 shadow-xl">
         {options.map((option) => (
           <button key={option.value} type="button" disabled={disabled} aria-pressed={option.value === value}
             onClick={() => {

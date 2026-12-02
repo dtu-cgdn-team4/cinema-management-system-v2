@@ -1,4 +1,5 @@
 import { formatDate, formatTime, fromDateKey } from '../../../utils/format';
+import { handleMovieImageError } from '@/utils/imageFallback';
 
 // Figma tô vàng khi còn 14 ghế, xanh khi còn 18 ghế
 const LOW_SEATS = 15;
@@ -32,6 +33,7 @@ export default function MovieShowtimes({ movie, showtimes, onSelect }) {
         <img
           src={movie.posterUrl}
           alt={`Poster ${movie.title}`}
+          onError={handleMovieImageError}
           className="h-45 w-30 shrink-0 rounded-xl object-cover"
         />
       ) : (
