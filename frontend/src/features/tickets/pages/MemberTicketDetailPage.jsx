@@ -5,6 +5,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import PaymentDetailsCard from '../components/PaymentDetailsCard';
 import TicketQrPanel from '../components/TicketQrPanel';
 import useMemberTicketDetail from '../hooks/useMemberTicketDetail';
+import { handleMovieImageError } from '@/utils/imageFallback';
 
 const VIETNAM_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 
@@ -207,6 +208,7 @@ export default function MemberTicketDetailPage() {
                   <img
                     src={movie.posterUrl}
                     alt={`Poster phim ${movie.title || ''}`}
+                    onError={handleMovieImageError}
                     className="aspect-[2/3] w-24 shrink-0 rounded-xl border border-white/10 object-cover sm:w-28"
                   />
                 ) : (
@@ -264,7 +266,7 @@ export default function MemberTicketDetailPage() {
 
         <div className="mt-7 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3.5 text-xs leading-relaxed text-amber-200/80 sm:flex sm:items-center sm:gap-3">
           <Clock3 size={17} className="mb-2 shrink-0 text-amber-400 sm:mb-0" />
-          <p>Vui lòng có mặt trước giờ chiếu 15 phút. Vé đã thanh toán không thể đổi hoặc hoàn tiền theo chính sách của Galaxy Cinema Lumière.</p>
+          <p>Vui lòng có mặt trước giờ chiếu 15 phút. Vé đã thanh toán không thể đổi hoặc hoàn tiền theo chính sách của Galaxy Cinema.</p>
         </div>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">

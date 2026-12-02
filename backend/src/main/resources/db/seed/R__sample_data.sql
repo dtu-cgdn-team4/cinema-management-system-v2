@@ -1,5 +1,5 @@
 -- ==============================================================================
--- DỮ LIỆU MẪU HỆ THỐNG RẠP CHIẾU PHIM (GALAXY LUMIÈRE CINEMA)
+-- DỮ LIỆU MẪU HỆ THỐNG RẠP CHIẾU PHIM (Galaxy CINEMA)
 -- Khớp 100% với sơ đồ ERD, tài liệu docs/database/database.md và giao diện Figma.
 -- Dữ liệu thực tế tại thị trường Việt Nam (TP. Hồ Chí Minh & TP. Đà Nẵng).
 -- ==============================================================================
@@ -21,10 +21,10 @@ INSERT IGNORE INTO the_loai (id, ten) VALUES
 -- 2. HỆ THỐNG CỤM RẠP (rap) - Chuẩn Figma & Thực tế tại Việt Nam
 -- ------------------------------------------------------------------------------
 INSERT IGNORE INTO rap (id, ten_rap, thanh_pho, dia_chi, so_dien_thoai, gio_mo_cua, gio_dong_cua, hinh_anh_url, trang_thai) VALUES
-    (1, 'Lumière Landmark 81', 'TP. Hồ Chí Minh', 'Tầng B1, TTTM Vincom Center Landmark 81, 720A Điện Biên Phủ, Phường 22, Quận Bình Thạnh, TP. Hồ Chí Minh', '02873002222', '08:00:00', '23:30:00', 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=1000', 1),
-    (2, 'Lumière Nguyễn Du', 'TP. Hồ Chí Minh', '116 Nguyễn Du, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh', '02838234567', '08:30:00', '23:30:00', 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1000', 1),
-    (3, 'Lumière Đà Nẵng Center', 'Đà Nẵng', 'Tầng 3, TTTM Vincom Plaza Ngô Quyền, 910A Ngô Quyền, Phường An Hải Bắc, Quận Sơn Trà, TP. Đà Nẵng', '02363996688', '08:30:00', '23:00:00', 'https://images.unsplash.com/photo-1595769816263-9b910be24d5f?w=1000', 1),
-    (4, 'Lumière Quang Trung', 'TP. Hồ Chí Minh', '190 Quang Trung, Phường 10, Quận Gò Vấp, TP. Hồ Chí Minh', '02838941234', '08:00:00', '23:00:00', 'https://images.unsplash.com/photo-1574267432553-4b4628081c31?w=1000', 1);
+    (1, 'Galaxy Landmark 81', 'TP. Hồ Chí Minh', 'Tầng B1, TTTM Vincom Center Landmark 81, 720A Điện Biên Phủ, Phường 22, Quận Bình Thạnh, TP. Hồ Chí Minh', '02873002222', '08:00:00', '23:30:00', 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?w=1000', 1),
+    (2, 'Galaxy Nguyễn Du', 'TP. Hồ Chí Minh', '116 Nguyễn Du, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh', '02838234567', '08:30:00', '23:30:00', 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1000', 1),
+    (3, 'Galaxy Đà Nẵng Center', 'Đà Nẵng', 'Tầng 3, TTTM Vincom Plaza Ngô Quyền, 910A Ngô Quyền, Phường An Hải Bắc, Quận Sơn Trà, TP. Đà Nẵng', '02363996688', '08:30:00', '23:00:00', 'https://images.unsplash.com/photo-1595769816263-9b910be24d5f?w=1000', 1),
+    (4, 'Galaxy Quang Trung', 'TP. Hồ Chí Minh', '190 Quang Trung, Phường 10, Quận Gò Vấp, TP. Hồ Chí Minh', '02838941234', '08:00:00', '23:00:00', 'https://images.unsplash.com/photo-1574267432553-4b4628081c31?w=1000', 1);
 
 -- ------------------------------------------------------------------------------
 -- 3. DANH SÁCH PHIM (phim) - Các phim chiếu rạp đình đám thực tế trên Figma
@@ -32,7 +32,7 @@ INSERT IGNORE INTO rap (id, ten_rap, thanh_pho, dia_chi, so_dien_thoai, gio_mo_c
 INSERT IGNORE INTO phim (id, ten_phim, thoi_luong, nhan_tuoi, ngay_khoi_chieu, ngay_ket_thuc, dao_dien, dien_vien, hang_san_xuat, trailer_url, poster_url, noi_dung, trang_thai) VALUES
     (1, 'Dune: Hành Tinh Cát — Phần 2', 166, 'T16', '2026-03-01', '2026-12-31', 'Denis Villeneuve', 'Timothée Chalamet, Zendaya, Rebecca Ferguson, Javier Bardem, Austin Butler', 'Warner Bros. Pictures', 'https://www.youtube.com/watch?v=Way9Dexny3w', 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=800', 'Paul Atreides hợp lực cùng Chani và tộc người Fremen để trả thù những kẻ đã hủy hoại gia đình mình, đồng thời đối mặt với lựa chọn giữa tình yêu và số phận vũ trụ.', 1),
     (2, 'Deadpool & Wolverine', 128, 'T18', '2026-07-26', '2026-12-31', 'Shawn Levy', 'Ryan Reynolds, Hugh Jackman, Emma Corrin, Matthew Macfadyen', 'Marvel Studios', 'https://www.youtube.com/watch?v=73_1biulkYk', 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=800', 'Wade Wilson tái xuất trong bộ đồ Deadpool và buộc phải thuyết phục Wolverine hợp tác để bảo vệ dòng thời gian và cứu lấy thế giới của anh.', 1),
-    (3, 'Mai (2024)', 131, 'T18', '2026-02-10', '2026-12-31', 'Trấn Thành', 'Phương Anh Đào, Tuấn Trần, Trấn Thành, Hồng Đào, Uyển Ân', 'CJ HK Entertainment', 'https://www.youtube.com/watch?v=d_kFvP35mO8', 'https://images.unsplash.com/photo-1518676599649-7c7e30d31efb?w=800', 'Mai là một phụ nữ ngoài 30 tuổi làm nghề mát-xa chịu nhiều định kiến xã hội. Cuộc đời cô rẽ sang trang mới khi gặp Dương, chàng trai trẻ phong lưu hết lòng theo đuổi cô.', 1),
+    (3, 'Mai (2024)', 131, 'T18', '2026-02-10', '2026-12-31', 'Trấn Thành', 'Phương Anh Đào, Tuấn Trần, Trấn Thành, Hồng Đào, Uyển Ân', 'CJ HK Entertainment', 'https://www.youtube.com/watch?v=EX6clvId19s', 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQcyh7v0jngN0gOCGhWiEsbcTpDERp3-n5FZQ3dtSnbpA&s=10', 'Mai là một phụ nữ ngoài 30 tuổi làm nghề mát-xa chịu nhiều định kiến xã hội. Cuộc đời cô rẽ sang trang mới khi gặp Dương, chàng trai trẻ phong lưu hết lòng theo đuổi cô.', 1),
     (4, 'Quật Mộ Trùng Ma', 134, 'T18', '2026-03-15', '2026-12-31', 'Jang Jae-hyun', 'Choi Min-sik, Kim Go-eun, Yoo Hae-jin, Lee Do-hyun', 'Showbox', 'https://www.youtube.com/watch?v=kYJ0i-f5r-Y', 'https://images.unsplash.com/photo-1509281373149-e957c6296406?w=800', 'Hai pháp sư, một thầy phong thủy và một chuyên gia tang lễ nhận lời khai quật một ngôi mộ cổ bí ẩn tại vùng hẻo lánh, vô tình giải phóng một thế lực tà ác cổ xưa.', 1),
     (5, 'Oppenheimer: Kẻ Huỷ Diệt', 180, 'T18', '2026-08-11', '2026-12-31', 'Christopher Nolan', 'Cillian Murphy, Emily Blunt, Matt Damon, Robert Downey Jr., Florence Pugh', 'Universal Pictures', 'https://www.youtube.com/watch?v=uYPbbksJxIg', 'https://images.unsplash.com/photo-1440404653325-ab127d49abc1?w=800', 'Câu chuyện chân thực về nhà vật lý lý thuyết J. Robert Oppenheimer, người đứng đầu Dự án Manhattan khai sinh ra quả bom nguyên tử đầu tiên trong lịch sử nhân loại.', 1),
     (6, 'Lật Mặt 7: Một Điều Ước', 138, 'K', '2026-04-26', '2026-12-31', 'Lý Hải', 'Thanh Hiền, Trương Minh Cường, Đinh Y Nhung, Quách Ngọc Tuyên, Trâm Anh', 'Lý Hải Production', 'https://www.youtube.com/watch?v=QfV7b_5sXbE', 'https://images.unsplash.com/photo-1478720568477-152d9b164e26?w=800', 'Bà Hai 73 tuổi sống một mình tại làng quê Lâm Đồng. Biến cố xảy ra khi bà bị tai nạn gãy chân, đặt 5 người con trưởng thành vào bài toán ai sẽ là người chăm sóc mẹ già.', 1);
@@ -78,7 +78,7 @@ INSERT IGNORE INTO bang_gia (thu_trong_tuan, loai_ghe, gia) VALUES
 -- ------------------------------------------------------------------------------
 INSERT IGNORE INTO khuyen_mai (id, ma, tieu_de, noi_dung, hinh_anh_url, loai_giam, muc_giam, bat_dau, ket_thuc, tu_dong_ap_dung, trang_thai) VALUES
     (1, NULL, 'Thứ 3 Vui Vẻ — Giảm 10.000 đ/vé', 'Mỗi thứ Ba hằng tuần, mọi suất chiếu được giảm 10.000 đ/vé, trừ thẳng vào tiền vé khi đặt online hoặc mua tại quầy.', 'https://images.unsplash.com/photo-1513151233558-d860c5398176?w=800', 'SO_TIEN', 10000, '2026-01-01 00:00:00', '2026-12-31 23:59:59', TRUE, 1),
-    (2, 'MEMBER15', 'Thành viên nhập mã giảm 15.000 đ/vé', 'Dành riêng cho khách hàng thành viên có tài khoản Lumière Cinema khi đặt vé xem phim trực tuyến.', 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?w=800', 'SO_TIEN', 15000, '2026-01-01 00:00:00', '2026-12-31 23:59:59', FALSE, 1),
+    (2, 'MEMBER15', 'Thành viên nhập mã giảm 15.000 đ/vé', 'Dành riêng cho khách hàng thành viên có tài khoản Galaxy Cinema khi đặt vé xem phim trực tuyến.', 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?w=800', 'SO_TIEN', 15000, '2026-01-01 00:00:00', '2026-12-31 23:59:59', FALSE, 1),
     (3, 'HSSV20', 'Học sinh sinh viên giảm 20% tiền vé', 'Ưu đãi 20% trên tổng hóa đơn vé xem phim cho học sinh, sinh viên xuất trình thẻ sinh viên hợp lệ.', 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800', 'PHAN_TRAM', 20, '2026-01-01 00:00:00', '2026-12-31 23:59:59', FALSE, 1),
     (4, 'WEEKEND5', 'Cuối tuần nhập mã giảm 5.000 đ/vé', 'Nhập mã WEEKEND5 giảm ngay 5.000 đ/vé cho các suất chiếu Thứ 6, Thứ 7 và Chủ nhật.', 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=800', 'SO_TIEN', 5000, '2026-01-01 00:00:00', '2026-12-31 23:59:59', FALSE, 1),
     (5, 'PAYPAL10', 'Thanh toán ví PayPal giảm 10.000 đ', 'Giảm trực tiếp 10.000 đ cho khách hàng hoàn tất thanh toán vé trực tuyến qua cổng PayPal.', 'https://images.unsplash.com/photo-1556742049-0a67c5574f73?w=800', 'SO_TIEN', 10000, '2026-01-01 00:00:00', '2026-12-31 23:59:59', FALSE, 1);
@@ -94,13 +94,14 @@ INSERT IGNORE INTO khuyen_mai_thu (khuyen_mai_id, thu_trong_tuan) VALUES
 -- ------------------------------------------------------------------------------
 INSERT IGNORE INTO nguoi_dung (id, tai_khoan, mat_khau, ho_ten, email, so_dien_thoai, ngay_sinh, gioi_tinh, cccd, dia_chi, vai_tro, rap_id, diem_tich_luy, trang_thai) VALUES
     -- Quản trị viên hệ thống (rap_id bắt buộc NULL theo CHECK constraint)
-    (1, 'admin', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Nguyễn Minh Nguyên', 'admin@lumiere.vn', '0905111222', '2002-05-15', 'Nam', '048099001122', 'Hải Châu, TP. Đà Nẵng', 'ADMIN', NULL, 0, 1),
+    (1, 'admin', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Nguyễn Minh Nguyên', 'admin@Galaxy.vn', '0905111222', '2002-05-15', 'Nam', '048099001122', 'Hải Châu, TP. Đà Nẵng', 'ADMIN', NULL, 0, 1),
+    (8, 'admin123', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Quản Trị Viên 123', 'admin123@Galaxy.vn', '0905999888', '2000-01-01', 'Nam', '048099888999', 'Hải Châu, TP. Đà Nẵng', 'ADMIN', NULL, 0, 1),
 
-    -- Nhân viên rạp Lumière Landmark 81 (rap_id bắt buộc = 1 theo CHECK constraint)
-    (2, 'staff_landmark', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Trần Văn Long', 'longtv@lumiere.vn', '0905222333', '2003-08-20', 'Nam', '048099002233', 'Bình Thạnh, TP. Hồ Chí Minh', 'NHAN_VIEN', 1, 0, 1),
+    -- Nhân viên rạp Galaxy Landmark 81 (rap_id bắt buộc = 1 theo CHECK constraint)
+    (2, 'staff_landmark', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Trần Văn Long', 'longtv@Galaxy.vn', '0905222333', '2003-08-20', 'Nam', '048099002233', 'Bình Thạnh, TP. Hồ Chí Minh', 'NHAN_VIEN', 1, 0, 1),
 
-    -- Nhân viên rạp Lumière Đà Nẵng Center (rap_id bắt buộc = 3 theo CHECK constraint)
-    (3, 'staff_danang', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Nguyễn Vinh Hà', 'hanv@lumiere.vn', '0905333444', '2003-11-10', 'Nam', '048099003344', 'Sơn Trà, TP. Đà Nẵng', 'NHAN_VIEN', 3, 0, 1),
+    -- Nhân viên rạp Galaxy Đà Nẵng Center (rap_id bắt buộc = 3 theo CHECK constraint)
+    (3, 'staff_danang', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Nguyễn Vinh Hà', 'hanv@Galaxy.vn', '0905333444', '2003-11-10', 'Nam', '048099003344', 'Sơn Trà, TP. Đà Nẵng', 'NHAN_VIEN', 3, 0, 1),
 
     -- Khách hàng mẫu 1 (rap_id bắt buộc NULL theo CHECK constraint)
     (4, 'hoangnam', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Lê Hoàng Nam', 'hoangnam@gmail.com', '0914555666', '2001-03-25', 'Nam', '048099004455', 'Quận 1, TP. Hồ Chí Minh', 'KHACH_HANG', NULL, 150, 1),

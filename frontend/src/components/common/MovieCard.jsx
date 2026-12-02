@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, Ticket } from 'lucide-react';
 import AgeBadge from './AgeBadge';
+import { handleMovieImageError } from '@/utils/imageFallback';
 
 export default function MovieCard({ movie }) {
   return (
@@ -11,6 +12,7 @@ export default function MovieCard({ movie }) {
         <img
           src={movie.posterUrl}
           alt={movie.title}
+          onError={handleMovieImageError}
           className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
           loading="lazy"
         />

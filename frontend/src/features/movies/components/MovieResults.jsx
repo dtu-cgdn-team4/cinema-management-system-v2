@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Loader2, Calendar, Clock, Film, RotateCcw } from 'lucide-react';
 import MovieCard from '@/components/common/MovieCard';
 import AgeBadge from '@/components/common/AgeBadge';
+import { handleMovieImageError } from '@/utils/imageFallback';
 
 export default function MovieResults({ loading, error, displayMovies, viewMode, searchQuery, handleResetFilters }) {
   return (<>
@@ -40,6 +41,7 @@ export default function MovieResults({ loading, error, displayMovies, viewMode, 
                       <img
                         src={movie.posterUrl}
                         alt={movie.title}
+                        onError={handleMovieImageError}
                         className="w-full h-full object-cover"
                       />
                     </Link>

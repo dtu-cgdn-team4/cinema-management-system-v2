@@ -1,6 +1,7 @@
 import { ArrowRight, Ticket, X } from 'lucide-react';
 import { formatDate, formatTime, formatVnd, toDateKey, weekdayName } from '../../../utils/format';
 import { SEAT_TYPE_NAME } from '../utils/seatTypes';
+import { handleMovieImageError } from '@/utils/imageFallback';
 
 function InfoRow({ label, children }) {
   return (
@@ -37,7 +38,7 @@ export default function BookingSummary({ movie, showtime, prices, selected, onRe
 
       <div className="flex items-center gap-3.5">
         {movie.posterUrl ? (
-          <img src={movie.posterUrl} alt="" className="h-13 w-16 shrink-0 rounded-lg border border-line object-cover" />
+          <img src={movie.posterUrl} alt="" onError={handleMovieImageError} className="h-13 w-16 shrink-0 rounded-lg border border-line object-cover" />
         ) : (
           <div className="h-13 w-16 shrink-0 rounded-lg border border-line bg-card" />
         )}
