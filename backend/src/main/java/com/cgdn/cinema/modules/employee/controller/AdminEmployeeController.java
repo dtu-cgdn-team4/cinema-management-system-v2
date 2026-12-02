@@ -2,12 +2,15 @@ package com.cgdn.cinema.modules.employee.controller;
 
 import com.cgdn.cinema.common.response.ApiResponse;
 import com.cgdn.cinema.modules.employee.dto.request.EmployeeTab;
+import com.cgdn.cinema.modules.employee.dto.response.EmployeeDetailResponse;
 import com.cgdn.cinema.modules.employee.dto.response.EmployeeListResponse;
+import com.cgdn.cinema.modules.employee.service.AdminEmployeeDetailService;
 import com.cgdn.cinema.modules.employee.service.AdminEmployeeQueryService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -16,9 +19,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminEmployeeController {
 
     private final AdminEmployeeQueryService queryService;
+    private final AdminEmployeeDetailService detailService;
 
-    public AdminEmployeeController(AdminEmployeeQueryService queryService) {
+    public AdminEmployeeController(
+            AdminEmployeeQueryService queryService, AdminEmployeeDetailService detailService) {
         this.queryService = queryService;
+        this.detailService = detailService;
     }
 
     @GetMapping
@@ -29,5 +35,10 @@ public class AdminEmployeeController {
             @RequestParam(defaultValue = "ALL") EmployeeTab tab) {
         return ApiResponse.success("Lấy danh sách nhân viên thành công",
                 queryService.getEmployees(page, size, keyword, tab));
+    }
+
+    @GetMapping("/{id}")
+    public ApiResponse<EmployeeDetailResponse> getEmployee(@PathVariable Long id) {
+        return ApiResponse.success("Lấy thông tin nhân viên thành công", detailService.getEmployee(id));
     }
 }

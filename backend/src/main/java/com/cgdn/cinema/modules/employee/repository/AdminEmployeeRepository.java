@@ -7,6 +7,13 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
 @Repository
 public class AdminEmployeeRepository {
 
@@ -44,5 +51,45 @@ public class AdminEmployeeRepository {
                 "SELECT COUNT(*)" + USER_FROM + "WHERE " + filter.whereClause(),
                 filter.parameters(), Long.class);
         return count == null ? 0L : count;
+    }
+
+    public Optional<EmployeeDetailRow> findEmployeeDetail(Long id) {
+        String sql = """
+                SELECT u.id, u.avatar_url, u.ho_ten, u.tai_khoan, u.email, u.so_dien_thoai,
+                       u.ngay_sinh, u.gioi_tinh, u.cccd, u.dia_chi, u.rap_id,
+                       c.ten_rap, u.diem_tich_luy, u.vai_tro, u.trang_thai, u.bi_khoa,
+                       u.ngay_tao, u.ngay_cap_nhat
+                FROM nguoi_dung u
+                LEFT JOIN rap c ON c.id = u.rap_id
+                WHERE u.id = :id
+                  AND (u.vai_tro = 'NHAN_VIEN' OR EXISTS
+                       (SELECT 1 FROM dat_ve dv WHERE dv.nhan_vien_id = u.id))
+                """;
+        List<EmployeeDetailRow> rows = jdbcTemplate.query(sql,
+                new MapSqlParameterSource("id", id), this::mapDetailRow);
+        return rows.stream().findFirst();
+    }
+
+    private EmployeeDetailRow mapDetailRow(ResultSet resultSet, int rowNum) throws SQLException {
+        long rawCinemaId = resultSet.getLong("rap_id");
+        Long cinemaId = resultSet.wasNull() ? null : rawCinemaId;
+        return new EmployeeDetailRow(
+                resultSet.getLong("id"), resultSet.getString("avatar_url"),
+                resultSet.getString("ho_ten"), resultSet.getString("tai_khoan"),
+                resultSet.getString("email"), resultSet.getString("so_dien_thoai"),
+                resultSet.getObject("ngay_sinh", LocalDate.class), resultSet.getString("gioi_tinh"),
+                resultSet.getString("cccd"), resultSet.getString("dia_chi"), cinemaId,
+                resultSet.getString("ten_rap"), resultSet.getInt("diem_tich_luy"),
+                resultSet.getString("vai_tro"), resultSet.getInt("trang_thai"),
+                resultSet.getBoolean("bi_khoa"), resultSet.getTimestamp("ngay_tao").toLocalDateTime(),
+                resultSet.getTimestamp("ngay_cap_nhat").toLocalDateTime());
+    }
+
+    public record EmployeeDetailRow(
+            Long id, String avatarUrl, String fullName, String username, String email,
+            String phoneNumber, LocalDate dateOfBirth, String gender, String citizenId,
+            String address, Long cinemaId, String cinemaName, Integer loyaltyPoints,
+            String role, int accountStatus, boolean locked,
+            LocalDateTime createdAt, LocalDateTime updatedAt) {
     }
 }
