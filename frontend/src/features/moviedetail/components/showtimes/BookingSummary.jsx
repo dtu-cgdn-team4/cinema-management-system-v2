@@ -1,6 +1,7 @@
 import { ArrowRight, Film, Ticket } from 'lucide-react';
 import AgeBadge from '@/components/common/AgeBadge';
 import { formatDuration, formatTime } from '../../utils/movieDetailFormatters';
+import { handleMovieImageError } from '@/utils/imageFallback';
 
 export default function BookingSummary({ movie, selectedSlot, selectedCinemaName, selectedDate, displayDate, onContinue }) {
   return (
@@ -13,7 +14,7 @@ export default function BookingSummary({ movie, selectedSlot, selectedCinemaName
         <div className="p-3.5 sm:p-5 space-y-3 sm:space-y-4">
           <div className="flex gap-3 sm:gap-3.5">
             <div className="w-12 sm:w-16 aspect-[2/3] rounded-md sm:rounded-lg overflow-hidden border border-line shrink-0 shadow-md">
-              {movie.posterUrl ? <img src={movie.posterUrl} alt={movie.title} className="w-full h-full object-cover" /> : <div className="w-full h-full bg-slate-800 flex items-center justify-center"><Film className="w-4 h-4 sm:w-5 sm:h-5 text-slate-600" /></div>}
+              {movie.posterUrl ? <img src={movie.posterUrl} alt={movie.title} onError={handleMovieImageError} className="w-full h-full object-cover" /> : <div className="w-full h-full bg-slate-800 flex items-center justify-center"><Film className="w-4 h-4 sm:w-5 sm:h-5 text-slate-600" /></div>}
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1 sm:gap-1.5 mb-0.5 sm:mb-1">{movie.ageRating && <AgeBadge rating={movie.ageRating} size="sm" />}</div>

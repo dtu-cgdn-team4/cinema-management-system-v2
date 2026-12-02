@@ -6,6 +6,7 @@
  */
 import { useEffect } from 'react';
 import { formatDate } from '../../../utils/format';
+import { handleMovieImageError } from '@/utils/imageFallback';
 import {
   AGE_RATING_META,
   MOVIE_STATUS,
@@ -98,6 +99,7 @@ export default function MovieDetailModal({
             <img
               src={movie.posterUrl}
               alt={`Poster ${movie.title}`}
+              onError={handleMovieImageError}
               className="w-full rounded-xl border border-slate-200 object-cover shadow-sm aspect-[2/3]"
             />
             <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3 text-xs">
