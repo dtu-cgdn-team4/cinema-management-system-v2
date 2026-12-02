@@ -76,7 +76,7 @@ public class SecurityConfig {
                                 "/api/v1/movies/**",
                                 "/api/v1/cinemas/**",
                                 "/api/v1/showtimes/**").permitAll()
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/**", "/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/staff/**", "/api/v1/counter/**").hasAnyRole("STAFF", "ADMIN")
                         .anyRequest().authenticated())
                 .addFilterAfter(
