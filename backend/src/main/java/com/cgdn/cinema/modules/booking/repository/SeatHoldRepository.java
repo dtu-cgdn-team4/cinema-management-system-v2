@@ -21,6 +21,11 @@ public interface SeatHoldRepository extends JpaRepository<SeatHold, Long> {
     @Query("select h from SeatHold h where h.showtimeId = :showtimeId and " + ACTIVE)
     List<SeatHold> findActive(@Param("showtimeId") Long showtimeId, @Param("now") LocalDateTime now);
 
+    @Query("select h from SeatHold h where h.showtimeId = :showtimeId and h.userId = :userId"
+            + " and h.status = com.cgdn.cinema.common.enums.SeatStatus.DANG_GIU and h.expiresAt > :now")
+    List<SeatHold> findActiveHoldsByUser(@Param("showtimeId") Long showtimeId, @Param("userId") Long userId,
+                                         @Param("now") LocalDateTime now);
+
     /** Mỗi phần tử: [showtimeId, số ghế đã có người]. */
     @Query("select h.showtimeId, count(h) from SeatHold h where h.showtimeId in :ids and " + ACTIVE
             + " group by h.showtimeId")

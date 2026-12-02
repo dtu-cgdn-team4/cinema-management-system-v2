@@ -36,6 +36,8 @@ public enum ErrorCode {
     SEAT_NOT_FOUND(HttpStatus.BAD_REQUEST, "Ghế không thuộc phòng chiếu của suất này"),
     SINGLE_SEAT_GAP(HttpStatus.BAD_REQUEST, "Không được để lại một ghế trống lẻ cạnh ghế bạn chọn"),
     SEAT_ALREADY_TAKEN(HttpStatus.CONFLICT, "Ghế bạn chọn đã có người giữ hoặc đã bán, vui lòng chọn ghế khác"),
+    SEAT_HOLD_EXPIRED(HttpStatus.CONFLICT, "Hết thời gian giữ ghế, vui lòng chọn ghế lại"),
+    PROMOTION_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, "Mã khuyến mãi không hợp lệ hoặc đã hết hạn"),
     SYSTEM_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "Hệ thống đang bận, vui lòng thử lại"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống, vui lòng thử lại sau");
 
