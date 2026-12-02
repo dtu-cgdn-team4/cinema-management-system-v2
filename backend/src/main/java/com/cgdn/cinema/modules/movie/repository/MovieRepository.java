@@ -59,4 +59,9 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
     /** Đếm số suất chiếu liên kết với phim theo khóa ngoại phim_id trong bảng suat_chieu. */
     @Query(value = "SELECT COUNT(*) FROM suat_chieu WHERE phim_id = :movieId", nativeQuery = true)
     long countShowtimesByMovieId(@Param("movieId") Long movieId);
+
+    /** Lấy phim kèm danh sách thể loại cho trang chi tiết / chỉnh sửa Admin. */
+    @EntityGraph(attributePaths = "genres")
+    @Query("SELECT m FROM Movie m WHERE m.id = :id")
+    Optional<Movie> findAdminById(@Param("id") Long id);
 }

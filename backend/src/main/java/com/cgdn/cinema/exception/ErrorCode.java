@@ -12,6 +12,7 @@ public enum ErrorCode {
     VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "Dữ liệu đầu vào không hợp lệ"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy đường dẫn"),
     MOVIE_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy phim đang chiếu"),
+    GENRE_NOT_FOUND(HttpStatus.BAD_REQUEST, "Một hoặc nhiều thể loại phim không tồn tại"),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy người dùng"),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Tài khoản hoặc mật khẩu không chính xác"),
     CURRENT_PASSWORD_INVALID(HttpStatus.BAD_REQUEST, "Mật khẩu hiện tại không chính xác"),
