@@ -1,5 +1,6 @@
 package com.cgdn.cinema.modules.report.service.impl;
 
+import com.cgdn.cinema.common.constants.AppConstants;
 import com.cgdn.cinema.modules.report.dto.request.MovieStatisticsRequest;
 import com.cgdn.cinema.modules.report.dto.response.MovieFilterOptionResponse;
 import com.cgdn.cinema.modules.report.dto.response.MovieFilterOptionResponse.FilterOptionItem;
@@ -22,6 +23,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -44,6 +46,7 @@ public class MovieReportServiceImpl implements MovieReportService {
     private static final DateTimeFormatter VN_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final MovieReportRepository reportRepository;
+    private final Clock clock;
 
     @Override
     public MovieStatisticsResponse getMovieStatistics(MovieStatisticsRequest request) {
@@ -55,11 +58,9 @@ public class MovieReportServiceImpl implements MovieReportService {
         TimeRange currentRange = resolveTimeRange(request);
 
         // 2. Xác định khoảng thời gian kỳ trước (Previous Period) để tính tỷ lệ tăng trưởng
-        long days = ChronoUnit.DAYS.between(currentRange.startDate(), currentRange.endDate()) + 1;
-        LocalDate prevStartDate = currentRange.startDate().minusDays(days);
-        LocalDate prevEndDate = currentRange.startDate().minusDays(1);
-        LocalDateTime prevStart = prevStartDate.atStartOfDay();
-        LocalDateTime prevEnd = prevEndDate.atTime(LocalTime.MAX);
+        TimeRange previousRange = resolvePreviousRange(request, currentRange);
+        LocalDateTime prevStart = previousRange.startDateTime();
+        LocalDateTime prevEnd = previousRange.endDateTime();
 
         Long cinemaId = (request.getCinemaId() != null && request.getCinemaId() > 0) ? request.getCinemaId() : null;
         Long movieId = (request.getMovieId() != null && request.getMovieId() > 0) ? request.getMovieId() : null;
@@ -212,7 +213,7 @@ public class MovieReportServiceImpl implements MovieReportService {
                 timeModeLabel,
                 cinemaName,
                 movieName,
-                LocalDateTime.now());
+                LocalDateTime.now(clock.withZone(AppConstants.ZONE)));
     }
 
     @Override
@@ -233,18 +234,20 @@ public class MovieReportServiceImpl implements MovieReportService {
 
             // Tổng quan
             SummaryCard s = stats.getSummary();
-            writer.printf("Tổng vé đã thanh toán,%d\n", s.getTotalTickets());
-            writer.printf("Tăng trưởng vé so với kỳ trước,%.1f%%\n", s.getTicketGrowthRate() != null ? s.getTicketGrowthRate() : 0.0);
-            writer.printf("Doanh thu thuần (sau giảm giá),%s\n", currencyFormat.format(s.getNetRevenue()));
-            writer.printf("Số phim có vé bán ra,%d\n", s.getMoviesWithSalesCount());
-            writer.printf("Phim bán nhiều vé nhất,%s (%d vé)\n", s.getTopMovieTitle(), s.getTopMovieTicketCount());
+            String topTitle = s.getTopMovieTitle() != null ? s.getTopMovieTitle() : "Chưa có";
+            writer.printf("Tổng vé đã thanh toán,%d%n", s.getTotalTickets());
+            writer.printf("Tăng trưởng vé so với kỳ trước,%.1f%%%n", s.getTicketGrowthRate() != null ? s.getTicketGrowthRate() : 0.0);
+            writer.printf("Doanh thu thuần (sau giảm giá),%s%n", currencyFormat.format(s.getNetRevenue()));
+            writer.printf("Số phim có vé bán ra,%d%n", s.getMoviesWithSalesCount());
+            writer.printf("Phim bán nhiều vé nhất,%s (%d vé)%n", topTitle, s.getTopMovieTicketCount());
             writer.println();
 
             // Bảng chi tiết
             writer.println("Tên phim,Vé đã bán,Doanh thu thuần (VNĐ),Số suất chiếu,Tỷ lệ lấp đầy (%)");
             for (MoviePerformanceItem item : stats.getMoviePerformances()) {
-                writer.printf("\"%s\",%d,\"%s\",%d,%.1f%%\n",
-                        item.getMovieTitle().replace("\"", "\"\""),
+                String safeTitle = item.getMovieTitle() != null ? item.getMovieTitle().replace("\"", "\"\"") : "";
+                writer.printf("\"%s\",%d,\"%s\",%d,%.1f%%%n",
+                        safeTitle,
                         item.getTicketsSold(),
                         currencyFormat.format(item.getNetRevenue()),
                         item.getShowtimeCount(),
@@ -252,8 +255,6 @@ public class MovieReportServiceImpl implements MovieReportService {
                 );
             }
             writer.flush();
-        } catch (Exception e) {
-            throw new RuntimeException("Lỗi khi xuất file báo cáo thống kê", e);
         }
 
         return out.toByteArray();
@@ -308,7 +309,7 @@ public class MovieReportServiceImpl implements MovieReportService {
         if (request.getFromDate() != null && request.getToDate() != null) {
             return "Tùy chọn";
         }
-        String type = request.getTimeType() != null ? request.getTimeType().toUpperCase() : "THANG";
+        String type = request.getTimeType() != null ? request.getTimeType().toUpperCase(Locale.ROOT) : "THANG";
         return switch (type) {
             case "NGAY", "DAY" -> "Theo ngày";
             case "TUAN", "WEEK" -> "Theo tuần";
@@ -320,13 +321,13 @@ public class MovieReportServiceImpl implements MovieReportService {
     private TimeRange resolveTimeRange(MovieStatisticsRequest request) {
         LocalDate start;
         LocalDate end;
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock.withZone(AppConstants.ZONE));
 
         if (request.getFromDate() != null && request.getToDate() != null) {
             start = request.getFromDate();
             end = request.getToDate();
         } else {
-            String type = request.getTimeType() != null ? request.getTimeType().toUpperCase() : "THANG";
+            String type = request.getTimeType() != null ? request.getTimeType().toUpperCase(Locale.ROOT) : "THANG";
             switch (type) {
                 case "NGAY", "DAY" -> {
                     start = today;
@@ -358,5 +359,29 @@ public class MovieReportServiceImpl implements MovieReportService {
         }
 
         return new TimeRange(start, end, start.atStartOfDay(), end.atTime(LocalTime.MAX));
+    }
+
+    private TimeRange resolvePreviousRange(MovieStatisticsRequest request, TimeRange currentRange) {
+        boolean hasCustomDates = request.getFromDate() != null && request.getToDate() != null;
+        String type = request.getTimeType() != null ? request.getTimeType().toUpperCase(Locale.ROOT) : "THANG";
+        boolean isAnnualComparison = ("NAM".equals(type) || "YEAR".equals(type))
+                && (!hasCustomDates || isFullCalendarYear(currentRange.startDate(), currentRange.endDate()));
+
+        if (isAnnualComparison) {
+            LocalDate prevStart = currentRange.startDate().minusYears(1).with(TemporalAdjusters.firstDayOfYear());
+            LocalDate prevEnd = prevStart.with(TemporalAdjusters.lastDayOfYear());
+            return new TimeRange(prevStart, prevEnd, prevStart.atStartOfDay(), prevEnd.atTime(LocalTime.MAX));
+        }
+
+        long days = ChronoUnit.DAYS.between(currentRange.startDate(), currentRange.endDate()) + 1;
+        LocalDate prevStart = currentRange.startDate().minusDays(days);
+        LocalDate prevEnd = currentRange.startDate().minusDays(1);
+        return new TimeRange(prevStart, prevEnd, prevStart.atStartOfDay(), prevEnd.atTime(LocalTime.MAX));
+    }
+
+    private boolean isFullCalendarYear(LocalDate start, LocalDate end) {
+        return start.getYear() == end.getYear()
+                && start.equals(start.with(TemporalAdjusters.firstDayOfYear()))
+                && end.equals(end.with(TemporalAdjusters.lastDayOfYear()));
     }
 }

@@ -13,6 +13,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.FillPatternType;
@@ -49,6 +50,7 @@ final class MovieReportExcelExporter {
         try (XSSFWorkbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 
+            Objects.requireNonNull(stats, "stats must not be null");
             StylePalette styles = new StylePalette(workbook);
             buildSummarySheet(workbook, styles, stats, periodLabel, timeModeLabel, cinemaName, movieName, exportedAt);
             buildTopRankingsSheet(workbook, styles, stats, periodLabel, cinemaName, movieName);
@@ -162,7 +164,7 @@ final class MovieReportExcelExporter {
         revenueRow.setHeightInPoints(22f);
         writeMergedCell(sheet, revenueRow, 0, 2, "Doanh thu thuần (sau giảm giá)", styles.cellText(true));
         double netRev = safeSummary.getNetRevenue() != null ? safeSummary.getNetRevenue().doubleValue() : 0.0;
-        writeNumberCell(revenueRow, 3, netRev, styles.cellCurrencyBold(true));
+        writeNumberCell(revenueRow, 3, netRev, styles.cellCurrencyBold());
         writeGrowthCell(sheet, revenueRow, 4, 5, safeSummary.getRevenueGrowthRate(), true, styles);
 
         // Dòng 3: Số phim có vé bán ra
@@ -170,20 +172,20 @@ final class MovieReportExcelExporter {
         moviesCountRow.setHeightInPoints(22f);
         writeMergedCell(sheet, moviesCountRow, 0, 2, "Số phim có phát sinh bán vé", styles.cellText(false));
         writeNumberCell(moviesCountRow, 3, safeSummary.getMoviesWithSalesCount(), styles.cellInt(false));
-        writeMergedCell(sheet, moviesCountRow, 4, 5, "Phim có tối thiểu 1 vé thanh toán thành công", styles.cellMuted(false));
+        writeMergedCell(sheet, moviesCountRow, 4, 5, "Phim có tối thiểu 1 vé thanh toán thành công", styles.cellMuted());
 
         // Dòng 4: Phim ăn khách nhất
         Row topMovieRow = sheet.createRow(rowIdx++);
         topMovieRow.setHeightInPoints(22f);
         writeMergedCell(sheet, topMovieRow, 0, 2, "Phim bán nhiều vé nhất kỳ", styles.cellText(true));
-        writeNumberCell(topMovieRow, 3, safeSummary.getTopMovieTicketCount(), styles.cellTicketBadge(true));
+        writeNumberCell(topMovieRow, 3, safeSummary.getTopMovieTicketCount(), styles.cellTicketBadge());
         String topTitle = safeSummary.getTopMovieTitle() != null ? safeSummary.getTopMovieTitle() : "Chưa có";
-        writeMergedCell(sheet, topMovieRow, 4, 5, topTitle, styles.cellTextBold(true));
+        writeMergedCell(sheet, topMovieRow, 4, 5, topTitle, styles.cellTextBold());
 
         return rowIdx;
     }
 
-    private static int writePerformanceSection(
+    private static void writePerformanceSection(
             XSSFSheet sheet,
             int startRow,
             List<MoviePerformanceItem> items,
@@ -206,7 +208,8 @@ final class MovieReportExcelExporter {
 
         List<MoviePerformanceItem> safeItems = items != null ? items : Collections.emptyList();
         if (safeItems.isEmpty()) {
-            return writeEmptyRow(sheet, rowIdx, 5, "Không có dữ liệu phim trong kỳ thống kê đã chọn.", styles.emptyRow);
+            writeEmptyRow(sheet, rowIdx, 5, "Không có dữ liệu phim trong kỳ thống kê đã chọn.", styles.emptyRow);
+            return;
         }
 
         int firstDataRowIdx = rowIdx;
@@ -231,7 +234,7 @@ final class MovieReportExcelExporter {
         int firstExcelRow = firstDataRowIdx + 1;
         int lastExcelRow = lastDataRowIdx + 1;
 
-        Row totalRow = sheet.createRow(rowIdx++);
+        Row totalRow = sheet.createRow(rowIdx);
         totalRow.setHeightInPoints(24f);
         writeMergedCell(sheet, totalRow, 0, 1, "TỔNG CỘNG / TRUNG BÌNH", styles.totalLabel);
         writeFormulaCell(totalRow, 2, "SUM(C" + firstExcelRow + ":C" + lastExcelRow + ")", styles.totalInt);
@@ -240,7 +243,6 @@ final class MovieReportExcelExporter {
         writeFormulaCell(totalRow, 5, "AVERAGE(F" + firstExcelRow + ":F" + lastExcelRow + ")", styles.totalPercent);
 
         sheet.setAutoFilter(new CellRangeAddress(headerRowIdx, lastDataRowIdx, 0, 5));
-        return rowIdx;
     }
 
     private static int writeTopRevenueSection(
@@ -284,7 +286,7 @@ final class MovieReportExcelExporter {
         return rowIdx;
     }
 
-    private static int writeTopTicketSection(
+    private static void writeTopTicketSection(
             XSSFSheet sheet,
             int startRow,
             List<TopTicketMovieItem> items,
@@ -304,7 +306,8 @@ final class MovieReportExcelExporter {
 
         List<TopTicketMovieItem> safeItems = items != null ? items : Collections.emptyList();
         if (safeItems.isEmpty()) {
-            return writeEmptyRow(sheet, rowIdx, 3, "Chưa có dữ liệu vé bán ra trong kỳ.", styles.emptyRow);
+            writeEmptyRow(sheet, rowIdx, 3, "Chưa có dữ liệu vé bán ra trong kỳ.", styles.emptyRow);
+            return;
         }
 
         for (int i = 0; i < safeItems.size(); i++) {
@@ -320,8 +323,6 @@ final class MovieReportExcelExporter {
             writeNumberCell(row, 2, item.getTicketCount(), isTop1 ? styles.topRankInt : styles.cellInt(oddRow));
             writeNumberCell(row, 3, item.getPercentage() / 100.0, isTop1 ? styles.topRankPercent : styles.cellPercent(oddRow));
         }
-
-        return rowIdx;
     }
 
     private static void configureSheet(XSSFSheet sheet, int[] columnWidths) {
@@ -437,7 +438,7 @@ final class MovieReportExcelExporter {
     }
 
     private static float estimateRowHeight(String text, int maxCharsPerLine) {
-        if (text == null || text.isEmpty()) {
+        if (text.isEmpty()) {
             return 22f;
         }
         int lines = Math.max(1, (int) Math.ceil((double) text.length() / maxCharsPerLine));
@@ -448,6 +449,8 @@ final class MovieReportExcelExporter {
      * Bảng màu và style tập trung (mỗi Workbook tạo 1 lần để tránh vượt giới hạn style của Excel).
      */
     private static final class StylePalette {
+
+        private static final short NO_DATA_FORMAT = -1;
 
         private static final XSSFColor NAVY_DARK = rgb(30, 41, 59);
         private static final XSSFColor CINEMA_BLUE = rgb(15, 76, 129);
@@ -465,11 +468,6 @@ final class MovieReportExcelExporter {
         private static final XSSFColor GREEN_TEXT = rgb(21, 128, 61);
         private static final XSSFColor RED_TEXT = rgb(185, 28, 28);
         private static final XSSFColor WHITE = rgb(255, 255, 255);
-
-        private final short intFormat;
-        private final short currencyFormat;
-        private final short percentFormat;
-        private final short ticketBadgeFormat;
 
         private final XSSFCellStyle titleBanner;
         private final XSSFCellStyle subtitleBanner;
@@ -512,10 +510,10 @@ final class MovieReportExcelExporter {
         private final XSSFCellStyle topRankPercent;
 
         StylePalette(XSSFWorkbook wb) {
-            this.intFormat = wb.createDataFormat().getFormat("#,##0");
-            this.currencyFormat = wb.createDataFormat().getFormat("#,##0 \"₫\"");
-            this.percentFormat = wb.createDataFormat().getFormat("0.0%");
-            this.ticketBadgeFormat = wb.createDataFormat().getFormat("#,##0 \"vé\"");
+            short intFormat = wb.createDataFormat().getFormat("#,##0");
+            short currencyFormat = wb.createDataFormat().getFormat("#,##0 \"₫\"");
+            short percentFormat = wb.createDataFormat().getFormat("0.0%");
+            short ticketBadgeFormat = wb.createDataFormat().getFormat("#,##0 \"vé\"");
 
             XSSFFont titleFont = createFont(wb, 14, true, false, WHITE);
             XSSFFont subtitleFont = createFont(wb, 9, false, true, INDIGO_TEXT);
@@ -531,23 +529,23 @@ final class MovieReportExcelExporter {
             XSSFFont totalFont = createFont(wb, 10, true, false, NAVY_ACCENT);
             XSSFFont top1Font = createFont(wb, 10, true, false, TOP1_TEXT);
 
-            this.titleBanner = buildStyle(wb, titleFont, NAVY_DARK, HorizontalAlignment.CENTER, false, false, null);
-            this.subtitleBanner = buildStyle(wb, subtitleFont, SOFT_INDIGO_BG, HorizontalAlignment.CENTER, false, false, null);
-            this.metaCell = buildStyle(wb, bodyFont, SLATE_BG, HorizontalAlignment.LEFT, false, true, null);
-            this.sectionHeader = buildStyle(wb, sectionFont, CINEMA_BLUE, HorizontalAlignment.LEFT, false, false, null);
+            this.titleBanner = buildStyle(wb, titleFont, NAVY_DARK, HorizontalAlignment.CENTER, false, false, NO_DATA_FORMAT);
+            this.subtitleBanner = buildStyle(wb, subtitleFont, SOFT_INDIGO_BG, HorizontalAlignment.CENTER, false, false, NO_DATA_FORMAT);
+            this.metaCell = buildStyle(wb, bodyFont, SLATE_BG, HorizontalAlignment.LEFT, false, true, NO_DATA_FORMAT);
+            this.sectionHeader = buildStyle(wb, sectionFont, CINEMA_BLUE, HorizontalAlignment.LEFT, false, false, NO_DATA_FORMAT);
             this.sectionHeader.setIndention((short) 1);
 
-            this.subHeaderLeft = buildStyle(wb, subHeaderFont, SUBHEADER_BG, HorizontalAlignment.LEFT, true, true, null);
-            this.subHeaderRight = buildStyle(wb, subHeaderFont, SUBHEADER_BG, HorizontalAlignment.RIGHT, true, true, null);
-            this.tableHeader = buildStyle(wb, headerFont, NAVY_DARK, HorizontalAlignment.CENTER, true, true, null);
-            this.emptyRow = buildStyle(wb, mutedItalicFont, WHITE, HorizontalAlignment.CENTER, true, true, null);
+            this.subHeaderLeft = buildStyle(wb, subHeaderFont, SUBHEADER_BG, HorizontalAlignment.LEFT, true, true, NO_DATA_FORMAT);
+            this.subHeaderRight = buildStyle(wb, subHeaderFont, SUBHEADER_BG, HorizontalAlignment.RIGHT, true, true, NO_DATA_FORMAT);
+            this.tableHeader = buildStyle(wb, headerFont, NAVY_DARK, HorizontalAlignment.CENTER, true, true, NO_DATA_FORMAT);
+            this.emptyRow = buildStyle(wb, mutedItalicFont, WHITE, HorizontalAlignment.CENTER, true, true, NO_DATA_FORMAT);
 
-            this.centerEven = buildStyle(wb, bodyFont, WHITE, HorizontalAlignment.CENTER, false, true, null);
-            this.centerOdd = buildStyle(wb, bodyFont, SLATE_BG, HorizontalAlignment.CENTER, false, true, null);
-            this.textEven = buildStyle(wb, bodyFont, WHITE, HorizontalAlignment.LEFT, true, true, null);
-            this.textOdd = buildStyle(wb, bodyFont, SLATE_BG, HorizontalAlignment.LEFT, true, true, null);
-            this.textBoldOdd = buildStyle(wb, bodyBoldFont, SLATE_BG, HorizontalAlignment.LEFT, true, true, null);
-            this.mutedEven = buildStyle(wb, mutedFont, WHITE, HorizontalAlignment.LEFT, true, true, null);
+            this.centerEven = buildStyle(wb, bodyFont, WHITE, HorizontalAlignment.CENTER, false, true, NO_DATA_FORMAT);
+            this.centerOdd = buildStyle(wb, bodyFont, SLATE_BG, HorizontalAlignment.CENTER, false, true, NO_DATA_FORMAT);
+            this.textEven = buildStyle(wb, bodyFont, WHITE, HorizontalAlignment.LEFT, true, true, NO_DATA_FORMAT);
+            this.textOdd = buildStyle(wb, bodyFont, SLATE_BG, HorizontalAlignment.LEFT, true, true, NO_DATA_FORMAT);
+            this.textBoldOdd = buildStyle(wb, bodyBoldFont, SLATE_BG, HorizontalAlignment.LEFT, true, true, NO_DATA_FORMAT);
+            this.mutedEven = buildStyle(wb, mutedFont, WHITE, HorizontalAlignment.LEFT, true, true, NO_DATA_FORMAT);
 
             this.intEven = buildStyle(wb, bodyFont, WHITE, HorizontalAlignment.RIGHT, false, true, intFormat);
             this.intOdd = buildStyle(wb, bodyFont, SLATE_BG, HorizontalAlignment.RIGHT, false, true, intFormat);
@@ -558,18 +556,18 @@ final class MovieReportExcelExporter {
             this.percentOdd = buildStyle(wb, bodyFont, SLATE_BG, HorizontalAlignment.RIGHT, false, true, percentFormat);
             this.ticketBadgeOdd = buildStyle(wb, bodyBoldFont, SLATE_BG, HorizontalAlignment.RIGHT, false, true, ticketBadgeFormat);
 
-            this.growthPositiveEven = buildStyle(wb, greenFont, WHITE, HorizontalAlignment.LEFT, true, true, null);
-            this.growthPositiveOdd = buildStyle(wb, greenFont, SLATE_BG, HorizontalAlignment.LEFT, true, true, null);
-            this.growthNegativeEven = buildStyle(wb, redFont, WHITE, HorizontalAlignment.LEFT, true, true, null);
-            this.growthNegativeOdd = buildStyle(wb, redFont, SLATE_BG, HorizontalAlignment.LEFT, true, true, null);
+            this.growthPositiveEven = buildStyle(wb, greenFont, WHITE, HorizontalAlignment.LEFT, true, true, NO_DATA_FORMAT);
+            this.growthPositiveOdd = buildStyle(wb, greenFont, SLATE_BG, HorizontalAlignment.LEFT, true, true, NO_DATA_FORMAT);
+            this.growthNegativeEven = buildStyle(wb, redFont, WHITE, HorizontalAlignment.LEFT, true, true, NO_DATA_FORMAT);
+            this.growthNegativeOdd = buildStyle(wb, redFont, SLATE_BG, HorizontalAlignment.LEFT, true, true, NO_DATA_FORMAT);
 
-            this.totalLabel = buildTotalStyle(wb, totalFont, HorizontalAlignment.CENTER, null);
+            this.totalLabel = buildTotalStyle(wb, totalFont, HorizontalAlignment.CENTER, NO_DATA_FORMAT);
             this.totalInt = buildTotalStyle(wb, totalFont, HorizontalAlignment.RIGHT, intFormat);
             this.totalCurrency = buildTotalStyle(wb, totalFont, HorizontalAlignment.RIGHT, currencyFormat);
             this.totalPercent = buildTotalStyle(wb, totalFont, HorizontalAlignment.RIGHT, percentFormat);
 
-            this.topRankCenter = buildStyle(wb, top1Font, TOP1_BG, HorizontalAlignment.CENTER, false, true, null);
-            this.topRankText = buildStyle(wb, top1Font, TOP1_BG, HorizontalAlignment.LEFT, true, true, null);
+            this.topRankCenter = buildStyle(wb, top1Font, TOP1_BG, HorizontalAlignment.CENTER, false, true, NO_DATA_FORMAT);
+            this.topRankText = buildStyle(wb, top1Font, TOP1_BG, HorizontalAlignment.LEFT, true, true, NO_DATA_FORMAT);
             this.topRankInt = buildStyle(wb, top1Font, TOP1_BG, HorizontalAlignment.RIGHT, false, true, intFormat);
             this.topRankCurrency = buildStyle(wb, top1Font, TOP1_BG, HorizontalAlignment.RIGHT, false, true, currencyFormat);
             this.topRankPercent = buildStyle(wb, top1Font, TOP1_BG, HorizontalAlignment.RIGHT, false, true, percentFormat);
@@ -583,11 +581,11 @@ final class MovieReportExcelExporter {
             return odd ? textOdd : textEven;
         }
 
-        XSSFCellStyle cellTextBold(boolean odd) {
-            return odd ? textBoldOdd : textEven;
+        XSSFCellStyle cellTextBold() {
+            return textBoldOdd;
         }
 
-        XSSFCellStyle cellMuted(boolean odd) {
+        XSSFCellStyle cellMuted() {
             return mutedEven;
         }
 
@@ -599,15 +597,15 @@ final class MovieReportExcelExporter {
             return odd ? currencyOdd : currencyEven;
         }
 
-        XSSFCellStyle cellCurrencyBold(boolean odd) {
-            return odd ? currencyBoldOdd : currencyEven;
+        XSSFCellStyle cellCurrencyBold() {
+            return currencyBoldOdd;
         }
 
         XSSFCellStyle cellPercent(boolean odd) {
             return odd ? percentOdd : percentEven;
         }
 
-        XSSFCellStyle cellTicketBadge(boolean odd) {
+        XSSFCellStyle cellTicketBadge() {
             return ticketBadgeOdd;
         }
 
@@ -645,21 +643,19 @@ final class MovieReportExcelExporter {
                 HorizontalAlignment align,
                 boolean wrapText,
                 boolean bordered,
-                Short dataFormat
+                short dataFormat
         ) {
             XSSFCellStyle style = wb.createCellStyle();
             style.setFont(font);
-            if (bg != null) {
-                style.setFillForegroundColor(bg);
-                style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            }
+            style.setFillForegroundColor(bg);
+            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             style.setAlignment(align);
             style.setVerticalAlignment(VerticalAlignment.CENTER);
             style.setWrapText(wrapText);
             if (bordered) {
                 applyBorders(style, BorderStyle.THIN, BORDER_GREY);
             }
-            if (dataFormat != null) {
+            if (dataFormat != NO_DATA_FORMAT) {
                 style.setDataFormat(dataFormat);
             }
             return style;
@@ -669,7 +665,7 @@ final class MovieReportExcelExporter {
                 XSSFWorkbook wb,
                 XSSFFont font,
                 HorizontalAlignment align,
-                Short dataFormat
+                short dataFormat
         ) {
             XSSFCellStyle style = buildStyle(wb, font, TOTAL_BG, align, false, true, dataFormat);
             style.setBorderTop(BorderStyle.MEDIUM);

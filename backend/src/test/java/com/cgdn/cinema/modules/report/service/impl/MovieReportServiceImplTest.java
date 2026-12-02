@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.cgdn.cinema.common.constants.AppConstants;
 import com.cgdn.cinema.modules.report.dto.request.MovieStatisticsRequest;
 import com.cgdn.cinema.modules.report.repository.MovieReportRepository;
 import com.cgdn.cinema.modules.report.repository.MovieReportRepository.FilterOptionProjection;
@@ -16,9 +18,12 @@ import com.cgdn.cinema.modules.report.repository.MovieReportRepository.TopTicket
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -27,6 +32,10 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 
 class MovieReportServiceImplTest {
+
+    private static final Clock DEFAULT_CLOCK = Clock.fixed(
+            Instant.parse("2026-12-02T03:00:00Z"),
+            AppConstants.ZONE);
 
     @Test
     void exportMovieReportExcelGeneratesStyledWorkbookWithSummaryRankingsAndFormulas() throws Exception {
@@ -66,7 +75,7 @@ class MovieReportServiceImplTest {
                 filterOption(1L, "Lumière Landmark 81")
         ));
 
-        MovieReportServiceImpl service = new MovieReportServiceImpl(repository);
+        MovieReportServiceImpl service = new MovieReportServiceImpl(repository, DEFAULT_CLOCK);
         MovieStatisticsRequest request = MovieStatisticsRequest.builder()
                 .fromDate(fromDate)
                 .toDate(toDate)
@@ -133,14 +142,14 @@ class MovieReportServiceImplTest {
         when(repository.getTopTicketMovies(any(), any(), any(), any())).thenReturn(List.of());
         when(repository.getMoviePerformances(any(), any(), any(), any())).thenReturn(List.of());
 
-        MovieReportServiceImpl service = new MovieReportServiceImpl(repository);
+        MovieReportServiceImpl service = new MovieReportServiceImpl(repository, DEFAULT_CLOCK);
         byte[] xlsxBytes = service.exportMovieReportExcel(MovieStatisticsRequest.builder()
                 .timeType("NAM")
                 .build());
 
         try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(xlsxBytes))) {
             XSSFSheet summarySheet = workbook.getSheetAt(0);
-            int currentYear = LocalDate.now().getYear();
+            int currentYear = LocalDate.now(DEFAULT_CLOCK).getYear();
             assertThat(summarySheet.getRow(2).getCell(0).getStringCellValue())
                     .contains("01/01/" + currentYear + " - 31/12/" + currentYear)
                     .contains("Theo năm");
@@ -160,7 +169,7 @@ class MovieReportServiceImplTest {
         when(repository.getTopTicketMovies(any(), any(), any(), any())).thenReturn(List.of());
         when(repository.getMoviePerformances(any(), any(), any(), any())).thenReturn(List.of());
 
-        MovieReportServiceImpl service = new MovieReportServiceImpl(repository);
+        MovieReportServiceImpl service = new MovieReportServiceImpl(repository, DEFAULT_CLOCK);
         byte[] csvBytes = service.exportMovieReportCsv(MovieStatisticsRequest.builder().timeType("THANG").build());
 
         assertThat(csvBytes.length).isGreaterThan(3);
@@ -174,7 +183,7 @@ class MovieReportServiceImplTest {
     @Test
     void timeTypeNamQueriesFullCalendarYear() {
         MovieReportRepository repository = mock(MovieReportRepository.class);
-        int year = LocalDate.now().getYear();
+        int year = LocalDate.now(DEFAULT_CLOCK).getYear();
         LocalDateTime expectedStart = LocalDate.of(year, 1, 1).atStartOfDay();
         LocalDateTime expectedEnd = LocalDate.of(year, 12, 31).atTime(LocalTime.MAX);
         when(repository.getNetRevenue(eq(expectedStart), eq(expectedEnd), eq(null), eq(null)))
@@ -186,10 +195,71 @@ class MovieReportServiceImplTest {
         when(repository.getTopTicketMovies(any(), any(), any(), any())).thenReturn(List.of());
         when(repository.getMoviePerformances(any(), any(), any(), any())).thenReturn(List.of());
 
-        MovieReportServiceImpl service = new MovieReportServiceImpl(repository);
+        MovieReportServiceImpl service = new MovieReportServiceImpl(repository, DEFAULT_CLOCK);
         var stats = service.getMovieStatistics(MovieStatisticsRequest.builder().timeType("NAM").build());
 
         assertThat(stats.getSummary().getNetRevenue()).isEqualByComparingTo("500000");
+    }
+
+    @Test
+    void timeTypeNamInLeapYearComparesAgainstExactPreviousCalendarYear() {
+        MovieReportRepository repository = mock(MovieReportRepository.class);
+        // Năm nhuận 2024 (366 ngày) -> kỳ so sánh phải là cả năm 2023 (01/01/2023 - 31/12/2023), không lấn sang 31/12/2022
+        Clock leapYearClock = Clock.fixed(Instant.parse("2024-06-15T10:00:00Z"), ZoneOffset.UTC);
+
+        LocalDateTime curStart = LocalDate.of(2024, 1, 1).atStartOfDay();
+        LocalDateTime curEnd = LocalDate.of(2024, 12, 31).atTime(LocalTime.MAX);
+        LocalDateTime prevStart = LocalDate.of(2023, 1, 1).atStartOfDay();
+        LocalDateTime prevEnd = LocalDate.of(2023, 12, 31).atTime(LocalTime.MAX);
+
+        when(repository.getNetRevenue(curStart, curEnd, null, null)).thenReturn(new BigDecimal("1500000"));
+        when(repository.getTotalTickets(curStart, curEnd, null, null)).thenReturn(15L);
+        when(repository.getNetRevenue(prevStart, prevEnd, null, null)).thenReturn(new BigDecimal("1000000"));
+        when(repository.getTotalTickets(prevStart, prevEnd, null, null)).thenReturn(10L);
+        when(repository.getMoviesWithSalesCount(curStart, curEnd, null, null)).thenReturn(2L);
+        when(repository.getTopMovieByTickets(curStart, curEnd, null, null)).thenReturn(List.of());
+        when(repository.getTopRevenueMovies(curStart, curEnd, null, null)).thenReturn(List.of());
+        when(repository.getTopTicketMovies(curStart, curEnd, null, null)).thenReturn(List.of());
+        when(repository.getMoviePerformances(curStart, curEnd, null, null)).thenReturn(List.of());
+
+        MovieReportServiceImpl service = new MovieReportServiceImpl(repository, leapYearClock);
+        var stats = service.getMovieStatistics(MovieStatisticsRequest.builder().timeType("NAM").build());
+
+        assertThat(stats.getSummary().getNetRevenue()).isEqualByComparingTo("1500000");
+        assertThat(stats.getSummary().getRevenueGrowthRate()).isEqualTo(50.0);
+        assertThat(stats.getSummary().getTicketGrowthRate()).isEqualTo(50.0);
+        verify(repository).getNetRevenue(prevStart, prevEnd, null, null);
+        verify(repository).getTotalTickets(prevStart, prevEnd, null, null);
+    }
+
+    @Test
+    void timeTypeYearRightAfterLeapYearComparesAgainstFullLeapYear() {
+        MovieReportRepository repository = mock(MovieReportRepository.class);
+        // Năm 2025 (365 ngày) ngay sau năm nhuận 2024 -> kỳ so sánh phải bao trọn từ 01/01/2024 đến 31/12/2024
+        Clock postLeapClock = Clock.fixed(Instant.parse("2025-05-10T10:00:00Z"), AppConstants.ZONE);
+
+        LocalDateTime curStart = LocalDate.of(2025, 1, 1).atStartOfDay();
+        LocalDateTime curEnd = LocalDate.of(2025, 12, 31).atTime(LocalTime.MAX);
+        LocalDateTime prevStart = LocalDate.of(2024, 1, 1).atStartOfDay();
+        LocalDateTime prevEnd = LocalDate.of(2024, 12, 31).atTime(LocalTime.MAX);
+
+        when(repository.getNetRevenue(curStart, curEnd, null, null)).thenReturn(new BigDecimal("800000"));
+        when(repository.getTotalTickets(curStart, curEnd, null, null)).thenReturn(8L);
+        when(repository.getNetRevenue(prevStart, prevEnd, null, null)).thenReturn(new BigDecimal("1000000"));
+        when(repository.getTotalTickets(prevStart, prevEnd, null, null)).thenReturn(10L);
+        when(repository.getMoviesWithSalesCount(curStart, curEnd, null, null)).thenReturn(1L);
+        when(repository.getTopMovieByTickets(curStart, curEnd, null, null)).thenReturn(List.of());
+        when(repository.getTopRevenueMovies(curStart, curEnd, null, null)).thenReturn(List.of());
+        when(repository.getTopTicketMovies(curStart, curEnd, null, null)).thenReturn(List.of());
+        when(repository.getMoviePerformances(curStart, curEnd, null, null)).thenReturn(List.of());
+
+        MovieReportServiceImpl service = new MovieReportServiceImpl(repository, postLeapClock);
+        var stats = service.getMovieStatistics(MovieStatisticsRequest.builder().timeType("YEAR").build());
+
+        assertThat(stats.getSummary().getRevenueGrowthRate()).isEqualTo(-20.0);
+        assertThat(stats.getSummary().getTicketGrowthRate()).isEqualTo(-20.0);
+        verify(repository).getNetRevenue(prevStart, prevEnd, null, null);
+        verify(repository).getTotalTickets(prevStart, prevEnd, null, null);
     }
 
     private static TopMovieTicketProjection topMovieTicket(String title, Long count) {
