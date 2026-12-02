@@ -643,7 +643,11 @@ public class AdminEmployeeService {
             Long newCinemaId,
             String details) {
         log.info("Employee audit action={} actorId={} actorUsername={} employeeId={} oldCinemaId={} newCinemaId={} details={}",
-                action, actorId, actorUsername, employeeId, oldCinemaId, newCinemaId, details);
+                action, actorId, sanitizeForLog(actorUsername), employeeId, oldCinemaId, newCinemaId, sanitizeForLog(details));
+    }
+
+    private String sanitizeForLog(String value) {
+        return value == null ? null : value.replace('\r', '_').replace('\n', '_');
     }
 
     private EmployeeDetailResponse toDetailResponse(User user, String cinemaName) {

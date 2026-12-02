@@ -19,7 +19,7 @@ import java.util.Locale;
 public final class UserProfileValidator {
 
     public static final String USERNAME_REGEX = "^[A-Za-z0-9_]{3,30}$";
-    public static final String EMAIL_REGEX = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
+    public static final String EMAIL_REGEX = "^[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}$";
     public static final String VN_MOBILE_INPUT_REGEX = "^(?:0|\\+84)[35789][0-9]{8}$";
     public static final String EMPLOYEE_CITIZEN_ID_REGEX = "^[0-9]{12}$";
     public static final String PASSWORD_REGEX = "(?s)(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}";
@@ -42,18 +42,37 @@ public final class UserProfileValidator {
 
     /**
      * Kiểm tra chính sách mật khẩu và giới hạn 72 byte UTF-8 để tương thích BCrypt (không cắt ngầm mật khẩu).
+     * Dùng vòng lặp tuyến tính thay regex `.*` để tránh cảnh báo ReDoS (CodeQL).
      */
     public static void validatePasswordPolicy(String password, String fieldName) {
         if (password == null || password.codePointCount(0, password.length()) < 8
-                || !password.matches(".*[a-z].*")
-                || !password.matches(".*[A-Z].*")
-                || !password.matches(".*[0-9].*")
+                || !hasRequiredPasswordChars(password)
                 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new BusinessException(
                     ErrorCode.VALIDATION_ERROR,
                     fieldName,
                     "Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường, chữ số và tối đa 72 byte UTF-8.");
         }
+    }
+
+    private static boolean hasRequiredPasswordChars(String password) {
+        boolean hasLower = false;
+        boolean hasUpper = false;
+        boolean hasDigit = false;
+        for (int i = 0; i < password.length(); i++) {
+            char c = password.charAt(i);
+            if (c >= 'a' && c <= 'z') {
+                hasLower = true;
+            } else if (c >= 'A' && c <= 'Z') {
+                hasUpper = true;
+            } else if (c >= '0' && c <= '9') {
+                hasDigit = true;
+            }
+            if (hasLower && hasUpper && hasDigit) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static String normalizeFullName(String rawName) {
