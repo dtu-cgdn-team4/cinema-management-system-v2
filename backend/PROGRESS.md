@@ -5,7 +5,7 @@
 ## Đã làm trong PR3
 
 - Thêm `POST /api/admin/employees/{id}/resign` dành cho Admin.
-- Chuyển role từ `NHAN_VIEN` sang `KHACH_HANG`, bỏ liên kết rạp, và phân loại hồ sơ là `RESIGNED`.
+- Chỉ chuyển role từ `NHAN_VIEN` sang `KHACH_HANG`; giữ nguyên các thông tin hồ sơ khác.
 - Access JWT cũ bị từ chối khi role ghi trong token khác role hiện tại trong DB; thu hồi refresh token trong cùng transaction.
 - Từ chối thao tác nếu nhân viên không còn ở trạng thái làm việc hoặc tài khoản không hoạt động.
 - Bộ lọc danh sách nhận diện nhân viên đã nghỉ qua lịch sử bán vé hiện có.

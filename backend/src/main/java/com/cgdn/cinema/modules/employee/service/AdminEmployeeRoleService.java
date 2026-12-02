@@ -43,7 +43,6 @@ public class AdminEmployeeRoleService {
         }
 
         user.setRole(Role.KHACH_HANG);
-        user.setCinemaId(null);
         userRepository.saveAndFlush(user);
         employeeRepository.revokeRefreshTokens(id, LocalDateTime.now(clock));
         return new EmployeeTransitionResponse(id, "RESIGNED", Role.KHACH_HANG.getSecurityRole(), true);
