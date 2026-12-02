@@ -4,6 +4,7 @@ import { ChevronRight as ChevronRightIcon, Film } from 'lucide-react';
 import AgeBadge from '@/components/common/AgeBadge';
 import { movieDetailApi } from '../api/movieDetailApi';
 import { getStatusInfo } from '../utils/movieDetailFormatters';
+import { handleMovieImageError } from '@/utils/imageFallback';
 
 export default function RelatedMovies({ movieId }) {
   const [movies, setMovies] = useState([]);
@@ -43,7 +44,7 @@ export default function RelatedMovies({ movieId }) {
             >
               <div className="relative aspect-[2/3] overflow-hidden bg-slate-900">
                 {m.posterUrl ? (
-                  <img src={m.posterUrl} alt={m.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                  <img src={m.posterUrl} alt={m.title} onError={handleMovieImageError} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center"><Film className="w-8 h-8 text-slate-700" /></div>
                 )}

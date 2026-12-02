@@ -1,6 +1,7 @@
 import { Play, Film, Image as ImageIcon } from 'lucide-react';
 import SectionHeading from './SectionHeading';
 import { getGalleryImages } from '../utils/movieDetailGallery';
+import { handleMovieImageError } from '@/utils/imageFallback';
 
 export default function TrailerSection({ movie, onWatchTrailer, onViewImage }) {
   const galleryImages = getGalleryImages(movie);
@@ -24,6 +25,7 @@ export default function TrailerSection({ movie, onWatchTrailer, onViewImage }) {
             <img
               src={movie.backdropUrl || movie.posterUrl}
               alt={`Trailer – ${movie.title}`}
+              onError={handleMovieImageError}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
           ) : (

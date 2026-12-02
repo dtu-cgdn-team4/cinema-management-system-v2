@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { formatDate } from '../../../utils/format';
+import { handleMovieImageError } from '@/utils/imageFallback';
 import {
   extractErrorMessage,
   fetchAdminGenres,
@@ -717,9 +718,7 @@ export default function AdminMovieListPage() {
                                 <img
                                   src={movie.posterUrl}
                                   alt={`Poster ${movie.title}`}
-                                  onError={(e) => {
-                                    e.currentTarget.style.display = 'none';
-                                  }}
+                                  onError={handleMovieImageError}
                                   className="h-14 w-10 rounded-md border border-slate-200 object-cover shadow-2xs transition group-hover:scale-105"
                                   loading="lazy"
                                 />

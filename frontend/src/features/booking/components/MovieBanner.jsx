@@ -1,6 +1,7 @@
 import { Play, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatDate, fromDateKey } from '../../../utils/format';
+import { handleMovieImageError } from '@/utils/imageFallback';
 
 const BUTTON =
   'flex items-center gap-1.5 rounded-xl border border-line bg-card px-4 py-2 text-xs whitespace-nowrap text-zinc-300 transition hover:border-white/20 hover:text-white';
@@ -12,7 +13,7 @@ export default function MovieBanner({ movie, backTo }) {
       <div className="mx-auto flex max-w-304 gap-6 px-4 py-6 xl:px-0">
         <div className="relative hidden h-48 w-32 shrink-0 overflow-hidden rounded-xl border border-line shadow-2xl sm:block">
           {movie.posterUrl && (
-            <img src={movie.posterUrl} alt={`Poster ${movie.title}`} className="size-full object-cover" />
+            <img src={movie.posterUrl} alt={`Poster ${movie.title}`} onError={handleMovieImageError} className="size-full object-cover" />
           )}
           <span className="absolute top-2 left-2 rounded bg-brand-dark px-1.5 py-0.5 text-[9px] leading-[13.5px] font-black">
             {movie.ageRating}
