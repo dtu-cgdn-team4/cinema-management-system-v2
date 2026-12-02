@@ -3,18 +3,27 @@ package com.cgdn.cinema.modules.movie.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import com.cgdn.cinema.common.constants.AppConstants;
 import com.cgdn.cinema.common.enums.RecordStatus;
 import com.cgdn.cinema.common.response.PageResponse;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
+import com.cgdn.cinema.modules.movie.dto.request.MovieAdminPayload;
+import com.cgdn.cinema.modules.movie.dto.request.MovieCreateRequest;
+import com.cgdn.cinema.modules.movie.dto.response.MovieAdminDetailResponse;
 import com.cgdn.cinema.modules.movie.dto.response.MovieAdminResponse;
 import com.cgdn.cinema.modules.movie.dto.response.MovieResponse;
 import com.cgdn.cinema.modules.movie.entity.Genre;
 import com.cgdn.cinema.modules.movie.entity.Movie;
 import com.cgdn.cinema.modules.movie.mapper.MovieMapper;
+import com.cgdn.cinema.modules.movie.repository.GenreRepository;
 import com.cgdn.cinema.modules.movie.repository.MovieRepository;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MovieService {
 
     private final MovieRepository movieRepository;
+    private final GenreRepository genreRepository;
     private final Clock clock;
 
     /** Phim đang chiếu: hôm nay nằm trong [ngày khởi chiếu, ngày kết thúc] (Q&A #38). */
@@ -150,6 +160,20 @@ public class MovieService {
         return PageResponse.from(moviePage.map(this::mapToAdminResponse));
     }
 
+    /** Thêm phim mới vào hệ thống (trạng thái mặc định: 1 - Hoạt động). */
+    @Transactional
+    public MovieAdminDetailResponse createMovie(MovieCreateRequest request) {
+        validateScheduleDates(request.getNgayKhoiChieu(), request.getNgayKetThuc());
+        Set<Genre> genres = resolveGenres(request.getTheLoaiIds());
+
+        Movie movie = new Movie();
+        applyPayload(movie, request, genres);
+        movie.setStatus(RecordStatus.ACTIVE.getCode());
+
+        Movie saved = movieRepository.save(movie);
+        return mapToAdminDetailResponse(saved);
+    }
+
     /** Ngừng chiếu phim bằng cách cập nhật trạng thái, không xóa bản ghi khỏi cơ sở dữ liệu. */
     @Transactional
     public void deleteMovie(Long id) {
@@ -160,21 +184,58 @@ public class MovieService {
         movieRepository.save(movie);
     }
 
+    private void validateScheduleDates(LocalDate releaseDate, LocalDate endDate) {
+        if (endDate.isBefore(releaseDate)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_REQUEST, "Ngày kết thúc phải lớn hơn hoặc bằng ngày khởi chiếu");
+        }
+    }
+
+
+    private Set<Genre> resolveGenres(List<Long> genreIds) {
+        List<Long> distinctIds = genreIds.stream().distinct().toList();
+        List<Genre> found = genreRepository.findAllById(distinctIds);
+        if (found.size() != distinctIds.size()) {
+            throw new BusinessException(ErrorCode.GENRE_NOT_FOUND);
+        }
+        Map<Long, Genre> byId = found.stream()
+                .collect(Collectors.toMap(Genre::getId, Function.identity()));
+        Set<Genre> ordered = new LinkedHashSet<>();
+        for (Long genreId : distinctIds) {
+            ordered.add(byId.get(genreId));
+        }
+        return ordered;
+    }
+
+    private void applyPayload(Movie movie, MovieAdminPayload payload, Set<Genre> genres) {
+        movie.setTitle(payload.getTenPhim().trim());
+        movie.setReleaseDate(payload.getNgayKhoiChieu());
+        movie.setEndDate(payload.getNgayKetThuc());
+        movie.setActors(payload.getDienVien().trim());
+        movie.setProductionCompany(payload.getHangSanXuat().trim());
+        movie.setDirector(payload.getDaoDien().trim());
+        movie.setDuration(payload.getThoiLuong());
+        movie.setAgeRating(payload.getNhanTuoi());
+        movie.setTrailerUrl(payload.getTrailerUrl().trim());
+        movie.setPosterUrl(payload.getPosterUrl().trim());
+        movie.setDescription(payload.getNoiDung().trim());
+        movie.setGenres(genres);
+    }
+
+    private String resolveDisplayStatus(Movie movie) {
+        LocalDate today = LocalDate.now(clock);
+        if (movie.getStatus() == RecordStatus.DELETED.getCode() || today.isAfter(movie.getEndDate())) {
+            return "NGUNG_CHIEU";
+        }
+        if (today.isBefore(movie.getReleaseDate())) {
+            return "SAP_CHIEU";
+        }
+        return "DANG_CHIEU";
+    }
+
     /** Chuyển entity sang response Admin và xác định trạng thái hiển thị theo lịch chiếu. */
     private MovieAdminResponse mapToAdminResponse(Movie movie) {
-        LocalDate today = LocalDate.now(clock);
-        String trangThaiHienThi;
-
-        if (movie.getStatus() == RecordStatus.DELETED.getCode() || today.isAfter(movie.getEndDate())) {
-            trangThaiHienThi = "NGUNG_CHIEU";
-        } else if (today.isBefore(movie.getReleaseDate())) {
-            trangThaiHienThi = "SAP_CHIEU";
-        } else {
-            trangThaiHienThi = "DANG_CHIEU";
-        }
-
         long tongSuatChieu = movieRepository.countShowtimesByMovieId(movie.getId());
-
         List<String> theLoaiNames = movie.getGenres() != null
                 ? movie.getGenres().stream().map(Genre::getName).toList()
                 : List.of();
@@ -190,7 +251,38 @@ public class MovieService {
                 .ngayKetThuc(movie.getEndDate())
                 .dinhDang("2D")
                 .tongSuatChieu(tongSuatChieu)
-                .trangThaiHienThi(trangThaiHienThi)
+                .trangThaiHienThi(resolveDisplayStatus(movie))
+                .trangThai(movie.getStatus())
+                .build();
+    }
+
+    private MovieAdminDetailResponse mapToAdminDetailResponse(Movie movie) {
+        long tongSuatChieu = movieRepository.countShowtimesByMovieId(movie.getId());
+        List<Long> theLoaiIds = movie.getGenres() != null
+                ? movie.getGenres().stream().map(Genre::getId).toList()
+                : List.of();
+        List<String> theLoaiNames = movie.getGenres() != null
+                ? movie.getGenres().stream().map(Genre::getName).toList()
+                : List.of();
+
+        return MovieAdminDetailResponse.builder()
+                .id(movie.getId())
+                .tenPhim(movie.getTitle())
+                .posterUrl(movie.getPosterUrl())
+                .trailerUrl(movie.getTrailerUrl())
+                .daoDien(movie.getDirector())
+                .dienVien(movie.getActors())
+                .hangSanXuat(movie.getProductionCompany())
+                .noiDung(movie.getDescription())
+                .theLoaiIds(theLoaiIds)
+                .theLoai(theLoaiNames)
+                .thoiLuong(movie.getDuration())
+                .nhanTuoi(movie.getAgeRating().name())
+                .ngayKhoiChieu(movie.getReleaseDate())
+                .ngayKetThuc(movie.getEndDate())
+                .dinhDang("2D")
+                .tongSuatChieu(tongSuatChieu)
+                .trangThaiHienThi(resolveDisplayStatus(movie))
                 .trangThai(movie.getStatus())
                 .build();
     }

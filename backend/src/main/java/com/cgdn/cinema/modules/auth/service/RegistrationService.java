@@ -50,7 +50,10 @@ public class RegistrationService {
         validateProfile(fullName, address, birthDate, request.password());
         ensureNotRegistered(username, email, request.phoneNumber());
 
-        String idCard = request.idCard() == null || request.idCard().isBlank() ? null : request.idCard();
+        String idCard = request.idCard() == null || request.idCard().isBlank() ? null : request.idCard().trim();
+        if (idCard != null && users.existsByCitizenId(idCard)) {
+            throw BusinessException.forField(ErrorCode.CITIZEN_ID_EXISTS, "idCard");
+        }
         User user = new User();
         user.setUsername(username);
         user.setPassword(passwordEncoder.encode(request.password()));
@@ -79,6 +82,9 @@ public class RegistrationService {
                 }
                 if (detail.contains("so_dien_thoai")) {
                     throw BusinessException.forField(ErrorCode.PHONE_EXISTS, "phoneNumber");
+                }
+                if (detail.contains("cccd")) {
+                    throw BusinessException.forField(ErrorCode.CITIZEN_ID_EXISTS, "idCard");
                 }
             }
             throw exception;
