@@ -1,6 +1,7 @@
 package com.cgdn.cinema.modules.user.entity;
 
 import com.cgdn.cinema.common.constants.AppConstants;
+import com.cgdn.cinema.common.enums.AvatarSource;
 import com.cgdn.cinema.common.enums.RecordStatus;
 import com.cgdn.cinema.common.enums.Role;
 import jakarta.persistence.Column;
@@ -42,6 +43,14 @@ public class User {
     @Column(name = "avatar_url", length = 500)
     private String avatarUrl;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "avatar_source", length = 20)
+    private AvatarSource avatarSource;
+
+    @Column(name = "avatar_public_id", length = 255)
+    private String avatarPublicId;
+
     @Column(name = "email", nullable = false, unique = true, length = 255)
     private String email;
 
@@ -54,7 +63,7 @@ public class User {
     @Column(name = "gioi_tinh", length = 10)
     private String gender;
 
-    @Column(name = "cccd", length = 12)
+    @Column(name = "cccd", unique = true, length = 12)
     private String citizenId;
 
     @Column(name = "dia_chi", length = 500)
@@ -154,6 +163,22 @@ public class User {
 
     public void setAvatarUrl(String avatarUrl) {
         this.avatarUrl = avatarUrl;
+    }
+
+    public AvatarSource getAvatarSource() {
+        return avatarSource;
+    }
+
+    public void setAvatarSource(AvatarSource avatarSource) {
+        this.avatarSource = avatarSource;
+    }
+
+    public String getAvatarPublicId() {
+        return avatarPublicId;
+    }
+
+    public void setAvatarPublicId(String avatarPublicId) {
+        this.avatarPublicId = avatarPublicId;
     }
 
     public String getEmail() {

@@ -1,5 +1,6 @@
 package com.cgdn.cinema.modules.user.service;
 
+import com.cgdn.cinema.common.enums.Role;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
 import com.cgdn.cinema.modules.user.dto.request.ChangePasswordRequest;
@@ -96,6 +97,9 @@ public class AccountService {
                 if (constraint.contains("so_dien_thoai")) {
                     throw BusinessException.forField(ErrorCode.PHONE_EXISTS, "phoneNumber");
                 }
+                if (constraint.contains("cccd")) {
+                    throw BusinessException.forField(ErrorCode.CITIZEN_ID_EXISTS, "citizenId");
+                }
             }
             throw exception;
         }
@@ -185,9 +189,14 @@ public class AccountService {
         }
 
         // Tuổi được tính theo Clock của ứng dụng để quy tắc 13–120 ổn định theo múi giờ hệ thống.
+        boolean isEmployee = user.getRole() == Role.NHAN_VIEN;
         if (request.isDateOfBirthPresent()) {
             LocalDate birthDate = request.getDateOfBirth();
             if (birthDate == null) {
+                if (isEmployee) {
+                    throw new BusinessException(ErrorCode.VALIDATION_ERROR, "dateOfBirth",
+                            "Ngày sinh nhân viên không được để trống.");
+                }
                 user.setDateOfBirth(null);
             } else {
                 int age = Period.between(birthDate, LocalDate.now(clock)).getYears();
@@ -201,7 +210,11 @@ public class AccountService {
         // Chuẩn hóa giới tính không phân biệt hoa thường; chỉ nhận MALE, FEMALE hoặc OTHER.
         if (request.isGenderPresent()) {
             String rawGender = request.getGender();
-            if (rawGender == null) {
+            if (rawGender == null || rawGender.trim().isEmpty()) {
+                if (isEmployee) {
+                    throw new BusinessException(ErrorCode.VALIDATION_ERROR, "gender",
+                            "Giới tính nhân viên không được để trống.");
+                }
                 user.setGender(null);
             } else {
                 String gender = rawGender.trim().toUpperCase(Locale.ROOT);
@@ -212,15 +225,27 @@ public class AccountService {
             }
         }
 
-        // CCCD tùy chọn; null/rỗng xóa giá trị, còn lại phải đúng 9 hoặc 12 chữ số.
+        // CCCD tùy chọn với khách hàng; nhân viên bắt buộc 12 chữ số và không được xóa hoặc trùng tài khoản khác.
         if (request.isCitizenIdPresent()) {
             String rawId = request.getCitizenId();
             if (rawId == null || rawId.trim().isEmpty()) {
+                if (isEmployee) {
+                    throw new BusinessException(ErrorCode.VALIDATION_ERROR, "citizenId",
+                            "CCCD nhân viên không được để trống.");
+                }
                 user.setCitizenId(null);
             } else {
                 String citizenId = rawId.trim();
-                if (!citizenId.matches("^[0-9]{9}$|^[0-9]{12}$")) {
+                if (isEmployee) {
+                    if (!citizenId.matches("^[0-9]{12}$")) {
+                        throw new BusinessException(ErrorCode.VALIDATION_ERROR, "citizenId",
+                                "CCCD nhân viên phải gồm đúng 12 chữ số.");
+                    }
+                } else if (!citizenId.matches("^[0-9]{9}$|^[0-9]{12}$")) {
                     throw new BusinessException(ErrorCode.VALIDATION_ERROR, "citizenId", "CMND/CCCD phải gồm 9 hoặc 12 số.");
+                }
+                if (userRepository.existsByCitizenIdAndIdNot(citizenId, user.getId())) {
+                    throw BusinessException.forField(ErrorCode.CITIZEN_ID_EXISTS, "citizenId");
                 }
                 user.setCitizenId(citizenId);
             }

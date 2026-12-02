@@ -1,5 +1,6 @@
 package com.cgdn.cinema.modules.auth.service.impl;
 
+import com.cgdn.cinema.common.enums.AvatarSource;
 import com.cgdn.cinema.common.enums.RecordStatus;
 import com.cgdn.cinema.common.enums.Role;
 import com.cgdn.cinema.exception.BusinessException;
@@ -165,8 +166,16 @@ public class AuthServiceImpl implements AuthService {
 
         if (StringUtils.hasText(request.idCard())) {
             String cleanCard = request.idCard().trim();
-            if (!cleanCard.matches("^[0-9]{9}$|^[0-9]{12}$")) {
+            if (user.getRole() == Role.NHAN_VIEN) {
+                if (!cleanCard.matches("^[0-9]{12}$")) {
+                    throw new BusinessException(ErrorCode.VALIDATION_ERROR, "idCard",
+                            "CCCD nhân viên phải gồm đúng 12 chữ số.");
+                }
+            } else if (!cleanCard.matches("^[0-9]{9}$|^[0-9]{12}$")) {
                 throw new BusinessException(ErrorCode.VALIDATION_ERROR, "idCard", "CMND/CCCD phải gồm 9 hoặc 12 số.");
+            }
+            if (userRepository.existsByCitizenIdAndIdNot(cleanCard, user.getId())) {
+                throw BusinessException.forField(ErrorCode.CITIZEN_ID_EXISTS, "idCard");
             }
             user.setCitizenId(cleanCard);
         }
@@ -189,12 +198,10 @@ public class AuthServiceImpl implements AuthService {
         Optional<User> existingByGoogleId = userRepository.findByGoogleId(claims.googleId());
         if (existingByGoogleId.isPresent()) {
             User user = existingByGoogleId.get();
-            if (StringUtils.hasText(claims.picture())) {
-                user.setAvatarUrl(claims.picture());
-            }
             ensureAccountActive(user);
             boolean unlocked = ensureAccountUnlockedOrAutoUnlock(user);
-            return issueLoginResponse(user, unlocked);
+            boolean avatarUpdated = applyGoogleAvatarIfAllowed(user, claims.picture());
+            return issueLoginResponse(user, unlocked || avatarUpdated);
         }
 
         Optional<User> existingByEmail = userRepository.findByEmailIgnoreCase(normalizedEmail);
@@ -204,19 +211,38 @@ public class AuthServiceImpl implements AuthService {
             boolean unlocked = ensureAccountUnlockedOrAutoUnlock(user);
 
             if (user.getGoogleId() == null) {
+                // Chỉ cho phép tự liên kết Google theo email đối với tài khoản khách hàng;
+                // tài khoản nhân viên/quản trị phải đã liên kết từ trước để tránh chiếm quyền qua email.
+                if (user.getRole() != Role.KHACH_HANG) {
+                    throw new BusinessException(ErrorCode.GOOGLE_LINK_NOT_ALLOWED);
+                }
                 user.setGoogleId(claims.googleId());
                 unlocked = true;
             } else if (!user.getGoogleId().equals(claims.googleId())) {
                 throw new BusinessException(ErrorCode.GOOGLE_ACCOUNT_MISMATCH);
             }
-            if (StringUtils.hasText(claims.picture()) && user.getAvatarUrl() == null) {
-                user.setAvatarUrl(claims.picture());
+            boolean avatarUpdated = false;
+            if (user.getAvatarUrl() == null) {
+                avatarUpdated = applyGoogleAvatarIfAllowed(user, claims.picture());
             }
-            return issueLoginResponse(user, unlocked);
+            return issueLoginResponse(user, unlocked || avatarUpdated);
         }
 
         User newUser = registerGoogleCustomer(claims.googleId(), normalizedEmail, claims.fullName(), claims.picture());
         return issueLoginResponse(newUser, false);
+    }
+
+    private boolean applyGoogleAvatarIfAllowed(User user, String googlePicture) {
+        if (!StringUtils.hasText(googlePicture)) {
+            return false;
+        }
+        // Ảnh do nhân viên tải lên hệ thống (UPLOAD) là ảnh chính, không bị ghi đè bởi Google avatar.
+        if (user.getAvatarSource() == AvatarSource.UPLOAD || user.getRole() == Role.NHAN_VIEN) {
+            return false;
+        }
+        user.setAvatarUrl(googlePicture);
+        user.setAvatarSource(AvatarSource.GOOGLE);
+        return true;
     }
 
     private User registerGoogleCustomer(String googleId, String email, String fullName, String avatarUrl) {
@@ -225,6 +251,9 @@ public class AuthServiceImpl implements AuthService {
         user.setEmail(email);
         user.setFullName(resolveFullName(fullName, email));
         user.setAvatarUrl(avatarUrl);
+        if (StringUtils.hasText(avatarUrl)) {
+            user.setAvatarSource(AvatarSource.GOOGLE);
+        }
         user.setGoogleId(googleId);
         user.setRole(Role.KHACH_HANG);
         user.setStatus(RecordStatus.ACTIVE.getCode());

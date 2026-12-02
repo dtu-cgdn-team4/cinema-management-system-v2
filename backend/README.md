@@ -50,6 +50,10 @@ Chạy `mvn spring-boot:run` từ thư mục `backend/` để Spring nạp `.env
 
 Nếu `cinema_db` đã có dữ liệu hoặc migration history, kiểm tra trạng thái trước khi chạy backend; không xóa database hay chạy lại V1 bằng tay.
 
+## Cloudinary (môi trường local)
+
+Đặt `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` và `CLOUDINARY_API_SECRET` trong `backend/.env`. Spring Boot chỉ khởi tạo Cloudinary SDK khi có `CLOUDINARY_CLOUD_NAME`; cấu hình URL ảnh dùng HTTPS. Hiện dự án chưa có API tải ảnh lên, nên cấu hình này sẵn sàng cho chức năng quản lý poster sau này.
+
 ## Đăng ký với Firebase Phone OTP
 
 `POST /api/v1/auth/register` yêu cầu thêm `firebaseIdToken`. Firebase Authentication xác nhận mã OTP trước, sau đó ứng dụng gửi ID token nhận được cùng dữ liệu đăng ký. Backend kiểm tra chữ ký token, phương thức đăng nhập bằng số điện thoại và đối chiếu số trong token (`+84...`) với `phoneNumber` (`0...`) trước khi lưu tài khoản. Backend không nhận mã OTP trực tiếp.

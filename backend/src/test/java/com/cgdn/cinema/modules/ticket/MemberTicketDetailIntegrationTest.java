@@ -345,12 +345,22 @@ class MemberTicketDetailIntegrationTest {
                 .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
     }
 
-    @ParameterizedTest
-    @ValueSource(longs = {104L, 105L})
-    void rejectsAuthenticatedNonMembers(long userId) throws Exception {
-        detail("DETAIL-6001", tokenFor(userId))
+    @Test
+    void rejectsAuthenticatedAdmin() throws Exception {
+        detail("DETAIL-6001", tokenFor(104L))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+    }
+
+    @Test
+    void allowsStaffToAccessOwnBookingsWhileEnforcingOwnership() throws Exception {
+        expectNotFound(detail("DETAIL-6001", tokenFor(105L)));
+
+        insertBooking(6006, 105, 4001, "DA_THANH_TOAN");
+        detail("DETAIL-6006", tokenFor(105L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.bookingCode").value("DETAIL-6006"));
     }
 
     @Test
