@@ -44,10 +44,12 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
         // Lỗi đăng ký vẫn trả errors theo tên trường; các API đăng nhập giữ errorCode như trên develop.
         if (ex.field() != null) {
             return ResponseEntity.status(code.getStatus())
+                    .contentType(MediaType.APPLICATION_JSON)
                     .body(ApiResponse.error(code.getStatus().value(), ex.getMessage(),
                             Map.of(ex.field(), ex.getMessage())));
         }
         return ResponseEntity.status(code.getStatus())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.error(code.getStatus().value(), code.getCode(), ex.getMessage()));
     }
 
@@ -84,6 +86,7 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
     public ResponseEntity<ApiResponse<Void>> handleMissingParam(MissingServletRequestParameterException ex) {
         ErrorCode code = ErrorCode.INVALID_REQUEST;
         return ResponseEntity.status(code.getStatus())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.error(code.getStatus().value(), code.getCode(),
                         "Thiếu tham số bắt buộc: " + ex.getParameterName()));
     }
@@ -91,6 +94,7 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ApiResponse<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
         return ResponseEntity.status(405)
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.error(405, "METHOD_NOT_ALLOWED", "Phương thức HTTP không được hỗ trợ"));
     }
 
@@ -131,6 +135,7 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
 
     private ResponseEntity<ApiResponse<Void>> toResponse(ErrorCode code) {
         return ResponseEntity.status(code.getStatus())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.error(code.getStatus().value(), code.getCode(), code.getMessage()));
     }
 
