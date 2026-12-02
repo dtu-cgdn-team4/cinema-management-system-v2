@@ -261,18 +261,17 @@ WHERE DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY) BETWEEN p.ngay_khoi_chieu AN
   );
 -- Thông tin media được đối chiếu ngày 2026-11-18 với CGV và các kênh trailer.
 -- Chạy sau R__sample_data.sql để cập nhật cả database đã seed từ trước.
--- thu_tu_noi_bat là lựa chọn biên tập, không phải thống kê lượt xem/doanh thu.
 -- Lịch chiếu trong dự án vẫn là lịch local giả lập, không phải lịch rạp ngoài đời.
 
-UPDATE phim SET ten_phim = 'Dune: Hành Tinh Cát — Phần 2', poster_url = '/images/movies/1.jpg', trailer_url = 'https://www.youtube.com/watch?v=Way9Dexny3w', thu_tu_noi_bat = 2 WHERE id = 1;
-UPDATE phim SET ten_phim = 'Deadpool & Wolverine', poster_url = '/images/movies/2.jpg', trailer_url = 'https://www.youtube.com/watch?v=73_1biulkYk', thu_tu_noi_bat = 3 WHERE id = 2;
-UPDATE phim SET ten_phim = 'Mai (2024)', poster_url = '/images/movies/3.jpg', trailer_url = 'https://www.youtube.com/watch?v=HXWRTGbhb4U', thu_tu_noi_bat = 1 WHERE id = 3;
-UPDATE phim SET ten_phim = 'Quật Mộ Trùng Ma', poster_url = '/images/movies/4.jpg', trailer_url = 'https://www.youtube.com/watch?v=7LH-TIcPqks', thu_tu_noi_bat = 6 WHERE id = 4;
-UPDATE phim SET ten_phim = 'Oppenheimer: Kẻ Huỷ Diệt', poster_url = '/images/movies/5.jpg', trailer_url = 'https://www.youtube.com/watch?v=uYPbbksJxIg', thu_tu_noi_bat = 4 WHERE id = 5;
-UPDATE phim SET ten_phim = 'Lật Mặt 7: Một Điều Ước', poster_url = '/images/movies/6.jpg', trailer_url = 'https://www.youtube.com/watch?v=d1ZHdosjNX8', thu_tu_noi_bat = 5 WHERE id = 6;
-UPDATE phim SET ten_phim = 'Interstellar', poster_url = '/images/movies/7.jpg', trailer_url = 'https://www.youtube.com/watch?v=zSWdZVtXT7E', thu_tu_noi_bat = 7 WHERE id = 7;
-UPDATE phim SET ten_phim = 'Inception', poster_url = '/images/movies/8.jpg', trailer_url = 'https://www.youtube.com/watch?v=YoHD9XEInc0', thu_tu_noi_bat = 8 WHERE id = 8;
-UPDATE phim SET ten_phim = 'Arrival', poster_url = '/images/movies/9.jpg', trailer_url = 'https://www.youtube.com/watch?v=tFMo3UJ4B4g', thu_tu_noi_bat = NULL WHERE id = 9;
+UPDATE phim SET ten_phim = 'Dune: Hành Tinh Cát — Phần 2', poster_url = '/images/movies/1.jpg', trailer_url = 'https://www.youtube.com/watch?v=Way9Dexny3w' WHERE id = 1;
+UPDATE phim SET ten_phim = 'Deadpool & Wolverine', poster_url = '/images/movies/2.jpg', trailer_url = 'https://www.youtube.com/watch?v=73_1biulkYk' WHERE id = 2;
+UPDATE phim SET ten_phim = 'Mai (2024)', poster_url = '/images/movies/3.jpg', trailer_url = 'https://www.youtube.com/watch?v=HXWRTGbhb4U' WHERE id = 3;
+UPDATE phim SET ten_phim = 'Quật Mộ Trùng Ma', poster_url = '/images/movies/4.jpg', trailer_url = 'https://www.youtube.com/watch?v=7LH-TIcPqks' WHERE id = 4;
+UPDATE phim SET ten_phim = 'Oppenheimer: Kẻ Huỷ Diệt', poster_url = '/images/movies/5.jpg', trailer_url = 'https://www.youtube.com/watch?v=uYPbbksJxIg' WHERE id = 5;
+UPDATE phim SET ten_phim = 'Lật Mặt 7: Một Điều Ước', poster_url = '/images/movies/6.jpg', trailer_url = 'https://www.youtube.com/watch?v=d1ZHdosjNX8' WHERE id = 6;
+UPDATE phim SET ten_phim = 'Interstellar', poster_url = '/images/movies/7.jpg', trailer_url = 'https://www.youtube.com/watch?v=zSWdZVtXT7E' WHERE id = 7;
+UPDATE phim SET ten_phim = 'Inception', poster_url = '/images/movies/8.jpg', trailer_url = 'https://www.youtube.com/watch?v=YoHD9XEInc0' WHERE id = 8;
+UPDATE phim SET ten_phim = 'Arrival', poster_url = '/images/movies/9.jpg', trailer_url = 'https://www.youtube.com/watch?v=tFMo3UJ4B4g' WHERE id = 9;
 
 -- Hai phim đã phát hành được đưa vào chương trình chiếu lại local để đủ 8 phim nổi bật.
 UPDATE phim SET ngay_khoi_chieu = '2014-11-07', ngay_ket_thuc = '2026-12-31', noi_dung = 'Một nhóm phi hành gia đi qua hố sâu vũ trụ để tìm nơi sinh sống mới cho loài người.' WHERE id = 7;

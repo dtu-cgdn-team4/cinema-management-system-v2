@@ -4,19 +4,15 @@ import { ArrowRight } from 'lucide-react';
 import { movieApi } from '@/features/movies/api/movieApi';
 import { errorMessage } from '@/services/apiClient';
 import auditorium from '@/assets/cinema-auditorium.jpg';
-// import TrailerDialog from '../components/TrailerDialog';
 import HomeNews from '../components/HomeNews';
 import HomeBanner from '../components/HomeBanner';
 import QuickBooking from '../components/QuickBooking';
-// import FeaturedMovieCard from '../components/FeaturedMovieCard';
 
 export default function HomePage() {
   const [movies, setMovies] = useState([]);
-  // const [featured, setFeatured] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
-  // const [trailer, setTrailer] = useState(null);
   const [movieId, setMovieId] = useState('');
 
   useEffect(() => {
@@ -24,14 +20,11 @@ export default function HomePage() {
     setLoading(true);
     setError('');
     setMovieId('');
-    // Promise.all([movieApi.getNowShowingMovies('', controller.signal), movieApi.getFeaturedMovies(controller.signal)]).then(([showing, selected]) => {
-      movieApi.getNowShowingMovies('', controller.signal).then((showing) => {
+    movieApi.getNowShowingMovies('', controller.signal).then((showing) => {
       if (controller.signal.aborted) return;
       setMovies(showing.map((movie) => ({ ...movie, status: 'NOW_SHOWING' })));
-      // setFeatured(selected.map((movie) => ({ ...movie, genre: (movie.genres ?? []).join(', ') })));
     }).catch((err) => {
       if (controller.signal.aborted) return;
-      // setFeatured([]);
       setMovies([]);
       setError(errorMessage(err));
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -48,11 +41,6 @@ export default function HomePage() {
           <div><p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-brand">Đề cử từ Galaxy</p><h1 id="featured-films" className="text-2xl font-extrabold uppercase sm:text-3xl">Phim nổi bật</h1></div>
           <Link to="/phim" className="flex min-h-11 items-center gap-2 text-sm text-muted hover:text-white">Tất cả phim <ArrowRight size={16} /></Link>
         </div>
-        {/* {error && <p role="alert" className="mt-5 text-red-300">{error} <button type="button" onClick={() => setReload((n) => n + 1)} className="min-h-11 underline">Thử lại</button></p>}
-        {loading ? <p role="status" className="py-16 text-center text-muted">Đang tải phim nổi bật…</p> : featured.length ? <div className="mt-7 grid grid-cols-1 gap-4 min-[400px]:grid-cols-2 lg:grid-cols-4 sm:gap-6">{featured.map((movie) => <FeaturedMovieCard key={movie.id} movie={movie} onTrailer={setTrailer} />)}</div> : !error && <p className="py-12 text-center text-muted">Chưa có phim được chọn giới thiệu.</p>}
-        <div className="flex justify-center">
-          {!loading && featured.length > 0 && <Link to="/phim" className="mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-brand/40 px-5 text-sm font-semibold text-brand transition hover:bg-brand hover:text-white">Xem thêm <ArrowRight size={18} /></Link>}
-        </div> */}
         <p role="status" className="mt-7 rounded-xl border border-line bg-surface px-5 py-10 text-center text-muted">
           Tính năng phim nổi bật đang được phát triển. Danh sách sẽ sớm được cập nhật.
         </p>
@@ -64,7 +52,6 @@ export default function HomePage() {
         </div>
       </section>
       <HomeNews />
-      {/* {trailer && <TrailerDialog movie={trailer} onClose={() => setTrailer(null)} />} */}
     </div>
   );
 }
