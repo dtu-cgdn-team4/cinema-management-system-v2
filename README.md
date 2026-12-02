@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎬 Galaxy Lumière – Hệ thống Quản lý Rạp chiếu phim
+# 🎬 Galaxy Cinema – Hệ thống Quản lý Rạp chiếu phim
 
 **Website đặt vé trực tuyến và quản lý vận hành cho chuỗi nhiều rạp chiếu phim**
 
@@ -43,7 +43,7 @@
 
 ## 🎯 Giới thiệu
 
-Galaxy Lumière là hệ thống đặt vé và quản lý cho **chuỗi nhiều rạp**, chỉ chiếu phim **2D**. Hệ thống phục vụ bốn nhóm người dùng:
+Galaxy Cinema là hệ thống đặt vé và quản lý cho **chuỗi nhiều rạp**, chỉ chiếu phim **2D**. Hệ thống phục vụ bốn nhóm người dùng:
 
 | Vai trò | Làm được gì |
 |---|---|
