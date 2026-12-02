@@ -1,8 +1,11 @@
 package com.cgdn.cinema.modules.user.service;
 
+import com.cgdn.cinema.common.enums.AvatarSource;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
+import com.cgdn.cinema.modules.user.entity.User;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.util.StringUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -181,10 +184,47 @@ public final class UserProfileValidator {
         return null;
     }
 
+    private static final String MANAGED_AVATAR_PATH_MARKER = "cinema/employees/avatars/";
+
     private static String requireTrimmed(String raw, String field, String emptyMessage) {
         if (raw == null || raw.trim().isEmpty()) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, field, emptyMessage);
         }
         return raw.trim();
+    }
+
+    /** Nhận diện URL ảnh đại diện do hệ thống tải lên Cloudinary (không dùng cột DB riêng). */
+    public static boolean isManagedAvatarUrl(String avatarUrl) {
+        return StringUtils.hasText(avatarUrl) && avatarUrl.contains(MANAGED_AVATAR_PATH_MARKER);
+    }
+
+    /** Suy ra nguồn ảnh đại diện từ avatarUrl và googleId hiện có trong bảng nguoi_dung. */
+    public static AvatarSource inferAvatarSource(User user) {
+        if (user == null || !StringUtils.hasText(user.getAvatarUrl())) {
+            return null;
+        }
+        if (isManagedAvatarUrl(user.getAvatarUrl())) {
+            return AvatarSource.UPLOAD;
+        }
+        return StringUtils.hasText(user.getGoogleId()) ? AvatarSource.GOOGLE : null;
+    }
+
+    /** Tách publicId Cloudinary từ avatarUrl để dọn ảnh cũ khi cập nhật hoặc nâng cấp. */
+    public static String extractManagedAvatarPublicId(String avatarUrl) {
+        if (!isManagedAvatarUrl(avatarUrl)) {
+            return null;
+        }
+        int start = avatarUrl.indexOf(MANAGED_AVATAR_PATH_MARKER);
+        String tail = avatarUrl.substring(start);
+        int queryIdx = tail.indexOf('?');
+        if (queryIdx >= 0) {
+            tail = tail.substring(0, queryIdx);
+        }
+        int lastSlash = tail.lastIndexOf('/');
+        int dotIdx = tail.lastIndexOf('.');
+        if (dotIdx > lastSlash) {
+            tail = tail.substring(0, dotIdx);
+        }
+        return tail;
     }
 }

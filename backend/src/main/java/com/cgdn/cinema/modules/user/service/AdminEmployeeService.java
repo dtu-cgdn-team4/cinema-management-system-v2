@@ -17,9 +17,7 @@ import com.cgdn.cinema.modules.user.dto.request.UpdateEmployeeRequest;
 import com.cgdn.cinema.modules.user.dto.response.EmployeeDetailResponse;
 import com.cgdn.cinema.modules.user.dto.response.EmployeeSummaryResponse;
 import com.cgdn.cinema.modules.user.dto.response.CustomerLookupResponse;
-import com.cgdn.cinema.modules.user.entity.EmployeeAuditLog;
 import com.cgdn.cinema.modules.user.entity.User;
-import com.cgdn.cinema.modules.user.repository.EmployeeAuditLogRepository;
 import com.cgdn.cinema.modules.user.repository.UserRepository;
 import jakarta.persistence.criteria.Predicate;
 import org.slf4j.Logger;
@@ -54,17 +52,17 @@ public class AdminEmployeeService {
     private static final Logger log = LoggerFactory.getLogger(AdminEmployeeService.class);
 
     private final UserRepository userRepository;
-    private final EmployeeAuditLogRepository auditLogRepository;
     private final CinemaService cinemaService;
     private final AvatarFileValidator avatarFileValidator;
     private final AvatarStorageService avatarStorageService;
     private final PasswordEncoder passwordEncoder;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
+    // Khóa đồng bộ ghi dữ liệu nhân viên trong JVM để tránh trùng CCCD khi không thêm UNIQUE constraint ở DB.
+    private final Object employeeWriteLock = new Object();
 
     public AdminEmployeeService(
             UserRepository userRepository,
-            EmployeeAuditLogRepository auditLogRepository,
             CinemaService cinemaService,
             AvatarFileValidator avatarFileValidator,
             AvatarStorageService avatarStorageService,
@@ -72,7 +70,6 @@ public class AdminEmployeeService {
             PlatformTransactionManager transactionManager,
             Clock clock) {
         this.userRepository = userRepository;
-        this.auditLogRepository = auditLogRepository;
         this.cinemaService = cinemaService;
         this.avatarFileValidator = avatarFileValidator;
         this.avatarStorageService = avatarStorageService;
@@ -104,24 +101,27 @@ public class AdminEmployeeService {
         AvatarUploadResult upload = avatarStorageService.uploadEmployeeAvatar(
                 avatarBytes, avatar.getOriginalFilename());
         try {
-            User saved = Objects.requireNonNull(transactionTemplate.execute(status -> {
-                // Kiểm tra lại trong transaction để giảm race condition trước khi chạm unique constraint ở DB.
-                ensureUniqueForCreation(input.username(), input.email(), input.phoneNumber(), input.citizenId());
-                Cinema activeCinema = cinemaService.requireActiveCinema(cinema.getId());
+            User saved;
+            synchronized (employeeWriteLock) {
+                saved = Objects.requireNonNull(transactionTemplate.execute(status -> {
+                    // Kiểm tra lại trong transaction để giảm race condition trước khi lưu DB.
+                    ensureUniqueForCreation(input.username(), input.email(), input.phoneNumber(), input.citizenId());
+                    Cinema activeCinema = cinemaService.requireActiveCinema(cinema.getId());
 
-                User employee = buildNewEmployee(input, request.getPassword(), upload, activeCinema.getId());
-                User persisted = saveAndFlushMappingConflicts(employee);
-                recordAudit(
-                        "CREATE_EMPLOYEE",
-                        persisted.getId(),
-                        actorId,
-                        actorUsername,
-                        null,
-                        activeCinema.getId(),
-                        "Tạo mới nhân viên username=" + persisted.getUsername()
-                                + ", cccd=" + UserProfileValidator.maskCitizenId(input.citizenId()));
-                return persisted;
-            }));
+                    User employee = buildNewEmployee(input, request.getPassword(), upload, activeCinema.getId());
+                    User persisted = saveAndFlushMappingConflicts(employee);
+                    recordAudit(
+                            "CREATE_EMPLOYEE",
+                            persisted.getId(),
+                            actorId,
+                            actorUsername,
+                            null,
+                            activeCinema.getId(),
+                            "Tạo mới nhân viên username=" + persisted.getUsername()
+                                    + ", cccd=" + UserProfileValidator.maskCitizenId(input.citizenId()));
+                    return persisted;
+                }));
+            }
             return toDetailResponse(saved, cinema.getName());
         } catch (RuntimeException ex) {
             // Dọn ảnh đã upload lên Cloudinary nếu lưu DB hoặc ghi audit log thất bại.
@@ -160,8 +160,6 @@ public class AdminEmployeeService {
         employee.setCitizenId(input.citizenId());
         employee.setAddress(input.address());
         employee.setAvatarUrl(upload.url());
-        employee.setAvatarSource(AvatarSource.UPLOAD);
-        employee.setAvatarPublicId(upload.publicId());
         employee.setRole(Role.NHAN_VIEN);
         employee.setCinemaId(cinemaId);
         employee.setLoyaltyPoints(0);
@@ -198,51 +196,52 @@ public class AdminEmployeeService {
                 ? null
                 : avatarStorageService.uploadEmployeeAvatar(newAvatarBytes, avatar.getOriginalFilename());
 
-        String oldManagedPublicId = newUpload != null && target.getAvatarSource() == AvatarSource.UPLOAD
-                ? target.getAvatarPublicId()
+        String oldManagedPublicId = newUpload != null
+                ? UserProfileValidator.extractManagedAvatarPublicId(target.getAvatarUrl())
                 : null;
 
         try {
-            User updated = Objects.requireNonNull(transactionTemplate.execute(status -> {
-                User lockedTarget = userRepository.findByIdForUpdate(request.getCustomerId())
-                        .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-                validateCustomerEligibleForPromotion(lockedTarget);
+            User updated;
+            synchronized (employeeWriteLock) {
+                updated = Objects.requireNonNull(transactionTemplate.execute(status -> {
+                    User lockedTarget = userRepository.findByIdForUpdate(request.getCustomerId())
+                            .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+                    validateCustomerEligibleForPromotion(lockedTarget);
 
-                Cinema activeCinema = cinemaService.requireActiveCinema(cinema.getId());
-                MergedProfile lockedMerged = mergeAndValidateForPromotion(lockedTarget, request, presentParams);
-                ensureUniqueExcludingUser(
-                        lockedMerged.email(),
-                        lockedMerged.phoneNumber(),
-                        lockedMerged.citizenId(),
-                        lockedTarget.getId());
+                    Cinema activeCinema = cinemaService.requireActiveCinema(cinema.getId());
+                    MergedProfile lockedMerged = mergeAndValidateForPromotion(lockedTarget, request, presentParams);
+                    ensureUniqueExcludingUser(
+                            lockedMerged.email(),
+                            lockedMerged.phoneNumber(),
+                            lockedMerged.citizenId(),
+                            lockedTarget.getId());
 
-                lockedTarget.setFullName(lockedMerged.fullName());
-                lockedTarget.setEmail(lockedMerged.email());
-                lockedTarget.setPhoneNumber(lockedMerged.phoneNumber());
-                lockedTarget.setDateOfBirth(lockedMerged.dateOfBirth());
-                lockedTarget.setGender(lockedMerged.gender());
-                lockedTarget.setCitizenId(lockedMerged.citizenId());
-                lockedTarget.setAddress(lockedMerged.address());
-                lockedTarget.setRole(Role.NHAN_VIEN);
-                lockedTarget.setCinemaId(activeCinema.getId());
-                if (newUpload != null) {
-                    lockedTarget.setAvatarUrl(newUpload.url());
-                    lockedTarget.setAvatarSource(AvatarSource.UPLOAD);
-                    lockedTarget.setAvatarPublicId(newUpload.publicId());
-                }
+                    lockedTarget.setFullName(lockedMerged.fullName());
+                    lockedTarget.setEmail(lockedMerged.email());
+                    lockedTarget.setPhoneNumber(lockedMerged.phoneNumber());
+                    lockedTarget.setDateOfBirth(lockedMerged.dateOfBirth());
+                    lockedTarget.setGender(lockedMerged.gender());
+                    lockedTarget.setCitizenId(lockedMerged.citizenId());
+                    lockedTarget.setAddress(lockedMerged.address());
+                    lockedTarget.setRole(Role.NHAN_VIEN);
+                    lockedTarget.setCinemaId(activeCinema.getId());
+                    if (newUpload != null) {
+                        lockedTarget.setAvatarUrl(newUpload.url());
+                    }
 
-                User persisted = saveAndFlushMappingConflicts(lockedTarget);
-                recordAudit(
-                        "PROMOTE_CUSTOMER",
-                        persisted.getId(),
-                        actorId,
-                        actorUsername,
-                        null,
-                        activeCinema.getId(),
-                        "Nâng cấp khách hàng thành nhân viên username=" + persisted.getUsername()
-                                + ", cccd=" + UserProfileValidator.maskCitizenId(lockedMerged.citizenId()));
-                return persisted;
-            }));
+                    User persisted = saveAndFlushMappingConflicts(lockedTarget);
+                    recordAudit(
+                            "PROMOTE_CUSTOMER",
+                            persisted.getId(),
+                            actorId,
+                            actorUsername,
+                            null,
+                            activeCinema.getId(),
+                            "Nâng cấp khách hàng thành nhân viên username=" + persisted.getUsername()
+                                    + ", cccd=" + UserProfileValidator.maskCitizenId(lockedMerged.citizenId()));
+                    return persisted;
+                }));
+            }
 
             if (oldManagedPublicId != null && !oldManagedPublicId.equals(newUpload.publicId())) {
                 avatarStorageService.deleteAvatarQuietly(oldManagedPublicId);
@@ -294,7 +293,7 @@ public class AdminEmployeeService {
                 blocker == null,
                 blocker == null ? null : blocker.getCode(),
                 StringUtils.hasText(user.getGoogleId()),
-                user.getAvatarSource() == AvatarSource.UPLOAD && StringUtils.hasText(user.getAvatarUrl()));
+                UserProfileValidator.inferAvatarSource(user) == AvatarSource.UPLOAD);
     }
 
     private String normalizeLookupPhone(String phone) {
@@ -394,71 +393,72 @@ public class AdminEmployeeService {
                 ? null
                 : avatarStorageService.uploadEmployeeAvatar(newAvatarBytes, avatar.getOriginalFilename());
 
-        String oldManagedPublicId = newUpload != null && existing.getAvatarSource() == AvatarSource.UPLOAD
-                ? existing.getAvatarPublicId()
+        String oldManagedPublicId = newUpload != null
+                ? UserProfileValidator.extractManagedAvatarPublicId(existing.getAvatarUrl())
                 : null;
 
         try {
-            User updated = Objects.requireNonNull(transactionTemplate.execute(status -> {
-                User lockedEmployee = requireActiveEmployeeForUpdate(employeeId);
-                ValidatedUpdates lockedValidated = validateUpdateFields(lockedEmployee, request);
+            User updated;
+            synchronized (employeeWriteLock) {
+                updated = Objects.requireNonNull(transactionTemplate.execute(status -> {
+                    User lockedEmployee = requireActiveEmployeeForUpdate(employeeId);
+                    ValidatedUpdates lockedValidated = validateUpdateFields(lockedEmployee, request);
 
-                Long oldCinemaId = lockedEmployee.getCinemaId();
-                List<String> changedFields = new ArrayList<>();
+                    Long oldCinemaId = lockedEmployee.getCinemaId();
+                    List<String> changedFields = new ArrayList<>();
 
-                if (lockedValidated.fullName() != null) {
-                    lockedEmployee.setFullName(lockedValidated.fullName());
-                    changedFields.add("fullName");
-                }
-                if (lockedValidated.email() != null) {
-                    lockedEmployee.setEmail(lockedValidated.email());
-                    changedFields.add("email");
-                }
-                if (lockedValidated.phoneNumber() != null) {
-                    lockedEmployee.setPhoneNumber(lockedValidated.phoneNumber());
-                    changedFields.add("phoneNumber");
-                }
-                if (lockedValidated.dateOfBirth() != null) {
-                    lockedEmployee.setDateOfBirth(lockedValidated.dateOfBirth());
-                    changedFields.add("dateOfBirth");
-                }
-                if (lockedValidated.gender() != null) {
-                    lockedEmployee.setGender(lockedValidated.gender());
-                    changedFields.add("gender");
-                }
-                if (lockedValidated.citizenId() != null) {
-                    lockedEmployee.setCitizenId(lockedValidated.citizenId());
-                    changedFields.add("citizenId");
-                }
-                if (request.isAddressPresent()) {
-                    lockedEmployee.setAddress(lockedValidated.address());
-                    changedFields.add("address");
-                }
-                if (lockedValidated.cinema() != null) {
-                    lockedEmployee.setCinemaId(lockedValidated.cinema().getId());
-                    changedFields.add("cinemaId");
-                }
-                if (newUpload != null) {
-                    lockedEmployee.setAvatarUrl(newUpload.url());
-                    lockedEmployee.setAvatarSource(AvatarSource.UPLOAD);
-                    lockedEmployee.setAvatarPublicId(newUpload.publicId());
-                    changedFields.add("avatar");
-                }
+                    if (lockedValidated.fullName() != null) {
+                        lockedEmployee.setFullName(lockedValidated.fullName());
+                        changedFields.add("fullName");
+                    }
+                    if (lockedValidated.email() != null) {
+                        lockedEmployee.setEmail(lockedValidated.email());
+                        changedFields.add("email");
+                    }
+                    if (lockedValidated.phoneNumber() != null) {
+                        lockedEmployee.setPhoneNumber(lockedValidated.phoneNumber());
+                        changedFields.add("phoneNumber");
+                    }
+                    if (lockedValidated.dateOfBirth() != null) {
+                        lockedEmployee.setDateOfBirth(lockedValidated.dateOfBirth());
+                        changedFields.add("dateOfBirth");
+                    }
+                    if (lockedValidated.gender() != null) {
+                        lockedEmployee.setGender(lockedValidated.gender());
+                        changedFields.add("gender");
+                    }
+                    if (lockedValidated.citizenId() != null) {
+                        lockedEmployee.setCitizenId(lockedValidated.citizenId());
+                        changedFields.add("citizenId");
+                    }
+                    if (request.isAddressPresent()) {
+                        lockedEmployee.setAddress(lockedValidated.address());
+                        changedFields.add("address");
+                    }
+                    if (lockedValidated.cinema() != null) {
+                        lockedEmployee.setCinemaId(lockedValidated.cinema().getId());
+                        changedFields.add("cinemaId");
+                    }
+                    if (newUpload != null) {
+                        lockedEmployee.setAvatarUrl(newUpload.url());
+                        changedFields.add("avatar");
+                    }
 
-                User persisted = saveAndFlushMappingConflicts(lockedEmployee);
-                boolean cinemaChanged = !Objects.equals(oldCinemaId, persisted.getCinemaId());
-                if (!changedFields.isEmpty()) {
-                    recordAudit(
-                            cinemaChanged ? "CHANGE_CINEMA" : "UPDATE_EMPLOYEE",
-                            persisted.getId(),
-                            actorId,
-                            actorUsername,
-                            oldCinemaId,
-                            persisted.getCinemaId(),
-                            "Cập nhật nhân viên fields=" + String.join(",", changedFields));
-                }
-                return persisted;
-            }));
+                    User persisted = saveAndFlushMappingConflicts(lockedEmployee);
+                    boolean cinemaChanged = !Objects.equals(oldCinemaId, persisted.getCinemaId());
+                    if (!changedFields.isEmpty()) {
+                        recordAudit(
+                                cinemaChanged ? "CHANGE_CINEMA" : "UPDATE_EMPLOYEE",
+                                persisted.getId(),
+                                actorId,
+                                actorUsername,
+                                oldCinemaId,
+                                persisted.getCinemaId(),
+                                "Cập nhật nhân viên fields=" + String.join(",", changedFields));
+                    }
+                    return persisted;
+                }));
+            }
 
             if (oldManagedPublicId != null && !oldManagedPublicId.equals(newUpload.publicId())) {
                 avatarStorageService.deleteAvatarQuietly(oldManagedPublicId);
@@ -526,8 +526,7 @@ public class AdminEmployeeService {
         if (avatar != null) {
             return avatarFileValidator.readAndValidate(avatar);
         }
-        boolean hasManagedAvatar = target.getAvatarSource() == AvatarSource.UPLOAD
-                && StringUtils.hasText(target.getAvatarUrl());
+        boolean hasManagedAvatar = UserProfileValidator.inferAvatarSource(target) == AvatarSource.UPLOAD;
         if (!hasManagedAvatar) {
             throw new BusinessException(
                     ErrorCode.VALIDATION_ERROR,
@@ -643,18 +642,8 @@ public class AdminEmployeeService {
             Long oldCinemaId,
             Long newCinemaId,
             String details) {
-        EmployeeAuditLog audit = new EmployeeAuditLog();
-        audit.setAction(action);
-        audit.setEmployeeId(employeeId);
-        audit.setActorId(actorId);
-        audit.setActorUsername(actorUsername);
-        audit.setOldCinemaId(oldCinemaId);
-        audit.setNewCinemaId(newCinemaId);
-        audit.setDetails(details);
-        auditLogRepository.save(audit);
-
-        log.info("Employee audit action={} actorId={} actorUsername={} employeeId={} oldCinemaId={} newCinemaId={}",
-                action, actorId, actorUsername, employeeId, oldCinemaId, newCinemaId);
+        log.info("Employee audit action={} actorId={} actorUsername={} employeeId={} oldCinemaId={} newCinemaId={} details={}",
+                action, actorId, actorUsername, employeeId, oldCinemaId, newCinemaId, details);
     }
 
     private EmployeeDetailResponse toDetailResponse(User user, String cinemaName) {
@@ -670,7 +659,7 @@ public class AdminEmployeeService {
                 user.getCitizenId(),
                 user.getAddress(),
                 user.getAvatarUrl(),
-                user.getAvatarSource(),
+                UserProfileValidator.inferAvatarSource(user),
                 user.getRole(),
                 user.getRole().getSecurityRole(),
                 user.getCinemaId(),
@@ -692,7 +681,7 @@ public class AdminEmployeeService {
                 user.getPhoneNumber(),
                 UserProfileValidator.maskCitizenId(user.getCitizenId()),
                 user.getAvatarUrl(),
-                user.getAvatarSource(),
+                UserProfileValidator.inferAvatarSource(user),
                 user.getRole(),
                 user.getCinemaId(),
                 cinemaName,

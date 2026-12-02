@@ -1,7 +1,6 @@
 package com.cgdn.cinema.modules.user;
 
 import com.cgdn.cinema.common.constants.AppConstants;
-import com.cgdn.cinema.common.enums.AvatarSource;
 import com.cgdn.cinema.common.enums.RecordStatus;
 import com.cgdn.cinema.common.enums.Role;
 import com.cgdn.cinema.exception.BusinessException;
@@ -14,7 +13,6 @@ import com.cgdn.cinema.modules.cinema.service.CinemaService;
 import com.cgdn.cinema.modules.user.dto.request.CreateEmployeeRequest;
 import com.cgdn.cinema.modules.user.dto.request.PromoteEmployeeRequest;
 import com.cgdn.cinema.modules.user.entity.User;
-import com.cgdn.cinema.modules.user.repository.EmployeeAuditLogRepository;
 import com.cgdn.cinema.modules.user.repository.UserRepository;
 import com.cgdn.cinema.modules.user.service.AdminEmployeeService;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,7 +47,6 @@ class AdminEmployeeServiceTest {
     };
 
     private UserRepository userRepository;
-    private EmployeeAuditLogRepository auditLogRepository;
     private CinemaService cinemaService;
     private AvatarStorageService avatarStorageService;
     private PasswordEncoder passwordEncoder;
@@ -58,7 +55,6 @@ class AdminEmployeeServiceTest {
     @BeforeEach
     void setUp() {
         userRepository = mock(UserRepository.class);
-        auditLogRepository = mock(EmployeeAuditLogRepository.class);
         cinemaService = mock(CinemaService.class);
         avatarStorageService = mock(AvatarStorageService.class);
         passwordEncoder = new BCryptPasswordEncoder();
@@ -79,7 +75,6 @@ class AdminEmployeeServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), AppConstants.ZONE);
         service = new AdminEmployeeService(
                 userRepository,
-                auditLogRepository,
                 cinemaService,
                 new AvatarFileValidator(),
                 avatarStorageService,
@@ -112,7 +107,6 @@ class AdminEmployeeServiceTest {
                 });
 
         verify(avatarStorageService).deleteAvatarQuietly("cinema/employees/avatars/emp1");
-        verify(auditLogRepository, never()).save(any());
     }
 
     @Test
@@ -142,9 +136,7 @@ class AdminEmployeeServiceTest {
     @Test
     void promoteCustomer_deletesOldManagedAvatarOnlyAfterCommit() {
         User customer = sampleCustomer(10L);
-        customer.setAvatarUrl("https://cdn.example/old.png");
-        customer.setAvatarSource(AvatarSource.UPLOAD);
-        customer.setAvatarPublicId("cinema/employees/avatars/old");
+        customer.setAvatarUrl("https://cdn.example/cinema/employees/avatars/old.png");
 
         when(userRepository.findById(10L)).thenReturn(Optional.of(customer));
         when(userRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(customer));

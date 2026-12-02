@@ -1,15 +1,12 @@
 package com.cgdn.cinema.modules.user;
 
-import com.cgdn.cinema.common.enums.AvatarSource;
 import com.cgdn.cinema.common.enums.RecordStatus;
 import com.cgdn.cinema.common.enums.Role;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
 import com.cgdn.cinema.infrastructure.storage.AvatarStorageService;
 import com.cgdn.cinema.infrastructure.storage.AvatarUploadResult;
-import com.cgdn.cinema.modules.user.entity.EmployeeAuditLog;
 import com.cgdn.cinema.modules.user.entity.User;
-import com.cgdn.cinema.modules.user.repository.EmployeeAuditLogRepository;
 import com.cgdn.cinema.modules.user.repository.UserRepository;
 import com.cgdn.cinema.security.GoogleTokenVerifier;
 import com.cgdn.cinema.security.GoogleUserClaims;
@@ -101,9 +98,6 @@ class AdminEmployeeControllerIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
-    private EmployeeAuditLogRepository auditLogRepository;
-
-    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -186,7 +180,6 @@ class AdminEmployeeControllerIntegrationTest {
         jdbcTemplate.update("DELETE FROM phim_the_loai");
         jdbcTemplate.update("DELETE FROM phim");
         jdbcTemplate.update("DELETE FROM the_loai");
-        auditLogRepository.deleteAll();
         jdbcTemplate.update("DELETE FROM auth_refresh_token");
         userRepository.deleteAll();
         jdbcTemplate.update("DELETE FROM rap");
@@ -360,17 +353,7 @@ class AdminEmployeeControllerIntegrationTest {
         assertThat(created.getPhoneNumber()).isEqualTo("0905111222");
         assertThat(created.getPassword()).isNotEqualTo("StaffPass@1");
         assertThat(passwordEncoder.matches("StaffPass@1", created.getPassword())).isTrue();
-        assertThat(created.getAvatarSource()).isEqualTo(AvatarSource.UPLOAD);
-        assertThat(created.getAvatarPublicId()).isEqualTo("cinema/employees/avatars/emp_1");
-
-        List<EmployeeAuditLog> logs = auditLogRepository.findByEmployeeIdOrderByOccurredAtDescIdDesc(created.getId());
-        assertThat(logs).hasSize(1);
-        EmployeeAuditLog audit = logs.get(0);
-        assertThat(audit.getAction()).isEqualTo("CREATE_EMPLOYEE");
-        assertThat(audit.getActorId()).isEqualTo(adminUser.getId());
-        assertThat(audit.getActorUsername()).isEqualTo("admin_main");
-        assertThat(audit.getNewCinemaId()).isEqualTo(activeCinema1Id);
-        assertThat(audit.getDetails()).doesNotContain("048099111222").doesNotContain("StaffPass@1");
+        assertThat(created.getAvatarUrl()).contains("cinema/employees/avatars/emp_1");
     }
 
     @Test
@@ -431,7 +414,6 @@ class AdminEmployeeControllerIntegrationTest {
         googleCustomer.setEmail("google.member@gmail.com");
         googleCustomer.setGoogleId("google-sub-777");
         googleCustomer.setAvatarUrl("https://lh3.googleusercontent.com/old-google-pic");
-        googleCustomer.setAvatarSource(AvatarSource.GOOGLE);
         googleCustomer.setRole(Role.KHACH_HANG);
         googleCustomer.setLoyaltyPoints(750);
         googleCustomer.setStatus(RecordStatus.ACTIVE.getCode());
@@ -483,7 +465,6 @@ class AdminEmployeeControllerIntegrationTest {
         assertThat(promotedGoogle.getPassword()).isNull();
         assertThat(promotedGoogle.getGoogleId()).isEqualTo("google-sub-777");
         assertThat(promotedGoogle.getLoyaltyPoints()).isEqualTo(750);
-        assertThat(promotedGoogle.getAvatarSource()).isEqualTo(AvatarSource.UPLOAD);
         assertThat(promotedGoogle.getAvatarUrl()).contains("res.cloudinary.com");
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM dat_ve WHERE nguoi_dung_id = ?", Integer.class, googleCustomer.getId()))
@@ -547,9 +528,7 @@ class AdminEmployeeControllerIntegrationTest {
                 .isEqualTo(Role.KHACH_HANG);
 
         // 5. Nếu đã có avatar do hệ thống quản lý (UPLOAD) thì không buộc tải lại
-        customerWith9Digit.setAvatarUrl("https://res.cloudinary.com/demo/managed.jpg");
-        customerWith9Digit.setAvatarSource(AvatarSource.UPLOAD);
-        customerWith9Digit.setAvatarPublicId("cinema/employees/avatars/managed");
+        customerWith9Digit.setAvatarUrl("https://res.cloudinary.com/demo/image/upload/v1/cinema/employees/avatars/managed.jpg");
         userRepository.save(customerWith9Digit);
 
         mockMvc.perform(multipart("/api/v1/admin/employees/promotions")
@@ -559,7 +538,8 @@ class AdminEmployeeControllerIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("NHAN_VIEN"))
-                .andExpect(jsonPath("$.data.avatarUrl").value("https://res.cloudinary.com/demo/managed.jpg"));
+                .andExpect(jsonPath("$.data.avatarUrl")
+                        .value("https://res.cloudinary.com/demo/image/upload/v1/cinema/employees/avatars/managed.jpg"));
     }
 
     @Test
@@ -734,7 +714,6 @@ class AdminEmployeeControllerIntegrationTest {
                 "staff_member", "staff.member@cinema.vn", "0905222333", "048099222333",
                 Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode());
         staff.setAvatarUrl("https://res.cloudinary.com/demo/staff.jpg");
-        staff.setAvatarSource(AvatarSource.UPLOAD);
         staff = userRepository.save(staff);
         seedBookingForUser(staff.getId(), "GLX-STAFF-01");
         String staffToken = jwtTokenProvider.generateAccessToken(staff);
@@ -785,9 +764,7 @@ class AdminEmployeeControllerIntegrationTest {
         googleStaff.setDateOfBirth(LocalDate.of(1997, 7, 7));
         googleStaff.setGender("MALE");
         googleStaff.setCitizenId("048099333444");
-        googleStaff.setAvatarUrl("https://res.cloudinary.com/demo/staff-primary.jpg");
-        googleStaff.setAvatarSource(AvatarSource.UPLOAD);
-        googleStaff.setAvatarPublicId("cinema/employees/avatars/staff-primary");
+        googleStaff.setAvatarUrl("https://res.cloudinary.com/demo/image/upload/v1/cinema/employees/avatars/staff-primary.jpg");
         googleStaff.setGoogleId("google-staff-sub");
         googleStaff.setRole(Role.NHAN_VIEN);
         googleStaff.setCinemaId(activeCinema1Id);
@@ -804,19 +781,19 @@ class AdminEmployeeControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("idToken", "staff-google-token"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.user.avatarUrl").value("https://res.cloudinary.com/demo/staff-primary.jpg"))
+                .andExpect(jsonPath("$.data.user.avatarUrl")
+                        .value("https://res.cloudinary.com/demo/image/upload/v1/cinema/employees/avatars/staff-primary.jpg"))
                 .andExpect(jsonPath("$.data.user.role").value("NHAN_VIEN"));
 
         User reloaded = userRepository.findByUsername("staff_google").orElseThrow();
-        assertThat(reloaded.getAvatarUrl()).isEqualTo("https://res.cloudinary.com/demo/staff-primary.jpg");
-        assertThat(reloaded.getAvatarSource()).isEqualTo(AvatarSource.UPLOAD);
+        assertThat(reloaded.getAvatarUrl())
+                .isEqualTo("https://res.cloudinary.com/demo/image/upload/v1/cinema/employees/avatars/staff-primary.jpg");
 
         // Nhân viên chưa liên kết Google (google_id = null) không được tự động liên kết chỉ vì trùng email
         User unlinkedStaff = createUser(
                 "staff_unlinked", "staff.unlinked@gmail.com", "0905333555", "048099333555",
                 Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode());
         unlinkedStaff.setAvatarUrl("https://res.cloudinary.com/demo/unlinked.jpg");
-        unlinkedStaff.setAvatarSource(AvatarSource.UPLOAD);
         userRepository.save(unlinkedStaff);
 
         stubGoogleVerifier.register("unlinked-staff-token", new GoogleUserClaims(
@@ -840,7 +817,6 @@ class AdminEmployeeControllerIntegrationTest {
                 "staff_profile", "staff.profile@cinema.vn", "0905444666", "048099444666",
                 Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode());
         staff.setAvatarUrl("https://res.cloudinary.com/demo/staff-profile.jpg");
-        staff.setAvatarSource(AvatarSource.UPLOAD);
         staff = userRepository.save(staff);
         String staffToken = jwtTokenProvider.generateAccessToken(staff);
 
@@ -892,7 +868,6 @@ class AdminEmployeeControllerIntegrationTest {
                 "staff_edit", "staff.edit@cinema.vn", "0905888111", "048099888111",
                 Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode());
         staff.setAvatarUrl("https://res.cloudinary.com/demo/staff-edit.jpg");
-        staff.setAvatarSource(AvatarSource.UPLOAD);
         staff = userRepository.save(staff);
 
         // GET list che CCCD, GET detail trả CCCD đầy đủ cho ADMIN
@@ -918,12 +893,6 @@ class AdminEmployeeControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.cinemaId").value(activeCinema2Id))
                 .andExpect(jsonPath("$.data.cinemaName").value("Galaxy Đà Nẵng Center"))
                 .andExpect(jsonPath("$.data.fullName").value("Nhân Viên Đã Sửa"));
-
-        List<EmployeeAuditLog> logs = auditLogRepository.findByEmployeeIdOrderByOccurredAtDescIdDesc(staff.getId());
-        assertThat(logs).isNotEmpty();
-        assertThat(logs.get(0).getAction()).isEqualTo("CHANGE_CINEMA");
-        assertThat(logs.get(0).getOldCinemaId()).isEqualTo(activeCinema1Id);
-        assertThat(logs.get(0).getNewCinemaId()).isEqualTo(activeCinema2Id);
 
         // Rạp không hoạt động hoặc không tồn tại bị từ chối
         mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId())
@@ -977,7 +946,7 @@ class AdminEmployeeControllerIntegrationTest {
             return req;
         });
         User staffWithPublicId = userRepository.findById(staff.getId()).orElseThrow();
-        staffWithPublicId.setAvatarPublicId("cinema/employees/avatars/old_one");
+        staffWithPublicId.setAvatarUrl("https://res.cloudinary.com/demo/image/upload/v1/cinema/employees/avatars/old_one.jpg");
         userRepository.save(staffWithPublicId);
 
         mockMvc.perform(patchMultipart

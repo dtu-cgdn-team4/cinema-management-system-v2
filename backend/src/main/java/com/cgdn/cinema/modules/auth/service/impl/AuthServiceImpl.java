@@ -1,6 +1,5 @@
 package com.cgdn.cinema.modules.auth.service.impl;
 
-import com.cgdn.cinema.common.enums.AvatarSource;
 import com.cgdn.cinema.common.enums.RecordStatus;
 import com.cgdn.cinema.common.enums.Role;
 import com.cgdn.cinema.exception.BusinessException;
@@ -14,6 +13,7 @@ import com.cgdn.cinema.modules.auth.mapper.AuthMapper;
 import com.cgdn.cinema.modules.auth.service.AuthService;
 import com.cgdn.cinema.modules.user.entity.User;
 import com.cgdn.cinema.modules.user.repository.UserRepository;
+import com.cgdn.cinema.modules.user.service.UserProfileValidator;
 import com.cgdn.cinema.security.GoogleTokenVerifier;
 import com.cgdn.cinema.security.GoogleUserClaims;
 import com.cgdn.cinema.security.JwtProperties;
@@ -236,12 +236,11 @@ public class AuthServiceImpl implements AuthService {
         if (!StringUtils.hasText(googlePicture)) {
             return false;
         }
-        // Ảnh do nhân viên tải lên hệ thống (UPLOAD) là ảnh chính, không bị ghi đè bởi Google avatar.
-        if (user.getAvatarSource() == AvatarSource.UPLOAD || user.getRole() == Role.NHAN_VIEN) {
+        // Ảnh do nhân viên tải lên hệ thống (Cloudinary) là ảnh chính, không bị ghi đè bởi Google avatar.
+        if (user.getRole() == Role.NHAN_VIEN || UserProfileValidator.isManagedAvatarUrl(user.getAvatarUrl())) {
             return false;
         }
         user.setAvatarUrl(googlePicture);
-        user.setAvatarSource(AvatarSource.GOOGLE);
         return true;
     }
 
@@ -251,9 +250,6 @@ public class AuthServiceImpl implements AuthService {
         user.setEmail(email);
         user.setFullName(resolveFullName(fullName, email));
         user.setAvatarUrl(avatarUrl);
-        if (StringUtils.hasText(avatarUrl)) {
-            user.setAvatarSource(AvatarSource.GOOGLE);
-        }
         user.setGoogleId(googleId);
         user.setRole(Role.KHACH_HANG);
         user.setStatus(RecordStatus.ACTIVE.getCode());
