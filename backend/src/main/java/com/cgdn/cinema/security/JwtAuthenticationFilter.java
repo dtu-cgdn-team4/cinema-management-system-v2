@@ -47,9 +47,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String username = jwtTokenProvider.extractUsername(token);
             try {
                 UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-                Integer tokenVersion = jwtTokenProvider.extractTokenVersion(token);
-                Integer currentVersion = ((CustomUserDetails) userDetails).getTokenVersion();
-                if (tokenVersion == null || currentVersion == null || !tokenVersion.equals(currentVersion)) {
+                String tokenRole = jwtTokenProvider.extractRole(token);
+                String currentRole = ((CustomUserDetails) userDetails).getRole().getSecurityRole();
+                if (tokenRole == null || !tokenRole.equals(currentRole)) {
                     writeUnauthorized(response);
                     return;
                 }

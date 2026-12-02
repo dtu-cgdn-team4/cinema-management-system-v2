@@ -6,9 +6,9 @@
 
 - Thêm `POST /api/admin/employees/{id}/resign` dành cho Admin.
 - Chuyển role từ `NHAN_VIEN` sang `KHACH_HANG`, bỏ liên kết rạp, và phân loại hồ sơ là `RESIGNED`.
-- Tăng `token_version` để access JWT hiện tại bị từ chối; thu hồi refresh token trong cùng transaction.
+- Access JWT cũ bị từ chối khi role ghi trong token khác role hiện tại trong DB; thu hồi refresh token trong cùng transaction.
 - Từ chối thao tác nếu nhân viên không còn ở trạng thái làm việc hoặc tài khoản không hoạt động.
-- Cập nhật bộ lọc danh sách để vẫn nhận diện nhân viên đã nghỉ sau khi đổi role.
+- Bộ lọc danh sách nhận diện nhân viên đã nghỉ qua lịch sử bán vé hiện có.
 
 ## Chưa làm
 
@@ -22,7 +22,6 @@
 - `src/main/java/com/cgdn/cinema/modules/employee/exception/EmployeeConflictException.java`
 - `src/main/java/com/cgdn/cinema/modules/employee/exception/EmployeeExceptionHandler.java`
 - `src/main/java/com/cgdn/cinema/modules/employee/service/AdminEmployeeRoleService.java`
-- `src/main/resources/db/migration/V6__them_token_version_nguoi_dung.sql`
 
 ## File cập nhật
 

@@ -23,7 +23,6 @@ public class CustomUserDetails implements UserDetails {
     private final Long cinemaId;
     private final boolean locked;
     private final boolean enabled;
-    private final Integer tokenVersion;
     private final Collection<? extends GrantedAuthority> authorities;
 
     public CustomUserDetails(User user) {
@@ -34,7 +33,6 @@ public class CustomUserDetails implements UserDetails {
         this.cinemaId = user.getCinemaId();
         this.locked = Boolean.TRUE.equals(user.getLocked());
         this.enabled = Integer.valueOf(RecordStatus.ACTIVE.getCode()).equals(user.getStatus());
-        this.tokenVersion = user.getTokenVersion();
         this.authorities = buildAuthorities(user.getRole());
     }
 
@@ -55,10 +53,6 @@ public class CustomUserDetails implements UserDetails {
 
     public Long getCinemaId() {
         return cinemaId;
-    }
-
-    public Integer getTokenVersion() {
-        return tokenVersion;
     }
 
     @Override

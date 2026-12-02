@@ -84,9 +84,6 @@ public class User {
     @Column(name = "trang_thai", nullable = false)
     private Integer status = RecordStatus.ACTIVE.getCode();
 
-    @Column(name = "token_version", nullable = false)
-    private Integer tokenVersion = 0;
-
     @Column(name = "ngay_tao", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -261,14 +258,6 @@ public class User {
 
     public void setStatus(Integer status) {
         this.status = status;
-    }
-
-    public Integer getTokenVersion() {
-        return tokenVersion;
-    }
-
-    public void setTokenVersion(Integer tokenVersion) {
-        this.tokenVersion = tokenVersion;
     }
 
     public LocalDateTime getCreatedAt() {
