@@ -241,87 +241,54 @@ INSERT IGNORE INTO thanh_toan (id, dat_ve_id, phuong_thuc, so_tien, ma_giao_dich
     (7, 7, 'VNPAY', 100000, 'TXN_DEMO_TAMDU_007', 'THANH_CONG', CURRENT_TIMESTAMP),
     (8, 8, 'MOMO', 130000, 'TXN_DEMO_TAMDU_008', 'THANH_CONG', CURRENT_TIMESTAMP),
     (9, 9, 'ZALOPAY', 130000, 'TXN_DEMO_TAMDU_009', 'THANH_CONG', CURRENT_TIMESTAMP);
--- 12. LOCAL UPCOMING SHOWTIMES: 7 days, room 1, only future non-overlapping slots.
--- Added on seed execution; existing showtimes and bookings are never rescheduled.
-INSERT INTO suat_chieu (phim_id, phong_chieu_id, bat_dau, ket_thuc, trang_thai)
-SELECT p.id, r.id, TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time),
-       DATE_ADD(TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time), INTERVAL (p.thoi_luong + 20) MINUTE), 1
-FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6) days
-CROSS JOIN (SELECT 1 movie_id, '09:00:00' at_time UNION ALL SELECT 2, '12:30:00' UNION ALL SELECT 5, '16:00:00' UNION ALL SELECT 3, '19:30:00') slots
-JOIN phim p ON p.id = slots.movie_id AND p.trang_thai = 1
-JOIN phong_chieu r ON r.id = 1 AND r.trang_thai = 1
-WHERE DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY) BETWEEN p.ngay_khoi_chieu AND p.ngay_ket_thuc
-  AND TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time) > NOW()
-  AND EXISTS (SELECT 1 FROM ghe g WHERE g.phong_chieu_id = r.id AND g.trang_thai = 1)
-  AND NOT EXISTS (
-    SELECT 1 FROM suat_chieu existing
-    WHERE existing.phong_chieu_id = r.id AND existing.trang_thai = 1
-      AND existing.bat_dau < DATE_ADD(TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time), INTERVAL (p.thoi_luong + 20) MINUTE)
-      AND existing.ket_thuc > TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time)
-  );
--- Thông tin media được đối chiếu ngày 2026-11-18 với CGV và các kênh trailer.
--- Chạy sau R__sample_data.sql để cập nhật cả database đã seed từ trước.
--- Lịch chiếu trong dự án vẫn là lịch local giả lập, không phải lịch rạp ngoài đời.
 
-UPDATE phim SET ten_phim = 'Dune: Hành Tinh Cát — Phần 2', poster_url = '/images/movies/1.jpg', trailer_url = 'https://www.youtube.com/watch?v=Way9Dexny3w' WHERE id = 1;
-UPDATE phim SET ten_phim = 'Deadpool & Wolverine', poster_url = '/images/movies/2.jpg', trailer_url = 'https://www.youtube.com/watch?v=73_1biulkYk' WHERE id = 2;
-UPDATE phim SET ten_phim = 'Mai (2024)', poster_url = '/images/movies/3.jpg', trailer_url = 'https://www.youtube.com/watch?v=HXWRTGbhb4U' WHERE id = 3;
-UPDATE phim SET ten_phim = 'Quật Mộ Trùng Ma', poster_url = '/images/movies/4.jpg', trailer_url = 'https://www.youtube.com/watch?v=7LH-TIcPqks' WHERE id = 4;
-UPDATE phim SET ten_phim = 'Oppenheimer: Kẻ Huỷ Diệt', poster_url = '/images/movies/5.jpg', trailer_url = 'https://www.youtube.com/watch?v=uYPbbksJxIg' WHERE id = 5;
-UPDATE phim SET ten_phim = 'Lật Mặt 7: Một Điều Ước', poster_url = '/images/movies/6.jpg', trailer_url = 'https://www.youtube.com/watch?v=d1ZHdosjNX8' WHERE id = 6;
-UPDATE phim SET ten_phim = 'Interstellar', poster_url = '/images/movies/7.jpg', trailer_url = 'https://www.youtube.com/watch?v=zSWdZVtXT7E' WHERE id = 7;
-UPDATE phim SET ten_phim = 'Inception', poster_url = '/images/movies/8.jpg', trailer_url = 'https://www.youtube.com/watch?v=YoHD9XEInc0' WHERE id = 8;
-UPDATE phim SET ten_phim = 'Arrival', poster_url = '/images/movies/9.jpg', trailer_url = 'https://www.youtube.com/watch?v=tFMo3UJ4B4g' WHERE id = 9;
+-- ------------------------------------------------------------------------------
+-- 12. DỮ LIỆU ĐƠN VÉ MẪU PHỤC VỤ THỐNG KÊ DOANH THU & BÁO CÁO PHIM (TASK 6.16.1.1)
+-- Bổ sung đơn vé đã thanh toán trong Tháng 11/2026 cho đủ Top 5 phim
+-- ------------------------------------------------------------------------------
+-- Suất chiếu bổ sung cho các phim (1: Dune 2, 2: Deadpool, 3: Mai, 4: Quật Mộ, 5: Oppenheimer, 6: Lật Mặt 7)
+INSERT IGNORE INTO suat_chieu (id, phim_id, phong_chieu_id, bat_dau, ket_thuc, trang_thai) VALUES
+    (101, 1, 1, '2026-11-15 09:00:00', '2026-11-15 11:45:00', 1),
+    (102, 2, 1, '2026-11-15 13:00:00', '2026-11-15 15:10:00', 1),
+    (103, 3, 1, '2026-11-15 16:00:00', '2026-11-15 18:15:00', 1),
+    (104, 4, 1, '2026-11-15 19:00:00', '2026-11-15 21:15:00', 1),
+    (105, 5, 1, '2026-11-16 09:30:00', '2026-11-16 12:30:00', 1),
+    (106, 6, 1, '2026-11-16 14:00:00', '2026-11-16 16:20:00', 1);
 
--- Hai phim đã phát hành được đưa vào chương trình chiếu lại local để đủ 8 phim nổi bật.
-UPDATE phim SET ngay_khoi_chieu = '2014-11-07', ngay_ket_thuc = '2026-12-31', noi_dung = 'Một nhóm phi hành gia đi qua hố sâu vũ trụ để tìm nơi sinh sống mới cho loài người.' WHERE id = 7;
-UPDATE phim SET ngay_khoi_chieu = '2010-07-16', ngay_ket_thuc = '2026-12-31', noi_dung = 'Dom Cobb cùng đồng đội xâm nhập giấc mơ để gieo một ý tưởng vào tiềm thức của mục tiêu.' WHERE id = 8;
-UPDATE phim SET noi_dung = 'Nhà ngôn ngữ học Louise Banks tìm cách giao tiếp với những vị khách ngoài hành tinh, qua đó thay đổi cách nhìn về ngôn ngữ và thời gian.' WHERE id = 9;
+-- Đơn đặt vé cho từng phim
+INSERT IGNORE INTO dat_ve (id, ma_dat_ve, nguoi_dung_id, suat_chieu_id, kenh, nhan_vien_id, ten_nguoi_nhan, sdt_nguoi_nhan, email_nguoi_nhan, khuyen_mai_id, tong_tien, tien_giam, thanh_tien, trang_thai_dat_ve, thanh_toan_luc, nhan_ve_luc, ngay_tao) VALUES
+    -- Phim 3: Mai (5 vé, 425.000 VNĐ)
+    (101, 'GLX-MAI-202611-01', 6, 103, 'ONLINE', NULL, 'Tâm Dũ', '0867004248', 'tamdu11111@gmail.com', NULL, 425000, 0, 425000, 'DA_THANH_TOAN', '2026-11-15 10:00:00', NULL, '2026-11-15 09:50:00'),
+    -- Phim 2: Deadpool & Wolverine (4 vé, 340.000 VNĐ)
+    (102, 'GLX-DPWL-202611-01', 4, 102, 'ONLINE', NULL, 'Lê Hoàng Nam', '0914555666', 'hoangnam@gmail.com', NULL, 340000, 0, 340000, 'DA_THANH_TOAN', '2026-11-15 11:30:00', NULL, '2026-11-15 11:20:00'),
+    -- Phim 4: Quật Mộ Trùng Ma (3 vé, 255.000 VNĐ)
+    (103, 'GLX-EXHUMA-202611-01', 6, 104, 'ONLINE', NULL, 'Tâm Dũ', '0867004248', 'tamdu11111@gmail.com', NULL, 255000, 0, 255000, 'DA_THANH_TOAN', '2026-11-15 14:00:00', NULL, '2026-11-15 13:50:00'),
+    -- Phim 6: Lật Mặt 7 (3 vé, 210.000 VNĐ)
+    (104, 'GLX-LATMAT-202611-01', 4, 106, 'ONLINE', NULL, 'Lê Hoàng Nam', '0914555666', 'hoangnam@gmail.com', NULL, 210000, 0, 210000, 'DA_THANH_TOAN', '2026-11-16 10:15:00', NULL, '2026-11-16 10:00:00'),
+    -- Phim 5: Oppenheimer (2 vé, 170.000 VNĐ)
+    (105, 'GLX-OPP-202611-01', 6, 105, 'ONLINE', NULL, 'Tâm Dũ', '0867004248', 'tamdu11111@gmail.com', NULL, 170000, 0, 170000, 'DA_THANH_TOAN', '2026-11-16 08:30:00', NULL, '2026-11-16 08:20:00');
 
--- Đồng bộ tên rạp đã tồn tại; không thay ID hoặc liên kết vé/suất chiếu.
-UPDATE rap SET ten_rap = REPLACE(REPLACE(ten_rap, 'Lumière', 'Galaxy'), 'Lumiere', 'Galaxy')
-WHERE ten_rap LIKE '%Lumière%' OR ten_rap LIKE '%Lumiere%';
+-- Ghế cho các đơn đặt vé (lấy từ các ghế phòng 1)
+INSERT IGNORE INTO ghe_suat_chieu (suat_chieu_id, ghe_id, nguoi_dung_id, dat_ve_id, gia, trang_thai_ghe)
+SELECT 103, g.id, 6, 101, 85000, 'DA_THANH_TOAN' FROM ghe g WHERE g.phong_chieu_id = 1 LIMIT 5;
 
--- Bổ sung ghế cho các phòng mẫu còn trống để các suất chiếu mới có ghế khả dụng.
--- Sao chép cấu hình ghế phòng 1; INSERT IGNORE giúp chạy seed nhiều lần an toàn.
-INSERT IGNORE INTO ghe (phong_chieu_id, ten_hang, so_ghe, vi_tri_cot, loai_ghe, trang_thai)
-SELECT target.id, template.ten_hang, template.so_ghe, template.vi_tri_cot, template.loai_ghe, template.trang_thai
-FROM phong_chieu target
-JOIN ghe template ON template.phong_chieu_id = 1
-WHERE target.id <> 1 AND target.trang_thai = 1;
+INSERT IGNORE INTO ghe_suat_chieu (suat_chieu_id, ghe_id, nguoi_dung_id, dat_ve_id, gia, trang_thai_ghe)
+SELECT 102, g.id, 4, 102, 85000, 'DA_THANH_TOAN' FROM ghe g WHERE g.phong_chieu_id = 1 LIMIT 4;
 
--- Tạo lịch 7 ngày cho toàn bộ 8 phim chiếu lại/đang chiếu mẫu ở tất cả phòng đang hoạt động.
--- Mỗi phòng/ngày có tối đa 4 khung giờ, cách nhau 3,5 giờ để tránh chồng suất.
--- Không đụng vào suất đã có hoặc suất đã bán vé.
-INSERT INTO suat_chieu (phim_id, phong_chieu_id, bat_dau, ket_thuc, trang_thai)
-SELECT p.id,
-       r.id,
-       TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time),
-       DATE_ADD(TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time),
-                INTERVAL (p.thoi_luong + 20) MINUTE),
-       1
-FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3
-      UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6) days
-CROSS JOIN (SELECT 0 slot_no, '09:00:00' at_time
-            UNION ALL SELECT 1, '12:30:00'
-            UNION ALL SELECT 2, '16:00:00'
-            UNION ALL SELECT 3, '19:30:00') slots
-JOIN phong_chieu r ON r.trang_thai = 1
-JOIN phim p ON p.id = MOD(days.n * 4 + slots.slot_no + r.id - 1, 8) + 1
-            AND p.trang_thai = 1
-WHERE DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY) BETWEEN p.ngay_khoi_chieu AND p.ngay_ket_thuc
-  AND TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time) > NOW()
-  AND EXISTS (SELECT 1 FROM ghe g WHERE g.phong_chieu_id = r.id AND g.trang_thai = 1)
-  AND NOT EXISTS (
-      SELECT 1
-      FROM suat_chieu existing
-      WHERE existing.phong_chieu_id = r.id
-        AND existing.trang_thai = 1
-        AND existing.bat_dau < DATE_ADD(
-            TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time),
-            INTERVAL (p.thoi_luong + 20) MINUTE)
-        AND existing.ket_thuc > TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time)
-  );
+INSERT IGNORE INTO ghe_suat_chieu (suat_chieu_id, ghe_id, nguoi_dung_id, dat_ve_id, gia, trang_thai_ghe)
+SELECT 104, g.id, 6, 103, 85000, 'DA_THANH_TOAN' FROM ghe g WHERE g.phong_chieu_id = 1 LIMIT 3;
 
-UPDATE khuyen_mai SET noi_dung = REPLACE(REPLACE(noi_dung, 'Lumière', 'Galaxy'), 'Lumiere', 'Galaxy')
-WHERE noi_dung LIKE '%Lumière%' OR noi_dung LIKE '%Lumiere%';
+INSERT IGNORE INTO ghe_suat_chieu (suat_chieu_id, ghe_id, nguoi_dung_id, dat_ve_id, gia, trang_thai_ghe)
+SELECT 106, g.id, 4, 104, 70000, 'DA_THANH_TOAN' FROM ghe g WHERE g.phong_chieu_id = 1 LIMIT 3;
+
+INSERT IGNORE INTO ghe_suat_chieu (suat_chieu_id, ghe_id, nguoi_dung_id, dat_ve_id, gia, trang_thai_ghe)
+SELECT 105, g.id, 6, 105, 85000, 'DA_THANH_TOAN' FROM ghe g WHERE g.phong_chieu_id = 1 LIMIT 2;
+
+-- Giao dịch thanh toán tương ứng
+INSERT IGNORE INTO thanh_toan (id, dat_ve_id, phuong_thuc, so_tien, ma_giao_dich, trang_thai_thanh_toan, thoi_diem) VALUES
+    (101, 101, 'VNPAY', 425000, 'TXN_20261115_101', 'THANH_CONG', '2026-11-15 10:00:00'),
+    (102, 102, 'MOMO', 340000, 'TXN_20261115_102', 'THANH_CONG', '2026-11-15 11:30:00'),
+    (103, 103, 'ZALOPAY', 255000, 'TXN_20261115_103', 'THANH_CONG', '2026-11-15 14:00:00'),
+    (104, 104, 'VNPAY', 210000, 'TXN_20261116_104', 'THANH_CONG', '2026-11-16 10:15:00'),
+    (105, 105, 'MOMO', 170000, 'TXN_20261116_105', 'THANH_CONG', '2026-11-16 08:30:00');
+
