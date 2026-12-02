@@ -3,6 +3,7 @@ package com.cgdn.cinema.modules.ticket;
 import com.cgdn.cinema.modules.user.repository.UserRepository;
 import com.cgdn.cinema.security.JwtTokenProvider;
 import com.google.firebase.auth.FirebaseAuth;
+import com.lowagie.text.pdf.PdfReader;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -17,19 +18,26 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:staff_booking_search_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+        "spring.datasource.url=jdbc:h2:mem:staff_booking_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
@@ -125,6 +133,15 @@ class StaffBookingIntegrationTest {
                 (5004, 2001, 'C', 3, 3, 'THUONG'),
                 (5005, 2002, 'A', 1, 1, 'THUONG')
                 """);
+
+        // Rạp 1001:
+        // 6001: ONLINE PENDING hôm nay, 2 ghế F5 F6
+        // 6002: TAI_QUAY PENDING ngày mai, khách vãng lai, 1 ghế D4
+        // 6003: ONLINE COLLECTED hôm nay, 1 ghế C3
+        // 6004: ONLINE EXPIRED (suất kết thúc NOW - 1 phút), 1 ghế F5
+        // 6005: TEST_UNPAID -> không xuất hiện
+        // Rạp 1002:
+        // 6006: ONLINE PENDING hôm nay -> staff 1001 không được thấy
         jdbc.update("""
                 insert into dat_ve (id, ma_dat_ve, nguoi_dung_id, suat_chieu_id, kenh, nhan_vien_id,
                                     ten_nguoi_nhan, sdt_nguoi_nhan, email_nguoi_nhan,
@@ -155,6 +172,7 @@ class StaffBookingIntegrationTest {
                 NOW.minusDays(1), NOW.minusDays(1),
                 NOW.minusHours(2), NOW.minusHours(2),
                 NOW.minusHours(1), NOW.minusHours(1));
+
         jdbc.update("""
                 insert into ghe_suat_chieu (suat_chieu_id, ghe_id, nguoi_dung_id, dat_ve_id, gia, trang_thai_ghe) values
                 (4001, 5001, 104, 6001, 90000, 'DA_THANH_TOAN'),
@@ -164,6 +182,7 @@ class StaffBookingIntegrationTest {
                 (4003, 5001, 104, 6004, 90000, 'DA_THANH_TOAN'),
                 (4004, 5005, 104, 6006, 90000, 'DA_THANH_TOAN')
                 """);
+
         jdbc.update("""
                 insert into thanh_toan (id, dat_ve_id, phuong_thuc, so_tien, ma_giao_dich,
                                         trang_thai_thanh_toan, thoi_diem) values
@@ -256,6 +275,94 @@ class StaffBookingIntegrationTest {
                         .param("source", "QR"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value("QR_CODE_INVALID"));
+    }
+
+    @Test
+    void collectsPendingBookingOnceAndRejectsSecondCollectOrExpiredBooking() throws Exception {
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pickupStatus").value("COLLECTED"))
+                .andExpect(jsonPath("$.data.seatCount").value(2));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_ALREADY_COLLECTED"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261124-09/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_EXPIRED"));
+    }
+
+    @Test
+    void collectSupportsIdempotentRetryAndGuardsPayloadReuse() throws Exception {
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header("Idempotency-Key", "idem-int-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookingCode").value("VE-20261125-01"))
+                .andExpect(jsonPath("$.data.pickupStatus").value("COLLECTED"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header("Idempotency-Key", "idem-int-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookingCode").value("VE-20261125-01"))
+                .andExpect(jsonPath("$.data.pickupStatus").value("COLLECTED"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-02/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header("Idempotency-Key", "idem-int-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header("Idempotency-Key", "idem-int-02"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_ALREADY_COLLECTED"));
+    }
+
+    @Test
+    void exportsOnePdfPagePerSeatWithoutMutatingCollectedTimestampAndBlocksExpired() throws Exception {
+        MvcResult pendingPdf = mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"ve-VE-20261125-01.pdf\""))
+                .andReturn();
+
+        try (PdfReader reader = new PdfReader(pendingPdf.getResponse().getContentAsByteArray())) {
+            assertThat(reader.getNumberOfPages()).isEqualTo(2);
+        }
+        LocalDateTime collectedAfterPendingPdf = jdbc.queryForObject(
+                "select nhan_ve_luc from dat_ve where id = 6001", LocalDateTime.class);
+        assertThat(collectedAfterPendingPdf).isNull();
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-03/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+        LocalDateTime collectedAfterReprint = jdbc.queryForObject(
+                "select nhan_ve_luc from dat_ve where id = 6003", LocalDateTime.class);
+        assertThat(collectedAfterReprint).isEqualTo(NOW.minusMinutes(20));
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261124-09/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .accept(MediaType.APPLICATION_PDF))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_EXPIRED"));
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header(HttpHeaders.ORIGIN, "http://localhost:5174"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
+                        containsString(HttpHeaders.CONTENT_DISPOSITION)));
     }
 
     @Test
