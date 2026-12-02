@@ -35,6 +35,7 @@ public class JwtTokenProvider {
                 .claim("userId", user.getId())
                 .claim("role", user.getRole().getSecurityRole())
                 .claim("dbRole", user.getRole().name())
+                .claim("tokenVersion", user.getTokenVersion())
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(signingKey)
@@ -47,6 +48,10 @@ public class JwtTokenProvider {
 
     public String extractRole(String token) {
         return parseClaims(token).get("role", String.class);
+    }
+
+    public Integer extractTokenVersion(String token) {
+        return parseClaims(token).get("tokenVersion", Integer.class);
     }
 
     public boolean validateToken(String token) {

@@ -83,7 +83,7 @@ public class SecurityConfig {
                         new LoginRateLimitFilter(objectMapper),
                         CorsFilter.class)
                 .addFilterBefore(
-                        new JwtAuthenticationFilter(jwtTokenProvider, userDetailsService),
+                        new JwtAuthenticationFilter(jwtTokenProvider, userDetailsService, objectMapper),
                         UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

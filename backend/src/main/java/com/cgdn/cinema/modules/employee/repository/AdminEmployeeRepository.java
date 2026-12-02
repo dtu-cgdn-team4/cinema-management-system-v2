@@ -1,5 +1,6 @@
 package com.cgdn.cinema.modules.employee.repository;
 
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -68,6 +69,26 @@ public class AdminEmployeeRepository {
         List<EmployeeDetailRow> rows = jdbcTemplate.query(sql,
                 new MapSqlParameterSource("id", id), this::mapDetailRow);
         return rows.stream().findFirst();
+    }
+
+    public boolean lockUser(Long id) {
+        try {
+            jdbcTemplate.queryForObject("SELECT id FROM nguoi_dung WHERE id = :id FOR UPDATE",
+                    new MapSqlParameterSource("id", id), Long.class);
+            return true;
+        } catch (EmptyResultDataAccessException exception) {
+            return false;
+        }
+    }
+
+    public int revokeRefreshTokens(Long userId, LocalDateTime revokedAt) {
+        return jdbcTemplate.update("""
+                UPDATE auth_refresh_token
+                SET revoked_at = :revokedAt
+                WHERE user_id = :userId AND revoked_at IS NULL
+                """, new MapSqlParameterSource()
+                .addValue("revokedAt", revokedAt)
+                .addValue("userId", userId));
     }
 
     private EmployeeDetailRow mapDetailRow(ResultSet resultSet, int rowNum) throws SQLException {
