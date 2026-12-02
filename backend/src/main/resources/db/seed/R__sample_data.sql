@@ -283,5 +283,46 @@ UPDATE phim SET noi_dung = 'Nhà ngôn ngữ học Louise Banks tìm cách giao 
 UPDATE rap SET ten_rap = REPLACE(REPLACE(ten_rap, 'Lumière', 'Galaxy'), 'Lumiere', 'Galaxy')
 WHERE ten_rap LIKE '%Lumière%' OR ten_rap LIKE '%Lumiere%';
 
+-- Bổ sung ghế cho các phòng mẫu còn trống để các suất chiếu mới có ghế khả dụng.
+-- Sao chép cấu hình ghế phòng 1; INSERT IGNORE giúp chạy seed nhiều lần an toàn.
+INSERT IGNORE INTO ghe (phong_chieu_id, ten_hang, so_ghe, vi_tri_cot, loai_ghe, trang_thai)
+SELECT target.id, template.ten_hang, template.so_ghe, template.vi_tri_cot, template.loai_ghe, template.trang_thai
+FROM phong_chieu target
+JOIN ghe template ON template.phong_chieu_id = 1
+WHERE target.id <> 1 AND target.trang_thai = 1;
+
+-- Tạo lịch 7 ngày cho toàn bộ 8 phim chiếu lại/đang chiếu mẫu ở tất cả phòng đang hoạt động.
+-- Mỗi phòng/ngày có tối đa 4 khung giờ, cách nhau 3,5 giờ để tránh chồng suất.
+-- Không đụng vào suất đã có hoặc suất đã bán vé.
+INSERT INTO suat_chieu (phim_id, phong_chieu_id, bat_dau, ket_thuc, trang_thai)
+SELECT p.id,
+       r.id,
+       TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time),
+       DATE_ADD(TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time),
+                INTERVAL (p.thoi_luong + 20) MINUTE),
+       1
+FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3
+      UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6) days
+CROSS JOIN (SELECT 0 slot_no, '09:00:00' at_time
+            UNION ALL SELECT 1, '12:30:00'
+            UNION ALL SELECT 2, '16:00:00'
+            UNION ALL SELECT 3, '19:30:00') slots
+JOIN phong_chieu r ON r.trang_thai = 1
+JOIN phim p ON p.id = MOD(days.n * 4 + slots.slot_no + r.id - 1, 8) + 1
+            AND p.trang_thai = 1
+WHERE DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY) BETWEEN p.ngay_khoi_chieu AND p.ngay_ket_thuc
+  AND TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time) > NOW()
+  AND EXISTS (SELECT 1 FROM ghe g WHERE g.phong_chieu_id = r.id AND g.trang_thai = 1)
+  AND NOT EXISTS (
+      SELECT 1
+      FROM suat_chieu existing
+      WHERE existing.phong_chieu_id = r.id
+        AND existing.trang_thai = 1
+        AND existing.bat_dau < DATE_ADD(
+            TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time),
+            INTERVAL (p.thoi_luong + 20) MINUTE)
+        AND existing.ket_thuc > TIMESTAMP(DATE_ADD(CURRENT_DATE(), INTERVAL days.n DAY), slots.at_time)
+  );
+
 UPDATE khuyen_mai SET noi_dung = REPLACE(REPLACE(noi_dung, 'Lumière', 'Galaxy'), 'Lumiere', 'Galaxy')
 WHERE noi_dung LIKE '%Lumière%' OR noi_dung LIKE '%Lumiere%';
