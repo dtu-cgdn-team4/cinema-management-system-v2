@@ -1,0 +1,871 @@
+{
+  "info": {
+    "_postman_id": "d8f2a1c4-5b6e-4f7a-9c8d-1e2f3a4b5c6d",
+    "name": "Cinema Management - Sửa nhân viên",
+    "description": "Collection kiểm thử API ADMIN xem chi tiết và sửa thông tin nhân viên (GET & PATCH /api/v1/admin/employees/{id}).\n\nThiết lập 1 lần trước khi bấm Run Collection:\n1. Tab Variables: điền `adminUsername`/`adminPassword`, `nonAdminUsername`/`nonAdminPassword`, `employeeId`, `activeCinemaId`, `inactiveCinemaId`, `otherCitizenId` (Ctrl + S).\n2. Request `PATCH - Thay avatar mới qua multipart (200)` -> Body -> form-data -> chọn 1 file ảnh JPG/PNG/WEBP (Ctrl + S).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "adminUsername",
+      "value": "admin",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "123456",
+      "type": "string"
+    },
+    {
+      "key": "nonAdminUsername",
+      "value": "hoangnam",
+      "type": "string"
+    },
+    {
+      "key": "nonAdminPassword",
+      "value": "123456",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nonAdminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "employeeId",
+      "value": "2",
+      "type": "string"
+    },
+    {
+      "key": "activeCinemaId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "inactiveCinemaId",
+      "value": "3",
+      "type": "string"
+    },
+    {
+      "key": "currentEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "currentPhone",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "currentCitizenId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otherEmail",
+      "value": "hoangnam@gmail.com",
+      "type": "string"
+    },
+    {
+      "key": "otherPhone",
+      "value": "0914555666",
+      "type": "string"
+    },
+    {
+      "key": "otherCitizenId",
+      "value": "048099004455",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Đăng nhập admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const json = pm.response.json();",
+              "if (json && json.data && json.data.accessToken) {",
+              "    pm.collectionVariables.set('adminToken', json.data.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "02 - Đăng nhập non-admin (lấy nonAdminToken)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const json = pm.response.json();",
+              "if (json && json.data && json.data.accessToken) {",
+              "    pm.collectionVariables.set('nonAdminToken', json.data.accessToken);",
+              "}",
+              "if (json && json.data && json.data.user) {",
+              "    if (json.data.user.email) pm.collectionVariables.set('otherEmail', json.data.user.email);",
+              "    if (json.data.user.phoneNumber) pm.collectionVariables.set('otherPhone', json.data.user.phoneNumber);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{nonAdminUsername}}\",\n  \"password\": \"{{nonAdminPassword}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "03 - Xem chi tiết nhân viên (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Trả về username chỉ đọc và không có password', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.data.username).to.be.a('string').and.not.empty;",
+              "    pm.expect(json.data).to.not.have.property('password');",
+              "    pm.collectionVariables.set('currentEmail', json.data.email || '');",
+              "    pm.collectionVariables.set('currentPhone', json.data.phoneNumber || '');",
+              "    pm.collectionVariables.set('currentCitizenId', json.data.citizenId || '');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+        }
+      }
+    },
+    {
+      "name": "Dữ liệu đầu vào và avatar",
+      "item": [
+        {
+          "name": "PATCH - Sửa một phần (fullName, SĐT +84, CCCD) (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Chuẩn hóa SĐT +84 -> 0 và không trả password', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data.fullName).to.eql('Trần Thị B');",
+                  "    pm.expect(json.data.phoneNumber).to.eql('0905111444');",
+                  "    pm.expect(json.data.citizenId).to.eql('048099111444');",
+                  "    pm.expect(json.data).to.not.have.property('password');",
+                  "    pm.collectionVariables.set('currentPhone', json.data.phoneNumber);",
+                  "    pm.collectionVariables.set('currentCitizenId', json.data.citizenId);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"  Trần Thị B  \",\n  \"phoneNumber\": \"+84905111444\",\n  \"citizenId\": \"048099111444\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "PATCH - Sửa email, ngày sinh, giới tính, địa chỉ (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Chuẩn hóa email/gender và giữ trường không gửi', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data.email).to.eql('nhanvien.updated@cinema.vn');",
+                  "    pm.expect(json.data.gender).to.eql('FEMALE');",
+                  "    pm.expect(json.data.dateOfBirth).to.eql('1999-03-15');",
+                  "    pm.expect(json.data.address).to.eql('123 Lê Duẩn, Đà Nẵng');",
+                  "    pm.collectionVariables.set('currentEmail', json.data.email);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"NHANVIEN.UPDATED@Cinema.VN\",\n  \"dateOfBirth\": \"1999-03-15\",\n  \"gender\": \"Nữ\",\n  \"address\": \"  123 Lê Duẩn, Đà Nẵng  \"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "PATCH - Thay avatar mới qua multipart (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Avatar nguồn UPLOAD được cập nhật', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data.avatarSource).to.eql('UPLOAD');",
+                  "    pm.expect(json.data.avatarUrl).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "avatar",
+                  "type": "file",
+                  "src": ""
+                },
+                {
+                  "key": "fullName",
+                  "value": "Nhân Viên Đổi Avatar",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "PATCH - Từ chối trường bị cấm: username, role, status, avatarUrl (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400 INVALID_REQUEST', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('INVALID_REQUEST');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"hack_username\",\n  \"role\": \"ADMIN\",\n  \"password\": \"HackPass1\",\n  \"status\": 2,\n  \"avatarUrl\": \"https://evil.test/hack.png\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "PATCH - Từ chối thiếu/xóa trường bắt buộc citizenId null (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400 VALIDATION_ERROR', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"citizenId\": null\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rạp làm việc",
+      "item": [
+        {
+          "name": "PATCH - Chuyển rạp đang hoạt động (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(String(pm.response.json().data.cinemaId)).to.eql(String(pm.collectionVariables.get('activeCinemaId')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cinemaId\": {{activeCinemaId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "PATCH - Từ chối rạp tạm ngưng (400 CINEMA_INACTIVE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400 CINEMA_INACTIVE', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('CINEMA_INACTIVE');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cinemaId\": {{inactiveCinemaId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "PATCH - Từ chối rạp không tồn tại (404 CINEMA_NOT_FOUND)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404 CINEMA_NOT_FOUND', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('CINEMA_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cinemaId\": 999999\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trùng dữ liệu",
+      "item": [
+        {
+          "name": "PATCH - Giữ lại email, SĐT, CCCD của chính nhân viên (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{currentEmail}}\",\n  \"phoneNumber\": \"{{currentPhone}}\",\n  \"citizenId\": \"{{currentCitizenId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "PATCH - Trùng email tài khoản khác (409 EMAIL_EXISTS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409 EMAIL_EXISTS', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('EMAIL_EXISTS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{otherEmail}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "PATCH - Trùng SĐT tài khoản khác (409 PHONE_EXISTS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409 PHONE_EXISTS', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('PHONE_EXISTS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"{{otherPhone}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "PATCH - Trùng CCCD tài khoản khác (409 CITIZEN_ID_EXISTS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409 CITIZEN_ID_EXISTS', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('CITIZEN_ID_EXISTS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"citizenId\": \"{{otherCitizenId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Phân quyền",
+      "item": [
+        {
+          "name": "GET - Không có token (401 UNAUTHORIZED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 UNAUTHORIZED', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('UNAUTHORIZED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "PATCH - Không có token (401 UNAUTHORIZED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 UNAUTHORIZED', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('UNAUTHORIZED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"No Auth\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "GET - Không phải ADMIN (403 FORBIDDEN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403 FORBIDDEN', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{nonAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "PATCH - Không phải ADMIN (403 FORBIDDEN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403 FORBIDDEN', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json().errorCode).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{nonAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Non Admin Hack\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Sửa thông tin nhân viên thành công (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Cập nhật thành công và không trả password', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.data).to.not.have.property('password');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Nguyễn Văn Đã Sửa\",\n  \"phoneNumber\": \"0905123456\",\n  \"citizenId\": \"048099123456\",\n  \"email\": \"nhanvien.edit@cinema.vn\",\n  \"dateOfBirth\": \"2000-01-15\",\n  \"gender\": \"MALE\",\n  \"address\": \"Đà Nẵng\",\n  \"cinemaId\": {{activeCinemaId}}\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+        }
+      }
+    }
+  ]
+}

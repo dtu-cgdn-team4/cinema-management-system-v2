@@ -12,6 +12,7 @@ import com.cgdn.cinema.modules.cinema.entity.Cinema;
 import com.cgdn.cinema.modules.cinema.service.CinemaService;
 import com.cgdn.cinema.modules.user.dto.request.CreateEmployeeRequest;
 import com.cgdn.cinema.modules.user.dto.request.PromoteEmployeeRequest;
+import com.cgdn.cinema.modules.user.dto.request.UpdateEmployeeRequest;
 import com.cgdn.cinema.modules.user.entity.User;
 import com.cgdn.cinema.modules.user.repository.UserRepository;
 import com.cgdn.cinema.modules.user.service.AdminEmployeeService;
@@ -195,6 +196,53 @@ class AdminEmployeeServiceTest {
         assertThat(created.dateOfBirth()).isEqualTo(LocalDate.of(2008, 12, 1));
     }
 
+    @Test
+    void updateEmployee_cleansUpNewAvatarAndKeepsOldAvatarWhenDbThrowsUniqueViolation() {
+        User employee = sampleEmployee(20L);
+        employee.setAvatarUrl("https://cdn.example/cinema/employees/avatars/old_emp.png");
+        when(userRepository.findById(20L)).thenReturn(Optional.of(employee));
+        when(userRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(employee));
+        when(avatarStorageService.uploadEmployeeAvatar(any(), any()))
+                .thenReturn(new AvatarUploadResult("https://cdn.example/new_emp.png", "cinema/employees/avatars/new_emp"));
+        when(userRepository.saveAndFlush(any(User.class)))
+                .thenThrow(new DataIntegrityViolationException("Duplicate entry for key 'nguoi_dung.uq_nguoi_dung_email'"));
+
+        UpdateEmployeeRequest req = new UpdateEmployeeRequest();
+        req.setEmail("dup@cinema.vn");
+        MockMultipartFile avatar = new MockMultipartFile("avatar", "new.png", "image/png", VALID_PNG);
+
+        assertThatThrownBy(() -> service.updateEmployee(20L, req, avatar, 1L, "admin"))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> {
+                    BusinessException biz = (BusinessException) ex;
+                    assertThat(biz.getErrorCode()).isEqualTo(ErrorCode.EMAIL_EXISTS);
+                    assertThat(biz.field()).isEqualTo("email");
+                });
+
+        verify(avatarStorageService).deleteAvatarQuietly("cinema/employees/avatars/new_emp");
+        verify(avatarStorageService, never()).deleteAvatarQuietly("cinema/employees/avatars/old_emp");
+    }
+
+    @Test
+    void updateEmployee_doesNotModifyDbOrDeleteOldAvatarWhenAvatarUploadFails() {
+        User employee = sampleEmployee(20L);
+        employee.setAvatarUrl("https://cdn.example/cinema/employees/avatars/old_emp.png");
+        when(userRepository.findById(20L)).thenReturn(Optional.of(employee));
+        when(avatarStorageService.uploadEmployeeAvatar(any(), any()))
+                .thenThrow(new BusinessException(ErrorCode.IMAGE_UPLOAD_FAILED));
+
+        UpdateEmployeeRequest req = new UpdateEmployeeRequest();
+        req.setFullName("Tên Mới");
+        MockMultipartFile avatar = new MockMultipartFile("avatar", "new.png", "image/png", VALID_PNG);
+
+        assertThatThrownBy(() -> service.updateEmployee(20L, req, avatar, 1L, "admin"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.IMAGE_UPLOAD_FAILED);
+
+        verify(userRepository, never()).saveAndFlush(any());
+        verify(avatarStorageService, never()).deleteAvatarQuietly(any());
+    }
+
     private CreateEmployeeRequest validCreateRequest() {
         CreateEmployeeRequest req = new CreateEmployeeRequest();
         req.setUsername("staff_new");
@@ -223,6 +271,15 @@ class AdminEmployeeServiceTest {
         user.setStatus(RecordStatus.ACTIVE.getCode());
         user.setLocked(false);
         user.setLoyaltyPoints(100);
+        return user;
+    }
+
+    private User sampleEmployee(Long id) {
+        User user = sampleCustomer(id);
+        user.setUsername("nhanvien_test");
+        user.setCitizenId("048202001234");
+        user.setRole(Role.NHAN_VIEN);
+        user.setCinemaId(1L);
         return user;
     }
 }
