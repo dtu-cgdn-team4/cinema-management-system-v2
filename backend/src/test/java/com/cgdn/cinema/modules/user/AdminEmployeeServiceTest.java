@@ -172,6 +172,37 @@ class AdminEmployeeServiceTest {
         verify(avatarStorageService).deleteAvatarQuietly("cinema/employees/avatars/old");
     }
 
+    @Test
+    void createEmployee_rejectsUnder18AndAcceptsExactly18YearsOld() {
+        CreateEmployeeRequest under18 = validCreateRequest();
+        // Clock cố định là 2026-12-01 => 2008-12-02 mới 17 tuổi.
+        under18.setDateOfBirth(LocalDate.of(2008, 12, 2));
+        MockMultipartFile avatar = new MockMultipartFile("avatar", "emp.png", "image/png", VALID_PNG);
+
+        assertThatThrownBy(() -> service.createEmployee(under18, avatar, 1L, "admin"))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> {
+                    BusinessException biz = (BusinessException) ex;
+                    assertThat(biz.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR);
+                    assertThat(biz.field()).isEqualTo("dateOfBirth");
+                });
+        verify(avatarStorageService, never()).uploadEmployeeAvatar(any(), any());
+        verify(userRepository, never()).saveAndFlush(any());
+
+        CreateEmployeeRequest exactly18 = validCreateRequest();
+        exactly18.setDateOfBirth(LocalDate.of(2008, 12, 1));
+        when(avatarStorageService.uploadEmployeeAvatar(any(), any()))
+                .thenReturn(new AvatarUploadResult("https://cdn.example/emp18.png", "cinema/employees/avatars/emp18"));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(99L);
+            return u;
+        });
+
+        var created = service.createEmployee(exactly18, avatar, 1L, "admin");
+        assertThat(created.dateOfBirth()).isEqualTo(LocalDate.of(2008, 12, 1));
+    }
+
     private CreateEmployeeRequest validCreateRequest() {
         CreateEmployeeRequest req = new CreateEmployeeRequest();
         req.setUsername("staff_new");

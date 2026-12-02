@@ -20,6 +20,8 @@ public final class UserProfileValidator {
     public static final String VN_MOBILE_INPUT_REGEX = "^(?:0|\\+84)[35789][0-9]{8}$";
     public static final String EMPLOYEE_CITIZEN_ID_REGEX = "^[0-9]{12}$";
     public static final String PASSWORD_REGEX = "(?s)(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}";
+    public static final int EMPLOYEE_MIN_AGE = 18;
+    public static final int MAX_AGE = 120;
 
     private UserProfileValidator() {
     }
@@ -97,8 +99,9 @@ public final class UserProfileValidator {
                     ErrorCode.VALIDATION_ERROR, "dateOfBirth", "Ngày sinh phải là ngày trong quá khứ.");
         }
         int age = Period.between(dateOfBirth, today).getYears();
-        if (age < 13 || age > 120) {
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "dateOfBirth", "Tuổi phải từ 13 đến 120.");
+        if (age < EMPLOYEE_MIN_AGE || age > MAX_AGE) {
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_ERROR, "dateOfBirth", "Nhân viên phải từ 18 đến 120 tuổi.");
         }
         return dateOfBirth;
     }
