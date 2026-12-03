@@ -3,6 +3,7 @@ package com.cgdn.cinema.modules.ticket;
 import com.cgdn.cinema.modules.user.repository.UserRepository;
 import com.cgdn.cinema.security.JwtTokenProvider;
 import com.google.firebase.auth.FirebaseAuth;
+import com.lowagie.text.pdf.PdfReader;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -17,16 +18,21 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -317,6 +323,46 @@ class StaffBookingIntegrationTest {
                         .header("Idempotency-Key", "idem-int-02"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("BOOKING_ALREADY_COLLECTED"));
+    }
+
+    @Test
+    void exportsOnePdfPagePerSeatWithoutMutatingCollectedTimestampAndBlocksExpired() throws Exception {
+        MvcResult pendingPdf = mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"ve-VE-20261125-01.pdf\""))
+                .andReturn();
+
+        try (PdfReader reader = new PdfReader(pendingPdf.getResponse().getContentAsByteArray())) {
+            assertThat(reader.getNumberOfPages()).isEqualTo(2);
+        }
+        LocalDateTime collectedAfterPendingPdf = jdbc.queryForObject(
+                "select nhan_ve_luc from dat_ve where id = 6001", LocalDateTime.class);
+        assertThat(collectedAfterPendingPdf).isNull();
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-03/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+        LocalDateTime collectedAfterReprint = jdbc.queryForObject(
+                "select nhan_ve_luc from dat_ve where id = 6003", LocalDateTime.class);
+        assertThat(collectedAfterReprint).isEqualTo(NOW.minusMinutes(20));
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261124-09/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .accept(MediaType.APPLICATION_PDF))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_EXPIRED"));
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header(HttpHeaders.ORIGIN, "http://localhost:5174"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
+                        containsString(HttpHeaders.CONTENT_DISPOSITION)));
     }
 
     @Test

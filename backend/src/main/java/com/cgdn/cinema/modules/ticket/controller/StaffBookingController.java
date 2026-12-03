@@ -10,8 +10,15 @@ import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PickupSta
 import com.cgdn.cinema.modules.ticket.service.StaffBookingService;
 import com.cgdn.cinema.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.Locale;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,11 +29,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** REST API cho nhân viên rạp tra cứu đơn đặt vé và xác nhận nhận vé tại quầy. */
+/** REST API cho nhân viên rạp tra cứu đơn đặt vé, xác nhận nhận vé và xuất vé PDF 80mm. */
 @RestController
 @RequestMapping("/api/v1/staff/bookings")
 @PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
-@Tag(name = "Staff Booking", description = "Quản lý đặt vé, soát vé QR và xác nhận nhận vé")
+@Tag(name = "Staff Booking", description = "Quản lý đặt vé, soát vé QR và xuất vé PDF khổ 80mm")
 public class StaffBookingController {
 
     private final StaffBookingService service;
@@ -67,6 +74,28 @@ public class StaffBookingController {
         return ApiResponse.success(
                 "Xác nhận nhận vé thành công",
                 service.collectBooking(principal, bookingCode, idempotencyKey));
+    }
+
+    @GetMapping("/{bookingCode}/pdf")
+    @Operation(summary = "Xuất file PDF vé xem phim khổ nhiệt 80mm (tách mỗi ghế 1 trang)")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "File PDF vé xem phim khổ nhiệt 80mm",
+            content = @Content(
+                    mediaType = MediaType.APPLICATION_PDF_VALUE,
+                    schema = @Schema(type = "string", format = "binary")))
+    public ResponseEntity<byte[]> exportBookingPdf(
+            @AuthenticationPrincipal CustomUserDetails principal,
+            @PathVariable("bookingCode") String bookingCode) {
+        byte[] pdfBytes = service.exportBookingPdf(principal, bookingCode);
+        String safeCode = bookingCode.trim().replaceAll("[^a-zA-Z0-9_-]", "");
+        String filename = "ve-" + (safeCode.isEmpty() ? "ticket" : safeCode) + ".pdf";
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.inline().filename(filename).build());
+        headers.setCacheControl(CacheControl.noStore());
+        return ResponseEntity.ok().headers(headers).body(pdfBytes);
     }
 
     private PickupStatusFilter parseStatusFilter(String raw) {

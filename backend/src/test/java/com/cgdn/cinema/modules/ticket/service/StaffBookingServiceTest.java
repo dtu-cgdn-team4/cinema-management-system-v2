@@ -4,6 +4,7 @@ import com.cgdn.cinema.common.enums.RecordStatus;
 import com.cgdn.cinema.common.enums.Role;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
+import com.cgdn.cinema.infrastructure.export.ThermalTicketPdfExporter;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Counts;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Detail;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PickupStatus;
@@ -38,8 +39,9 @@ class StaffBookingServiceTest {
     private static final LocalDateTime NOW_VN = LocalDateTime.of(2026, 11, 25, 18, 0);
 
     private final StaffBookingRepository repository = mock(StaffBookingRepository.class);
+    private final ThermalTicketPdfExporter exporter = mock(ThermalTicketPdfExporter.class);
     private final Clock clock = Clock.fixed(FIXED_INSTANT, ZoneOffset.UTC);
-    private final StaffBookingService service = new StaffBookingService(repository, clock);
+    private final StaffBookingService service = new StaffBookingService(repository, exporter, clock);
 
     @Test
     void staffUsesOwnCinemaScopeEvenWhenCinemaIdParamIsProvided() {
@@ -77,7 +79,7 @@ class StaffBookingServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.FORBIDDEN);
-        verifyNoInteractions(repository);
+        verifyNoInteractions(repository, exporter);
     }
 
     @Test
@@ -111,6 +113,22 @@ class StaffBookingServiceTest {
         when(repository.findDetailByCode("VE-01", 1L)).thenReturn(Optional.of(detail));
 
         assertThatThrownBy(() -> service.collectBooking(staff, "VE-01"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.BOOKING_EXPIRED);
+    }
+
+    @Test
+    void exportPdfAllowsCollectedAndPendingButBlocksExpired() {
+        CustomUserDetails staff = principal(2L, Role.NHAN_VIEN, 1L);
+        Detail collected = sampleDetail(NOW_VN.minusHours(2), NOW_VN.minusHours(3));
+        Detail expired = sampleDetail(NOW_VN.minusMinutes(1), null);
+        when(repository.findDetailByCode("VE-COL", 1L)).thenReturn(Optional.of(collected));
+        when(repository.findDetailByCode("VE-EXP", 1L)).thenReturn(Optional.of(expired));
+        when(exporter.export(collected)).thenReturn(new byte[]{1, 2, 3});
+
+        assertThat(service.exportBookingPdf(staff, "VE-COL")).containsExactly(1, 2, 3);
+        assertThatThrownBy(() -> service.exportBookingPdf(staff, "VE-EXP"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.BOOKING_EXPIRED);
@@ -158,9 +176,8 @@ class StaffBookingServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.INVALID_REQUEST);
-        verifyNoInteractions(repository);
+        verifyNoInteractions(repository, exporter);
     }
-
     private Detail sampleDetail(LocalDateTime endsAt, LocalDateTime collectedAt) {
         Summary summary = new Summary(
                 10L, "VE-01", "ONLINE", "Nguyễn Văn An", "0905123456",

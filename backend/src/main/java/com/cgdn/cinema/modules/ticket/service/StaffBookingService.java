@@ -5,6 +5,7 @@ import com.cgdn.cinema.common.enums.Role;
 import com.cgdn.cinema.common.response.PageResponse;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
+import com.cgdn.cinema.infrastructure.export.ThermalTicketPdfExporter;
 import com.cgdn.cinema.modules.ticket.dto.response.CollectBookingResponse;
 import com.cgdn.cinema.modules.ticket.dto.response.StaffBookingDetailResponse;
 import com.cgdn.cinema.modules.ticket.dto.response.StaffBookingListResponse;
@@ -27,7 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Nghiệp vụ tra cứu vé và xác nhận nhận vé tại quầy cho nhân viên. */
+/** Nghiệp vụ tra cứu vé, xác nhận nhận vé và xuất file PDF khổ nhiệt 80mm cho nhân viên. */
 @Slf4j
 @Service
 public class StaffBookingService {
@@ -39,13 +40,18 @@ public class StaffBookingService {
     private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 100;
 
     private final StaffBookingRepository repository;
+    private final ThermalTicketPdfExporter pdfExporter;
     private final Clock clock;
     // ponytail: in-memory TTL cache (5m, max 2000); move to Redis/DB when scaling to multiple instances
     private final ConcurrentHashMap<String, IdempotencyEntry> collectIdempotencyCache =
             new ConcurrentHashMap<>();
 
-    public StaffBookingService(StaffBookingRepository repository, Clock clock) {
+    public StaffBookingService(
+            StaffBookingRepository repository,
+            ThermalTicketPdfExporter pdfExporter,
+            Clock clock) {
         this.repository = repository;
+        this.pdfExporter = pdfExporter;
         this.clock = clock;
     }
 
@@ -212,6 +218,27 @@ public class StaffBookingService {
             }
         }
         return response;
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportBookingPdf(CustomUserDetails principal, String bookingCode) {
+        Long cinemaScope = resolveCinemaScope(principal, null);
+        Detail detail = loadDetailOrThrow(bookingCode, cinemaScope);
+        LocalDateTime now = nowVietnam();
+        PickupStatus status = computePickupStatus(
+                detail.summary().collectedAt(), detail.summary().endsAt(), now);
+        if (status == PickupStatus.EXPIRED) {
+            throw new BusinessException(ErrorCode.BOOKING_EXPIRED);
+        }
+        if (status == PickupStatus.COLLECTED) {
+            log.info("AUDIT_TICKET_REPRINT bookingCode={} staffId={} staffUsername={} role={} cinemaId={}",
+                    detail.summary().bookingCode(),
+                    principal.getId(),
+                    principal.getUsername(),
+                    principal.getRole(),
+                    detail.summary().cinemaId());
+        }
+        return pdfExporter.export(detail);
     }
 
     private String normalizeIdempotencyKey(String idempotencyKey) {

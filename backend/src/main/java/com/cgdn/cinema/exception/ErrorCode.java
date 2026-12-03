@@ -51,6 +51,7 @@ public enum ErrorCode {
     QR_CODE_INVALID(HttpStatus.NOT_FOUND, "Mã QR không hợp lệ hoặc không tồn tại"),
     BOOKING_ALREADY_COLLECTED(HttpStatus.CONFLICT, "Vé này đã được nhận trước đó"),
     BOOKING_EXPIRED(HttpStatus.CONFLICT, "Suất chiếu đã kết thúc, không thể nhận vé"),
+    PDF_EXPORT_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể xuất file PDF vé xem phim"),
     SYSTEM_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "Hệ thống đang bận, vui lòng thử lại"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống, vui lòng thử lại sau");
 
