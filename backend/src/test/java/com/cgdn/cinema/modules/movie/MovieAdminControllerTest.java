@@ -238,10 +238,10 @@ class MovieAdminControllerTest {
                 .andExpect(jsonPath("$.errorCode").value("GENRE_NOT_FOUND"));
     }
 
-        @Test
-        @WithMockUser(roles = "KHACH_HANG")
-        @DisplayName("POST /api/admin/movies - Từ chối người dùng không có quyền Admin")
-        void testCreateMovieForbiddenForNonAdmin() throws Exception {
+    @Test
+    @WithMockUser(roles = "KHACH_HANG")
+    @DisplayName("POST /api/admin/movies - Từ chối người dùng không có quyền Admin")
+    void testCreateMovieForbiddenForNonAdmin() throws Exception {
         MovieCreateRequest request = MovieCreateRequest.builder()
                 .tenPhim("Phim kiểm tra quyền")
                 .ngayKhoiChieu(LocalDate.now())
@@ -261,6 +261,6 @@ class MovieAdminControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
-        }
+    }
 }
 

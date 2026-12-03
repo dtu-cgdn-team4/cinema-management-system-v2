@@ -20,6 +20,9 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.io.IOException;
@@ -35,19 +38,27 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
 
     private static final String REGISTRATION_PATH = "/api/v1/auth/register";
     private static final String COMPLETE_PROFILE_PATH = "/api/v1/auth/complete-profile";
+    private static final String ADMIN_EMPLOYEES_PREFIX = "/api/v1/admin/employees";
     private static final String REGISTRATION_VALIDATION_MESSAGE = "Dữ liệu đăng ký không hợp lệ.";
     private final ObjectMapper objectMapper;
 
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException ex) {
+    public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException ex, HttpServletRequest request) {
         ErrorCode code = ex.getErrorCode();
         // Lỗi đăng ký vẫn trả errors theo tên trường; các API đăng nhập giữ errorCode như trên develop.
         if (ex.field() != null) {
+            if (isAdminEmployees(request)) {
+                return ResponseEntity.status(code.getStatus())
+                        .body(ApiResponse.errorWithErrors(code.getStatus().value(), code.getCode(),
+                                ex.getMessage(), Map.of(ex.field(), ex.getMessage())));
+            }
             return ResponseEntity.status(code.getStatus())
+                    .contentType(MediaType.APPLICATION_JSON)
                     .body(ApiResponse.error(code.getStatus().value(), ex.getMessage(),
                             Map.of(ex.field(), ex.getMessage())));
         }
         return ResponseEntity.status(code.getStatus())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.error(code.getStatus().value(), code.getCode(), ex.getMessage()));
     }
 
@@ -55,20 +66,47 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
     public ResponseEntity<?> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest request) {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
-            fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage());
+            String message = error.isBindingFailure()
+                    ? "Giá trị không đúng định dạng."
+                    : error.getDefaultMessage();
+            fieldErrors.putIfAbsent(error.getField(), message);
         }
         if (isRegistration(request)) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(400, REGISTRATION_VALIDATION_MESSAGE, fieldErrors));
         }
         ErrorCode code = ErrorCode.VALIDATION_ERROR;
-        if (COMPLETE_PROFILE_PATH.equals(request.getRequestURI())) {
+        if (COMPLETE_PROFILE_PATH.equals(request.getRequestURI()) || isAdminEmployees(request)) {
             return ResponseEntity.status(code.getStatus())
                     .body(ApiResponse.errorWithErrors(
                             code.getStatus().value(), code.getCode(), code.getMessage(), fieldErrors));
         }
         return ResponseEntity.status(code.getStatus())
                 .body(ApiResponse.error(code.getStatus().value(), code.getCode(), code.getMessage(), fieldErrors));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+        ErrorCode code = ErrorCode.VALIDATION_ERROR;
+        String message = "Ảnh đại diện không được vượt quá 5 MB.";
+        return ResponseEntity.status(code.getStatus())
+                .body(ApiResponse.errorWithErrors(
+                        code.getStatus().value(), code.getCode(), message, Map.of("avatar", message)));
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingPart(MissingServletRequestPartException ex) {
+        ErrorCode code = ErrorCode.VALIDATION_ERROR;
+        String partName = ex.getRequestPartName();
+        String message = "Thiếu tệp tải lên bắt buộc: " + partName;
+        return ResponseEntity.status(code.getStatus())
+                .body(ApiResponse.errorWithErrors(
+                        code.getStatus().value(), code.getCode(), message, Map.of(partName, message)));
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMultipartError(MultipartException ex) {
+        return toResponse(ErrorCode.INVALID_REQUEST);
     }
 
     @ExceptionHandler({MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class})
@@ -84,6 +122,7 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
     public ResponseEntity<ApiResponse<Void>> handleMissingParam(MissingServletRequestParameterException ex) {
         ErrorCode code = ErrorCode.INVALID_REQUEST;
         return ResponseEntity.status(code.getStatus())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.error(code.getStatus().value(), code.getCode(),
                         "Thiếu tham số bắt buộc: " + ex.getParameterName()));
     }
@@ -91,6 +130,7 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ApiResponse<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
         return ResponseEntity.status(405)
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.error(405, "METHOD_NOT_ALLOWED", "Phương thức HTTP không được hỗ trợ"));
     }
 
@@ -131,11 +171,17 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
 
     private ResponseEntity<ApiResponse<Void>> toResponse(ErrorCode code) {
         return ResponseEntity.status(code.getStatus())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.error(code.getStatus().value(), code.getCode(), code.getMessage()));
     }
 
     private boolean isRegistration(HttpServletRequest request) {
-        return REGISTRATION_PATH.equals(request.getRequestURI());
+        return request != null && REGISTRATION_PATH.equals(request.getRequestURI());
+    }
+
+    private boolean isAdminEmployees(HttpServletRequest request) {
+        return request != null && request.getRequestURI() != null
+                && request.getRequestURI().startsWith(ADMIN_EMPLOYEES_PREFIX);
     }
 
     private void writeSecurityError(HttpServletResponse response, ErrorCode code) throws IOException {

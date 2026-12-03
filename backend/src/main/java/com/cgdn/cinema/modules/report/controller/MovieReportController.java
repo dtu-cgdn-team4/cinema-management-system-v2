@@ -59,13 +59,14 @@ public class MovieReportController {
     }
 
     @GetMapping("/export")
-    @Operation(summary = "Xuất dữ liệu báo cáo thống kê phim ra file Excel/CSV")
+    @Operation(summary = "Xuất dữ liệu báo cáo thống kê phim ra file Excel (.xlsx) hoặc CSV")
     public ResponseEntity<byte[]> exportMovieReport(
             @RequestParam(required = false, defaultValue = "THANG") String timeType,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
             @RequestParam(required = false) Long cinemaId,
-            @RequestParam(required = false) Long movieId
+            @RequestParam(required = false) Long movieId,
+            @RequestParam(required = false, defaultValue = "XLSX") String format
     ) {
         MovieStatisticsRequest request = MovieStatisticsRequest.builder()
                 .timeType(timeType)
@@ -75,12 +76,22 @@ public class MovieReportController {
                 .movieId(movieId)
                 .build();
 
-        byte[] csvData = movieReportService.exportMovieReportCsv(request);
-        String filename = "ThongKePhim_" + LocalDate.now() + ".csv";
+        if ("CSV".equalsIgnoreCase(format)) {
+            byte[] csvData = movieReportService.exportMovieReportCsv(request);
+            String filename = "ThongKePhim_" + LocalDate.now() + ".csv";
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                    .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                    .body(csvData);
+        }
+
+        byte[] excelData = movieReportService.exportMovieReportExcel(request);
+        String filename = "ThongKePhim_" + LocalDate.now() + ".xlsx";
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
-                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
-                .body(csvData);
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(excelData);
     }
 }

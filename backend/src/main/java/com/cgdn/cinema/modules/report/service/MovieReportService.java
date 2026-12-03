@@ -24,7 +24,12 @@ public interface MovieReportService {
     MovieFilterOptionResponse getFilterOptions();
 
     /**
-     * Xuất dữ liệu báo cáo thống kê phim dưới dạng file CSV/Excel UTF-8
+     * Xuất dữ liệu báo cáo thống kê phim dưới dạng file Excel (.xlsx) có định dạng
+     */
+    byte[] exportMovieReportExcel(MovieStatisticsRequest request);
+
+    /**
+     * Xuất dữ liệu báo cáo thống kê phim dưới dạng file CSV UTF-8
      */
     byte[] exportMovieReportCsv(MovieStatisticsRequest request);
 }

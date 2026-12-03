@@ -1,0 +1,404 @@
+package com.cgdn.cinema.modules.ticket;
+
+import com.cgdn.cinema.modules.user.repository.UserRepository;
+import com.cgdn.cinema.security.JwtTokenProvider;
+import com.google.firebase.auth.FirebaseAuth;
+import com.lowagie.text.pdf.PdfReader;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:staff_booking_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.flyway.enabled=true",
+        "spring.flyway.locations=classpath:db/migration",
+        "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.jpa.open-in-view=false",
+        "spring.jpa.show-sql=false",
+        "logging.level.root=WARN",
+        "debug=false"
+})
+@AutoConfigureMockMvc
+@Import(StaffBookingIntegrationTest.FixedClockConfiguration.class)
+@Transactional
+class StaffBookingIntegrationTest {
+
+    // 2026-11-25T11:00:00Z == 2026-11-25 18:00:00 Asia/Ho_Chi_Minh
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 25, 18, 0);
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClockConfiguration {
+
+        @Bean
+        @Primary
+        Clock staffBookingTestClock() {
+            return Clock.fixed(Instant.parse("2026-11-25T11:00:00Z"), ZoneOffset.UTC);
+        }
+    }
+
+    @MockitoBean
+    private FirebaseAuth firebaseAuth;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private JwtTokenProvider tokens;
+
+    private String staffCinema1Token;
+    private String adminToken;
+    private String customerToken;
+
+    @BeforeEach
+    void setUpFixture() {
+        jdbc.update("""
+                insert into rap (id, ten_rap, thanh_pho, dia_chi, so_dien_thoai,
+                                 gio_mo_cua, gio_dong_cua, hinh_anh_url) values
+                (1001, 'Lumière Đà Nẵng Center', 'Đà Nẵng', '910A Ngô Quyền', '0236111111',
+                 '08:00:00', '23:30:00', 'https://example.test/c1.jpg'),
+                (1002, 'Lumière Landmark 81', 'TP. HCM', '720A Điện Biên Phủ', '0287222222',
+                 '08:00:00', '23:30:00', 'https://example.test/c2.jpg')
+                """);
+        jdbc.update("""
+                insert into phong_chieu (id, rap_id, ten_phong, so_hang, so_cot) values
+                (2001, 1001, 'Phòng 03', 8, 12),
+                (2002, 1002, 'Phòng 01', 8, 12)
+                """);
+        jdbc.update("""
+                insert into nguoi_dung (id, tai_khoan, ho_ten, email, so_dien_thoai, vai_tro, rap_id) values
+                (101, 'staff_dn', 'Minh Anh', 'staff-dn@example.test', '0901000001', 'NHAN_VIEN', 1001),
+                (102, 'staff_hcm', 'Quang Vũ', 'staff-hcm@example.test', '0901000002', 'NHAN_VIEN', 1002),
+                (103, 'admin_sys', 'Quản Trị', 'admin@example.test', '0901000003', 'ADMIN', null),
+                (104, 'khach_an', 'Nguyễn Văn An', 'an@example.test', '0905123456', 'KHACH_HANG', null)
+                """);
+        jdbc.update("""
+                insert into phim (id, ten_phim, thoi_luong, nhan_tuoi, ngay_khoi_chieu, ngay_ket_thuc,
+                                  dao_dien, dien_vien, hang_san_xuat, trailer_url, poster_url, noi_dung)
+                values (3001, 'Đào, Phở và Piano', 100, 'T13', '2026-01-01', '2026-12-31',
+                        'Phi Tiến Sơn', 'Doãn Quốc Đam', 'Studio', '', '', 'Phim lịch sử')
+                """);
+        jdbc.update("""
+                insert into suat_chieu (id, phim_id, phong_chieu_id, bat_dau, ket_thuc) values
+                (4001, 3001, 2001, ?, ?),
+                (4002, 3001, 2001, ?, ?),
+                (4003, 3001, 2001, ?, ?),
+                (4004, 3001, 2002, ?, ?)
+                """,
+                NOW.plusHours(1), NOW.plusHours(3),
+                NOW.plusDays(1), NOW.plusDays(1).plusHours(2),
+                NOW.minusHours(4), NOW.minusMinutes(1),
+                NOW.plusHours(2), NOW.plusHours(4));
+        jdbc.update("""
+                insert into ghe (id, phong_chieu_id, ten_hang, so_ghe, vi_tri_cot, loai_ghe) values
+                (5001, 2001, 'F', 5, 5, 'VIP'),
+                (5002, 2001, 'F', 6, 6, 'VIP'),
+                (5003, 2001, 'D', 4, 4, 'THUONG'),
+                (5004, 2001, 'C', 3, 3, 'THUONG'),
+                (5005, 2002, 'A', 1, 1, 'THUONG')
+                """);
+
+        // Rạp 1001:
+        // 6001: ONLINE PENDING hôm nay, 2 ghế F5 F6
+        // 6002: TAI_QUAY PENDING ngày mai, khách vãng lai, 1 ghế D4
+        // 6003: ONLINE COLLECTED hôm nay, 1 ghế C3
+        // 6004: ONLINE EXPIRED (suất kết thúc NOW - 1 phút), 1 ghế F5
+        // 6005: TEST_UNPAID -> không xuất hiện
+        // Rạp 1002:
+        // 6006: ONLINE PENDING hôm nay -> staff 1001 không được thấy
+        jdbc.update("""
+                insert into dat_ve (id, ma_dat_ve, nguoi_dung_id, suat_chieu_id, kenh, nhan_vien_id,
+                                    ten_nguoi_nhan, sdt_nguoi_nhan, email_nguoi_nhan,
+                                    tong_tien, tien_giam, thanh_tien, trang_thai_dat_ve,
+                                    thanh_toan_luc, nhan_ve_luc, ngay_tao) values
+                (6001, 'VE-20261125-01', 104, 4001, 'ONLINE', null,
+                 'Nguyễn Văn An', '0905123456', 'an@example.test',
+                 180000, 0, 180000, 'DA_THANH_TOAN', ?, null, ?),
+                (6002, 'VE-20261125-02', null, 4002, 'TAI_QUAY', 101,
+                 null, '0912456789', null,
+                 90000, 0, 90000, 'DA_THANH_TOAN', ?, null, ?),
+                (6003, 'VE-20261125-03', 104, 4001, 'ONLINE', null,
+                 'Lê Hoàng Minh', '0987654321', 'minh@example.test',
+                 95000, 0, 95000, 'DA_THANH_TOAN', ?, ?, ?),
+                (6004, 'VE-20261124-09', 104, 4003, 'ONLINE', null,
+                 'Phạm Minh Tuấn', '0918334556', 'tuan@example.test',
+                 90000, 0, 90000, 'DA_THANH_TOAN', ?, null, ?),
+                (6005, 'VE-UNPAID-99', 104, 4001, 'ONLINE', null,
+                 'Unpaid User', '0999111222', 'unpaid@example.test',
+                 90000, 0, 90000, 'TEST_UNPAID', ?, null, ?),
+                (6006, 'VE-HCM-01', 104, 4004, 'ONLINE', null,
+                 'Khách HCM', '0933444555', 'hcm@example.test',
+                 90000, 0, 90000, 'DA_THANH_TOAN', ?, null, ?)
+                """,
+                NOW.minusHours(5), NOW.minusHours(5),
+                NOW.minusHours(4), NOW.minusHours(4),
+                NOW.minusHours(3), NOW.minusMinutes(20), NOW.minusHours(3),
+                NOW.minusDays(1), NOW.minusDays(1),
+                NOW.minusHours(2), NOW.minusHours(2),
+                NOW.minusHours(1), NOW.minusHours(1));
+
+        jdbc.update("""
+                insert into ghe_suat_chieu (suat_chieu_id, ghe_id, nguoi_dung_id, dat_ve_id, gia, trang_thai_ghe) values
+                (4001, 5001, 104, 6001, 90000, 'DA_THANH_TOAN'),
+                (4001, 5002, 104, 6001, 90000, 'DA_THANH_TOAN'),
+                (4002, 5003, null, 6002, 90000, 'DA_THANH_TOAN'),
+                (4001, 5004, 104, 6003, 95000, 'DA_THANH_TOAN'),
+                (4003, 5001, 104, 6004, 90000, 'DA_THANH_TOAN'),
+                (4004, 5005, 104, 6006, 90000, 'DA_THANH_TOAN')
+                """);
+
+        jdbc.update("""
+                insert into thanh_toan (id, dat_ve_id, phuong_thuc, so_tien, ma_giao_dich,
+                                        trang_thai_thanh_toan, thoi_diem) values
+                (9001, 6001, 'PAYPAL', 180000, 'PP-001', 'THANH_CONG', ?)
+                """, NOW.minusHours(5));
+
+        staffCinema1Token = tokenFor(101L);
+        adminToken = tokenFor(103L);
+        customerToken = tokenFor(104L);
+    }
+
+    @Test
+    void listsBookingsScopedToStaffCinemaWithCountsAndPagination() throws Exception {
+        mvc.perform(get("/api/v1/staff/bookings")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("cinemaId", "1002"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.totalElements").value(4))
+                .andExpect(jsonPath("$.data.bookings.content", hasSize(4)))
+                .andExpect(jsonPath("$.data.bookings.content[0].bookingCode").value("VE-20261125-03"))
+                .andExpect(jsonPath("$.data.bookings.content[0].pickupStatus").value("COLLECTED"))
+                .andExpect(jsonPath("$.data.bookings.content[2].bookingCode").value("VE-20261125-01"))
+                .andExpect(jsonPath("$.data.bookings.content[2].seats", contains("F5", "F6")))
+                .andExpect(jsonPath("$.data.bookings.content[2].pickupStatus").value("PENDING"))
+                .andExpect(jsonPath("$.data.bookings.content[2].cccd").doesNotExist())
+                .andExpect(jsonPath("$.data.counts.all").value(4))
+                .andExpect(jsonPath("$.data.counts.pending").value(2))
+                .andExpect(jsonPath("$.data.counts.collected").value(1))
+                .andExpect(jsonPath("$.data.counts.expired").value(1))
+                .andExpect(jsonPath("$.data.counts.today").value(3));
+    }
+
+    @Test
+    void adminSeesAllCinemasAndCanFilterByCinemaId() throws Exception {
+        mvc.perform(get("/api/v1/staff/bookings")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.counts.all").value(5));
+
+        mvc.perform(get("/api/v1/staff/bookings")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .param("cinemaId", "1002"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.totalElements").value(1))
+                .andExpect(jsonPath("$.data.bookings.content[0].bookingCode").value("VE-HCM-01"));
+    }
+
+    @Test
+    void searchesByCodeAndSpacedPhoneNumberAndFiltersStatuses() throws Exception {
+        mvc.perform(get("/api/v1/staff/bookings")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("keyword", "0905 123 456"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.content", hasSize(1)))
+                .andExpect(jsonPath("$.data.bookings.content[0].bookingCode").value("VE-20261125-01"));
+
+        mvc.perform(get("/api/v1/staff/bookings")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("keyword", "0999 888 777"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.content", hasSize(0)));
+
+        mvc.perform(get("/api/v1/staff/bookings")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("status", "EXPIRED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.content", hasSize(1)))
+                .andExpect(jsonPath("$.data.bookings.content[0].bookingCode").value("VE-20261124-09"))
+                .andExpect(jsonPath("$.data.bookings.content[0].pickupStatus").value("EXPIRED"));
+    }
+
+    @Test
+    void detailEnforcesCinemaIsolationAndQrErrorCode() throws Exception {
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.seats", hasSize(2)))
+                .andExpect(jsonPath("$.data.seats[0].ticketCode").value("VE-20261125-01-F5"))
+                .andExpect(jsonPath("$.data.customer.cccd").doesNotExist());
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-HCM-01")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("source", "QR"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("QR_CODE_INVALID"))
+                .andExpect(jsonPath("$.message").value("Mã QR không hợp lệ hoặc không tồn tại"));
+
+        mvc.perform(get("/api/v1/staff/bookings/INVALID-CODE")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("source", "QR"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("QR_CODE_INVALID"));
+    }
+
+    @Test
+    void collectsPendingBookingOnceAndRejectsSecondCollectOrExpiredBooking() throws Exception {
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pickupStatus").value("COLLECTED"))
+                .andExpect(jsonPath("$.data.seatCount").value(2));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_ALREADY_COLLECTED"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261124-09/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_EXPIRED"));
+    }
+
+    @Test
+    void collectSupportsIdempotentRetryAndGuardsPayloadReuse() throws Exception {
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header("Idempotency-Key", "idem-int-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookingCode").value("VE-20261125-01"))
+                .andExpect(jsonPath("$.data.pickupStatus").value("COLLECTED"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header("Idempotency-Key", "idem-int-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookingCode").value("VE-20261125-01"))
+                .andExpect(jsonPath("$.data.pickupStatus").value("COLLECTED"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-02/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header("Idempotency-Key", "idem-int-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header("Idempotency-Key", "idem-int-02"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_ALREADY_COLLECTED"));
+    }
+
+    @Test
+    void exportsOnePdfPagePerSeatWithoutMutatingCollectedTimestampAndBlocksExpired() throws Exception {
+        MvcResult pendingPdf = mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"ve-VE-20261125-01.pdf\""))
+                .andReturn();
+
+        try (PdfReader reader = new PdfReader(pendingPdf.getResponse().getContentAsByteArray())) {
+            assertThat(reader.getNumberOfPages()).isEqualTo(2);
+        }
+        LocalDateTime collectedAfterPendingPdf = jdbc.queryForObject(
+                "select nhan_ve_luc from dat_ve where id = 6001", LocalDateTime.class);
+        assertThat(collectedAfterPendingPdf).isNull();
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-03/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+        LocalDateTime collectedAfterReprint = jdbc.queryForObject(
+                "select nhan_ve_luc from dat_ve where id = 6003", LocalDateTime.class);
+        assertThat(collectedAfterReprint).isEqualTo(NOW.minusMinutes(20));
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261124-09/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .accept(MediaType.APPLICATION_PDF))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_EXPIRED"));
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header(HttpHeaders.ORIGIN, "http://localhost:5174"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
+                        containsString(HttpHeaders.CONTENT_DISPOSITION)));
+    }
+
+    @Test
+    void escapesLikeWildcardsAndAcceptsCaseInsensitiveStatusFilter() throws Exception {
+        mvc.perform(get("/api/v1/staff/bookings")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("keyword", "%"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.content", hasSize(0)));
+
+        mvc.perform(get("/api/v1/staff/bookings")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("status", "pending"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookings.content", hasSize(2)));
+
+        mvc.perform(get("/api/v1/staff/bookings")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("status", "invalid_status"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void enforcesAuthenticationAndStaffOrAdminRole() throws Exception {
+        mvc.perform(get("/api/v1/staff/bookings"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+
+        mvc.perform(get("/api/v1/staff/bookings")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+    }
+
+    private String tokenFor(long userId) {
+        return tokens.generateAccessToken(users.findById(userId).orElseThrow());
+    }
+}
