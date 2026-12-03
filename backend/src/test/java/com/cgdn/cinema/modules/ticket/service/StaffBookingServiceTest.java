@@ -28,6 +28,7 @@ import org.springframework.data.domain.PageRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -93,6 +94,31 @@ class StaffBookingServiceTest {
     }
 
     @Test
+    void collectThrowsConflictWhenAtomicUpdateReturnsZero() {
+        CustomUserDetails staff = principal(2L, Role.NHAN_VIEN, 1L);
+        Detail detail = sampleDetail(NOW_VN.plusHours(2), null);
+        when(repository.findDetailByCode("VE-01", 1L)).thenReturn(Optional.of(detail));
+        when(repository.markCollectedAtomically(10L, NOW_VN)).thenReturn(0);
+
+        assertThatThrownBy(() -> service.collectBooking(staff, "VE-01"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.BOOKING_ALREADY_COLLECTED);
+    }
+
+    @Test
+    void collectRejectsExpiredShowtime() {
+        CustomUserDetails staff = principal(2L, Role.NHAN_VIEN, 1L);
+        Detail detail = sampleDetail(NOW_VN.minusMinutes(1), null);
+        when(repository.findDetailByCode("VE-01", 1L)).thenReturn(Optional.of(detail));
+
+        assertThatThrownBy(() -> service.collectBooking(staff, "VE-01"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.BOOKING_EXPIRED);
+    }
+
+    @Test
     void exportPdfAllowsCollectedAndPendingButBlocksExpired() {
         CustomUserDetails staff = principal(2L, Role.NHAN_VIEN, 1L);
         Detail collected = sampleDetail(NOW_VN.minusHours(2), NOW_VN.minusHours(3));
@@ -108,6 +134,50 @@ class StaffBookingServiceTest {
                 .isEqualTo(ErrorCode.BOOKING_EXPIRED);
     }
 
+    @Test
+    void collectSucceedsAndReturnsCollectedTimestamp() {
+        CustomUserDetails staff = principal(2L, Role.NHAN_VIEN, 1L);
+        Detail pending = sampleDetail(NOW_VN.plusHours(2), null);
+        when(repository.findDetailByCode("VE-01", 1L)).thenReturn(Optional.of(pending));
+        when(repository.markCollectedAtomically(10L, NOW_VN)).thenReturn(1);
+
+        var result = service.collectBooking(staff, "VE-01");
+
+        assertThat(result.pickupStatus()).isEqualTo(PickupStatus.COLLECTED);
+        assertThat(result.collectedAt()).isEqualTo(NOW_VN);
+        assertThat(result.seatCount()).isEqualTo(1);
+    }
+
+    @Test
+    void collectReplaysResponseForSameIdempotencyKeyAndRejectsKeyReuseOnOtherBooking() {
+        CustomUserDetails staff = principal(2L, Role.NHAN_VIEN, 1L);
+        Detail pending = sampleDetail(NOW_VN.plusHours(2), null);
+        when(repository.findDetailByCode("VE-01", 1L)).thenReturn(Optional.of(pending));
+        when(repository.markCollectedAtomically(10L, NOW_VN)).thenReturn(1);
+
+        var first = service.collectBooking(staff, "VE-01", "key-1");
+        var replay = service.collectBooking(staff, "VE-01", "key-1");
+
+        assertThat(replay).isEqualTo(first);
+        verify(repository, times(1)).markCollectedAtomically(10L, NOW_VN);
+
+        assertThatThrownBy(() -> service.collectBooking(staff, "VE-02", "key-1"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_REQUEST);
+    }
+
+    @Test
+    void collectRejectsOversizedIdempotencyKey() {
+        CustomUserDetails staff = principal(2L, Role.NHAN_VIEN, 1L);
+        String longKey = "x".repeat(101);
+
+        assertThatThrownBy(() -> service.collectBooking(staff, "VE-01", longKey))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_REQUEST);
+        verifyNoInteractions(repository, exporter);
+    }
     private Detail sampleDetail(LocalDateTime endsAt, LocalDateTime collectedAt) {
         Summary summary = new Summary(
                 10L, "VE-01", "ONLINE", "Nguyễn Văn An", "0905123456",

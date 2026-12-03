@@ -4,13 +4,16 @@ import com.cgdn.cinema.common.response.ApiResponse;
 import com.cgdn.cinema.modules.employee.dto.request.EmployeeTab;
 import com.cgdn.cinema.modules.employee.dto.response.EmployeeDetailResponse;
 import com.cgdn.cinema.modules.employee.dto.response.EmployeeListResponse;
+import com.cgdn.cinema.modules.employee.dto.response.EmployeeTransitionResponse;
 import com.cgdn.cinema.modules.employee.service.AdminEmployeeDetailService;
+import com.cgdn.cinema.modules.employee.service.AdminEmployeeRoleService;
 import com.cgdn.cinema.modules.employee.service.AdminEmployeeQueryService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -20,11 +23,15 @@ public class AdminEmployeeController {
 
     private final AdminEmployeeQueryService queryService;
     private final AdminEmployeeDetailService detailService;
+    private final AdminEmployeeRoleService roleService;
 
     public AdminEmployeeController(
-            AdminEmployeeQueryService queryService, AdminEmployeeDetailService detailService) {
+            AdminEmployeeQueryService queryService,
+            AdminEmployeeDetailService detailService,
+            AdminEmployeeRoleService roleService) {
         this.queryService = queryService;
         this.detailService = detailService;
+        this.roleService = roleService;
     }
 
     @GetMapping
@@ -41,4 +48,10 @@ public class AdminEmployeeController {
     public ApiResponse<EmployeeDetailResponse> getEmployee(@PathVariable Long id) {
         return ApiResponse.success("Lấy thông tin nhân viên thành công", detailService.getEmployee(id));
     }
+
+    @PostMapping("/{id}/resign")
+    public ApiResponse<EmployeeTransitionResponse> resignEmployee(@PathVariable Long id) {
+        return ApiResponse.success("Đã chuyển nhân viên sang trạng thái nghỉ việc", roleService.resign(id));
+    }
+
 }

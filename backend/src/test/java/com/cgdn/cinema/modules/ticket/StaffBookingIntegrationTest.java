@@ -30,6 +30,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -274,6 +275,54 @@ class StaffBookingIntegrationTest {
                         .param("source", "QR"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value("QR_CODE_INVALID"));
+    }
+
+    @Test
+    void collectsPendingBookingOnceAndRejectsSecondCollectOrExpiredBooking() throws Exception {
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pickupStatus").value("COLLECTED"))
+                .andExpect(jsonPath("$.data.seatCount").value(2));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_ALREADY_COLLECTED"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261124-09/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_EXPIRED"));
+    }
+
+    @Test
+    void collectSupportsIdempotentRetryAndGuardsPayloadReuse() throws Exception {
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header("Idempotency-Key", "idem-int-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookingCode").value("VE-20261125-01"))
+                .andExpect(jsonPath("$.data.pickupStatus").value("COLLECTED"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header("Idempotency-Key", "idem-int-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookingCode").value("VE-20261125-01"))
+                .andExpect(jsonPath("$.data.pickupStatus").value("COLLECTED"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-02/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header("Idempotency-Key", "idem-int-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .header("Idempotency-Key", "idem-int-02"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_ALREADY_COLLECTED"));
     }
 
     @Test
