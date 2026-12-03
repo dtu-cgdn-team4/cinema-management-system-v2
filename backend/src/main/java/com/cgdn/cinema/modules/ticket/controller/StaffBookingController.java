@@ -3,6 +3,7 @@ package com.cgdn.cinema.modules.ticket.controller;
 import com.cgdn.cinema.common.response.ApiResponse;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
+import com.cgdn.cinema.modules.ticket.dto.response.CollectBookingResponse;
 import com.cgdn.cinema.modules.ticket.dto.response.StaffBookingDetailResponse;
 import com.cgdn.cinema.modules.ticket.dto.response.StaffBookingListResponse;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PickupStatusFilter;
@@ -15,15 +16,17 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** REST API cho nhân viên rạp tra cứu danh sách và chi tiết đơn đặt vé (6.10.1.1). */
+/** REST API cho nhân viên rạp tra cứu đơn đặt vé và xác nhận nhận vé tại quầy. */
 @RestController
 @RequestMapping("/api/v1/staff/bookings")
 @PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
-@Tag(name = "Staff Booking", description = "Tra cứu, lọc trạng thái và đối chiếu mã QR đơn đặt vé")
+@Tag(name = "Staff Booking", description = "Quản lý đặt vé, soát vé QR và xác nhận nhận vé")
 public class StaffBookingController {
 
     private final StaffBookingService service;
@@ -47,12 +50,23 @@ public class StaffBookingController {
     }
 
     @GetMapping("/{bookingCode}")
-    @Operation(summary = "Xem chi tiết đơn đặt vé để đối chiếu QR và kiểm tra thông tin vé")
+    @Operation(summary = "Xem chi tiết đơn đặt vé để đối chiếu QR và xem trước vé PDF")
     public ApiResponse<StaffBookingDetailResponse> getBookingDetail(
             @AuthenticationPrincipal CustomUserDetails principal,
             @PathVariable("bookingCode") String bookingCode,
             @RequestParam(name = "source", required = false) String source) {
         return ApiResponse.success(service.getBookingDetail(principal, bookingCode, source));
+    }
+
+    @PostMapping("/{bookingCode}/collect")
+    @Operation(summary = "Xác nhận khách đã nhận vé tại quầy (hỗ trợ Idempotency-Key, chặn nhận trùng và vé quá hạn)")
+    public ApiResponse<CollectBookingResponse> collectBooking(
+            @AuthenticationPrincipal CustomUserDetails principal,
+            @PathVariable("bookingCode") String bookingCode,
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ApiResponse.success(
+                "Xác nhận nhận vé thành công",
+                service.collectBooking(principal, bookingCode, idempotencyKey));
     }
 
     private PickupStatusFilter parseStatusFilter(String raw) {
