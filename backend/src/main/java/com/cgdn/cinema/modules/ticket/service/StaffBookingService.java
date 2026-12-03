@@ -5,6 +5,7 @@ import com.cgdn.cinema.common.enums.Role;
 import com.cgdn.cinema.common.response.PageResponse;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
+import com.cgdn.cinema.infrastructure.export.ThermalTicketPdfExporter;
 import com.cgdn.cinema.modules.ticket.dto.response.StaffBookingDetailResponse;
 import com.cgdn.cinema.modules.ticket.dto.response.StaffBookingListResponse;
 import com.cgdn.cinema.modules.ticket.dto.response.StaffBookingListResponse.Counts;
@@ -19,10 +20,12 @@ import com.cgdn.cinema.modules.ticket.repository.StaffBookingRepository;
 import com.cgdn.cinema.security.CustomUserDetails;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Nghiệp vụ tra cứu, lọc trạng thái và xem chi tiết soát mã QR vé đặt theo phạm vi rạp. */
+/** Nghiệp vụ tra cứu vé và xuất file PDF khổ nhiệt 80mm cho nhân viên. */
+@Slf4j
 @Service
 public class StaffBookingService {
 
@@ -30,10 +33,15 @@ public class StaffBookingService {
     private static final String QR_SOURCE = "QR";
 
     private final StaffBookingRepository repository;
+    private final ThermalTicketPdfExporter pdfExporter;
     private final Clock clock;
 
-    public StaffBookingService(StaffBookingRepository repository, Clock clock) {
+    public StaffBookingService(
+            StaffBookingRepository repository,
+            ThermalTicketPdfExporter pdfExporter,
+            Clock clock) {
         this.repository = repository;
+        this.pdfExporter = pdfExporter;
         this.clock = clock;
     }
 
@@ -118,6 +126,35 @@ public class StaffBookingService {
                         .toList(),
                 now,
                 AppConstants.ZONE.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportBookingPdf(CustomUserDetails principal, String bookingCode) {
+        Long cinemaScope = resolveCinemaScope(principal, null);
+        Detail detail = loadDetailOrThrow(bookingCode, cinemaScope);
+        LocalDateTime now = nowVietnam();
+        PickupStatus status = computePickupStatus(
+                detail.summary().collectedAt(), detail.summary().endsAt(), now);
+        if (status == PickupStatus.EXPIRED) {
+            throw new BusinessException(ErrorCode.BOOKING_EXPIRED);
+        }
+        if (status == PickupStatus.COLLECTED) {
+            log.info("AUDIT_TICKET_REPRINT bookingCode={} staffId={} staffUsername={} role={} cinemaId={}",
+                    detail.summary().bookingCode(),
+                    principal.getId(),
+                    principal.getUsername(),
+                    principal.getRole(),
+                    detail.summary().cinemaId());
+        }
+        return pdfExporter.export(detail);
+    }
+
+    private Detail loadDetailOrThrow(String bookingCode, Long cinemaScope) {
+        if (bookingCode == null || bookingCode.isBlank() || bookingCode.trim().length() > 50) {
+            throw new BusinessException(ErrorCode.BOOKING_NOT_FOUND);
+        }
+        return repository.findDetailByCode(bookingCode.trim(), cinemaScope)
+                .orElseThrow(() -> new BusinessException(ErrorCode.BOOKING_NOT_FOUND));
     }
 
     private Long resolveCinemaScope(CustomUserDetails principal, Long requestedCinemaId) {
