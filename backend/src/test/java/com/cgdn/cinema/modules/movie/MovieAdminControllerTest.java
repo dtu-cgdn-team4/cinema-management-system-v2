@@ -243,7 +243,7 @@ class MovieAdminControllerTest {
     @DisplayName("POST /api/admin/movies - Từ chối người dùng không có quyền Admin")
     void testCreateMovieForbiddenForNonAdmin() throws Exception {
         MovieCreateRequest request = MovieCreateRequest.builder()
-                .tenPhim("Phim Test Quyền")
+                .tenPhim("Phim kiểm tra quyền")
                 .ngayKhoiChieu(LocalDate.now())
                 .ngayKetThuc(LocalDate.now().plusDays(10))
                 .dienVien("Diễn viên A")
@@ -253,7 +253,7 @@ class MovieAdminControllerTest {
                 .nhanTuoi(AgeRating.P)
                 .trailerUrl("https://youtube.com/trailer")
                 .posterUrl("https://image.com/poster.jpg")
-                .noiDung("Nội dung")
+                .noiDung("Nội dung phim")
                 .theLoaiIds(List.of(actionGenre.getId()))
                 .build();
 

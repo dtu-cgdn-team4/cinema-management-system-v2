@@ -3,6 +3,7 @@ package com.cgdn.cinema.modules.movie.controller;
 import com.cgdn.cinema.common.response.ApiResponse;
 import com.cgdn.cinema.common.response.PageResponse;
 import com.cgdn.cinema.modules.movie.dto.request.MovieCreateRequest;
+import com.cgdn.cinema.modules.movie.dto.request.MovieUpdateRequest;
 import com.cgdn.cinema.modules.movie.dto.response.MovieAdminDetailResponse;
 import com.cgdn.cinema.modules.movie.dto.response.MovieAdminResponse;
 import com.cgdn.cinema.modules.movie.service.MovieService;
@@ -38,6 +39,13 @@ public class MovieAdminController {
         return ApiResponse.success(movieService.getMovies(keyword, theLoaiId, status, pageable));
     }
 
+    /** Lấy chi tiết phim cho Admin để xem hoặc chỉnh sửa. */
+    @GetMapping("/{id}")
+    @Operation(summary = "Lấy chi tiết phim theo ID cho Admin")
+    public ApiResponse<MovieAdminDetailResponse> getMovieDetail(@PathVariable Long id) {
+        return ApiResponse.success(movieService.getMovieAdminDetail(id));
+    }
+
     /** Thêm mới phim vào danh sách quản lý. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -47,6 +55,18 @@ public class MovieAdminController {
                 HttpStatus.CREATED.value(),
                 "Thêm phim mới thành công",
                 movieService.createMovie(request));
+    }
+
+    /** Cập nhật thông tin phim theo ID. */
+    @PutMapping("/{id}")
+    @Operation(summary = "Chỉnh sửa thông tin phim")
+    public ApiResponse<MovieAdminDetailResponse> updateMovie(
+            @PathVariable Long id,
+            @Valid @RequestBody MovieUpdateRequest request
+    ) {
+        return ApiResponse.success(
+                "Cập nhật thông tin phim thành công",
+                movieService.updateMovie(id, request));
     }
 
     /** Chuyển phim sang trạng thái ngừng chiếu mà không xóa dữ liệu lịch sử. */
