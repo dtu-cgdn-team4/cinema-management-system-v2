@@ -3,8 +3,10 @@ package com.cgdn.cinema.modules.employee.controller;
 import com.cgdn.cinema.common.response.ApiResponse;
 import com.cgdn.cinema.modules.employee.dto.request.EmployeeTab;
 import com.cgdn.cinema.modules.employee.dto.response.EmployeeDetailResponse;
+import com.cgdn.cinema.modules.employee.dto.response.EmployeeDisableResponse;
 import com.cgdn.cinema.modules.employee.dto.response.EmployeeListResponse;
 import com.cgdn.cinema.modules.employee.dto.response.EmployeeTransitionResponse;
+import com.cgdn.cinema.modules.employee.service.AdminEmployeeDisableService;
 import com.cgdn.cinema.modules.employee.service.AdminEmployeeDetailService;
 import com.cgdn.cinema.modules.employee.service.AdminEmployeeExportService;
 import com.cgdn.cinema.modules.employee.service.AdminEmployeeQueryService;
@@ -33,16 +35,19 @@ public class AdminEmployeeController {
     private final AdminEmployeeDetailService detailService;
     private final AdminEmployeeRoleService roleService;
     private final AdminEmployeeExportService exportService;
+    private final AdminEmployeeDisableService disableService;
 
     public AdminEmployeeController(
             AdminEmployeeQueryService queryService,
             AdminEmployeeDetailService detailService,
             AdminEmployeeRoleService roleService,
-            AdminEmployeeExportService exportService) {
+            AdminEmployeeExportService exportService,
+            AdminEmployeeDisableService disableService) {
         this.queryService = queryService;
         this.detailService = detailService;
         this.roleService = roleService;
         this.exportService = exportService;
+        this.disableService = disableService;
     }
 
     @GetMapping
@@ -74,4 +79,10 @@ public class AdminEmployeeController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, EXPORT_FILENAME)
                 .body(exportService.export(keyword, tab));
     }
+
+    @PostMapping("/{id}/disable")
+    public ApiResponse<EmployeeDisableResponse> disableEmployee(@PathVariable Long id) {
+        return ApiResponse.success("Đã vô hiệu hóa nhân viên", disableService.disable(id));
+    }
+
 }

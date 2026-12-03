@@ -17,6 +17,7 @@ import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
 import com.cgdn.cinema.modules.movie.dto.request.MovieAdminPayload;
 import com.cgdn.cinema.modules.movie.dto.request.MovieCreateRequest;
+import com.cgdn.cinema.modules.movie.dto.request.MovieUpdateRequest;
 import com.cgdn.cinema.modules.movie.dto.response.MovieAdminDetailResponse;
 import com.cgdn.cinema.modules.movie.dto.response.MovieAdminResponse;
 import com.cgdn.cinema.modules.movie.dto.response.MovieResponse;
@@ -160,6 +161,14 @@ public class MovieService {
         return PageResponse.from(moviePage.map(this::mapToAdminResponse));
     }
 
+    /** Lấy chi tiết phim cho Admin để hiển thị hoặc đổ dữ liệu vào form chỉnh sửa. */
+    public MovieAdminDetailResponse getMovieAdminDetail(Long id) {
+        Movie movie = movieRepository.findAdminById(id)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.MOVIE_NOT_FOUND, "Không tìm thấy phim với ID: " + id));
+        return mapToAdminDetailResponse(movie);
+    }
+
     /** Thêm phim mới vào hệ thống (trạng thái mặc định: 1 - Hoạt động). */
     @Transactional
     public MovieAdminDetailResponse createMovie(MovieCreateRequest request) {
@@ -169,6 +178,26 @@ public class MovieService {
         Movie movie = new Movie();
         applyPayload(movie, request, genres);
         movie.setStatus(RecordStatus.ACTIVE.getCode());
+
+        Movie saved = movieRepository.save(movie);
+        return mapToAdminDetailResponse(saved);
+    }
+
+    /** Cập nhật thông tin phim theo ID. */
+    @Transactional
+    public MovieAdminDetailResponse updateMovie(Long id, MovieUpdateRequest request) {
+        Movie movie = movieRepository.findAdminById(id)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.MOVIE_NOT_FOUND, "Không tìm thấy phim với ID: " + id));
+
+        validateScheduleDates(request.getNgayKhoiChieu(), request.getNgayKetThuc());
+        Set<Genre> genres = resolveGenres(request.getTheLoaiIds());
+
+        applyPayload(movie, request, genres);
+        if (request.getTrangThai() != null) {
+            validateRecordStatus(request.getTrangThai());
+            movie.setStatus(request.getTrangThai());
+        }
 
         Movie saved = movieRepository.save(movie);
         return mapToAdminDetailResponse(saved);
@@ -191,6 +220,12 @@ public class MovieService {
         }
     }
 
+    private void validateRecordStatus(Integer status) {
+        if (status != RecordStatus.ACTIVE.getCode() && status != RecordStatus.DELETED.getCode()) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_REQUEST, "Trạng thái phim không hợp lệ (chỉ chấp nhận 1 hoặc 2)");
+        }
+    }
 
     private Set<Genre> resolveGenres(List<Long> genreIds) {
         List<Long> distinctIds = genreIds.stream().distinct().toList();
