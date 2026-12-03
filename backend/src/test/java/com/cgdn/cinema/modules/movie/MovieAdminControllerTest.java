@@ -242,9 +242,24 @@ class MovieAdminControllerTest {
     @WithMockUser(roles = "KHACH_HANG")
     @DisplayName("POST /api/admin/movies - Từ chối người dùng không có quyền Admin")
     void testCreateMovieForbiddenForNonAdmin() throws Exception {
+        MovieCreateRequest request = MovieCreateRequest.builder()
+                .tenPhim("Phim Test Quyền")
+                .ngayKhoiChieu(LocalDate.now())
+                .ngayKetThuc(LocalDate.now().plusDays(10))
+                .dienVien("Diễn viên A")
+                .hangSanXuat("Hãng A")
+                .daoDien("Đạo diễn A")
+                .thoiLuong(120)
+                .nhanTuoi(AgeRating.P)
+                .trailerUrl("https://youtube.com/trailer")
+                .posterUrl("https://image.com/poster.jpg")
+                .noiDung("Nội dung")
+                .theLoaiIds(List.of(actionGenre.getId()))
+                .build();
+
         mockMvc.perform(post("/api/admin/movies")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                        .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
     }
 }

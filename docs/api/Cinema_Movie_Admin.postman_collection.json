@@ -25,6 +25,11 @@
       "key": "adminToken",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "employeeId",
+      "value": "2",
+      "type": "string"
     }
   ],
   "item": [
@@ -115,6 +120,154 @@
           "path": ["api", "admin", "movies", "1"]
         }
       }
+    },
+    {
+      "name": "Admin Employee - Cập nhật mật khẩu",
+      "item": [
+        {
+          "name": "0. Đăng nhập Admin (lấy adminToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.accessToken) {",
+                  "    pm.collectionVariables.set('adminToken', json.data.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "1. Cập nhật mật khẩu nhân viên (Thành công - 200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"123456\",\n  \"newPassword\": \"NewSecret@456\",\n  \"confirmPassword\": \"NewSecret@456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}", "password"]
+            }
+          }
+        },
+        {
+          "name": "2. Sai mật khẩu hiện tại (400 CURRENT_PASSWORD_INVALID)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"WrongPass@1\",\n  \"newPassword\": \"NewSecret@456\",\n  \"confirmPassword\": \"NewSecret@456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}", "password"]
+            }
+          }
+        },
+        {
+          "name": "3. Mật khẩu mới yếu (400 VALIDATION_ERROR)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"123456\",\n  \"newPassword\": \"weak\",\n  \"confirmPassword\": \"weak\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}", "password"]
+            }
+          }
+        },
+        {
+          "name": "4. Xác nhận mật khẩu không khớp (400 VALIDATION_ERROR)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"123456\",\n  \"newPassword\": \"NewSecret@456\",\n  \"confirmPassword\": \"Mismatch@456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}", "password"]
+            }
+          }
+        },
+        {
+          "name": "5. Sửa thông tin gửi kèm password bị chặn (400 INVALID_REQUEST)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"NewSecret@456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        }
+      ]
     }
   ]
 }

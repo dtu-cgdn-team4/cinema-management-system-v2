@@ -1,5 +1,8 @@
 package com.cgdn.cinema.security;
 
+import com.cgdn.cinema.common.response.ApiResponse;
+import com.cgdn.cinema.exception.ErrorCode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,11 +26,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final CustomUserDetailsService userDetailsService;
+    private final ObjectMapper objectMapper;
 
     public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider,
-                                   CustomUserDetailsService userDetailsService) {
+                                   CustomUserDetailsService userDetailsService,
+                                   ObjectMapper objectMapper) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.userDetailsService = userDetailsService;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -41,6 +47,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String username = jwtTokenProvider.extractUsername(token);
             try {
                 UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                String tokenRole = jwtTokenProvider.extractRole(token);
+                String currentRole = ((CustomUserDetails) userDetails).getRole().getSecurityRole();
+                if (tokenRole == null || !tokenRole.equals(currentRole)) {
+                    writeUnauthorized(response);
+                    return;
+                }
                 if (userDetails.isEnabled() && userDetails.isAccountNonLocked()) {
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
@@ -54,6 +66,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private void writeUnauthorized(HttpServletResponse response) throws IOException {
+        response.setStatus(ErrorCode.UNAUTHORIZED.getStatus().value());
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        objectMapper.writeValue(response.getWriter(), ApiResponse.error(
+                ErrorCode.UNAUTHORIZED.getStatus().value(),
+                ErrorCode.UNAUTHORIZED.getCode(),
+                ErrorCode.UNAUTHORIZED.getMessage()));
     }
 
     private String extractBearerToken(HttpServletRequest request) {
