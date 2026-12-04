@@ -1,11 +1,15 @@
 /**
  * Xác định đường dẫn chuyển hướng sau khi đăng nhập thành công dựa theo vai trò tài khoản.
- * Nếu tài khoản là ADMIN và chưa có trang đích cụ thể (hoặc trang đích là '/' hay trang đăng nhập),
- * ưu tiên đưa về trang quản lý phim của quản trị viên (/admin/movies).
+ * ADMIN -> /admin/movies, STAFF/NHAN_VIEN -> /staff/bookings, khách hàng -> /.
  */
 export function getPostLoginRedirectPath(user, requestedPath) {
   const role = user?.roleCode || user?.role;
-  const defaultPath = role === 'ADMIN' ? '/admin/movies' : '/';
+  const defaultPath =
+    role === 'ADMIN'
+      ? '/admin/movies'
+      : role === 'STAFF' || role === 'NHAN_VIEN'
+        ? '/staff/bookings'
+        : '/';
 
   if (
     typeof requestedPath === 'string' &&
