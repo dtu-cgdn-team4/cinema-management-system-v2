@@ -1,5 +1,6 @@
 package com.cgdn.cinema.modules.employee.repository;
 
+import com.cgdn.cinema.modules.employee.dto.request.EmployeeTab;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -30,23 +31,24 @@ public class AdminEmployeeRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public Page<EmployeeListRow> findPage(String keyword, com.cgdn.cinema.modules.employee.dto.request.EmployeeTab tab,
-                                          Pageable pageable) {
+    public Page<EmployeeListRow> findPage(String keyword, EmployeeTab tab, Pageable pageable) {
         EmployeeSpecification.Filter filter = EmployeeSpecification.forTab(tab, keyword);
         String sql = "SELECT " + USER_COLUMNS + USER_FROM + "WHERE " + filter.whereClause()
                 + " ORDER BY u.id DESC LIMIT :limit OFFSET :offset";
-        MapSqlParameterSource parameters = filter.parameters()
-                .addValue("limit", pageable.getPageSize()).addValue("offset", pageable.getOffset());
-        var rows = jdbcTemplate.query(sql, parameters, (resultSet, rowNum) -> new EmployeeListRow(
-                resultSet.getLong("id"), resultSet.getString("avatar_url"),
-                resultSet.getString("ho_ten"), resultSet.getString("tai_khoan"),
-                resultSet.getString("email"), resultSet.getString("so_dien_thoai"),
-                resultSet.getString("vai_tro"), resultSet.getInt("trang_thai"),
-                resultSet.getBoolean("bi_khoa")));
-        return new PageImpl<>(rows, pageable, count(keyword, tab));
+        MapSqlParameterSource parameters = withPaging(filter.parameters(), pageable);
+        List<EmployeeListRow> rows = jdbcTemplate.query(sql, parameters, this::mapListRow);
+        long total = count(keyword, tab);
+        return new PageImpl<>(rows, pageable, total);
     }
 
-    public long count(String keyword, com.cgdn.cinema.modules.employee.dto.request.EmployeeTab tab) {
+    public List<EmployeeListRow> findForExport(String keyword, EmployeeTab tab) {
+        EmployeeSpecification.Filter filter = EmployeeSpecification.forTab(tab, keyword);
+        String sql = "SELECT " + USER_COLUMNS + USER_FROM + "WHERE " + filter.whereClause()
+                + " ORDER BY u.id DESC";
+        return jdbcTemplate.query(sql, filter.parameters(), this::mapListRow);
+    }
+
+    public long count(String keyword, EmployeeTab tab) {
         EmployeeSpecification.Filter filter = EmployeeSpecification.forTab(tab, keyword);
         Long count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*)" + USER_FROM + "WHERE " + filter.whereClause(),
@@ -91,9 +93,24 @@ public class AdminEmployeeRepository {
                 .addValue("userId", userId));
     }
 
+    private MapSqlParameterSource withPaging(
+            MapSqlParameterSource parameters, Pageable pageable) {
+        return parameters.addValue("limit", pageable.getPageSize())
+                .addValue("offset", pageable.getOffset());
+    }
+
+    private EmployeeListRow mapListRow(ResultSet resultSet, int rowNum) throws SQLException {
+        return new EmployeeListRow(
+                resultSet.getLong("id"), resultSet.getString("avatar_url"),
+                resultSet.getString("ho_ten"), resultSet.getString("tai_khoan"),
+                resultSet.getString("email"), resultSet.getString("so_dien_thoai"),
+                resultSet.getString("vai_tro"), resultSet.getInt("trang_thai"),
+                resultSet.getBoolean("bi_khoa"));
+    }
+
     private EmployeeDetailRow mapDetailRow(ResultSet resultSet, int rowNum) throws SQLException {
-        long rawCinemaId = resultSet.getLong("rap_id");
-        Long cinemaId = resultSet.wasNull() ? null : rawCinemaId;
+        long cinemaIdValue = resultSet.getLong("rap_id");
+        Long cinemaId = resultSet.wasNull() ? null : cinemaIdValue;
         return new EmployeeDetailRow(
                 resultSet.getLong("id"), resultSet.getString("avatar_url"),
                 resultSet.getString("ho_ten"), resultSet.getString("tai_khoan"),
