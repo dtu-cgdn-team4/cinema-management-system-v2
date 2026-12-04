@@ -266,9 +266,9 @@ class SeatSelectionApiTest {
     void confirmLocksPricesAndAppliesTheEnteredCode() throws Exception {
         addPromotion(901, "TEST10", "PHAN_TRAM", 10, false, 1);
         data(hold(1, 2, "C04", "C05"));
-        long price = data(mvc.perform(get(seatsUrl()))).get("prices").get("THUONG").asLong();
+        long price = thuongPrice();
 
-        JsonNode result = data(confirm(1, "0905123456", "TEST10"));
+        JsonNode result = data(confirm(1, "TEST10"));
 
         long total = 2 * price;
         assertThat(result.get("totalAmount").asLong()).isEqualTo(total);
@@ -282,40 +282,49 @@ class SeatSelectionApiTest {
     }
 
     @Test
-    void withoutCodeTheBiggestAutomaticPromotionOfTheShowDayApplies() throws Exception {
+    void theBiggestOfAutomaticPromotionsAndTheEnteredCodeApplies() throws Exception {
         int showDay = LocalDateTime.parse(data(mvc.perform(get(seatsUrl()))).get("showtime").get("startTime").asText())
                 .getDayOfWeek().getValue();
         addPromotion(901, null, "SO_TIEN", 5_000, true, 1);
         addPromotion(902, null, "SO_TIEN", 8_000, true, 1, showDay);
         addPromotion(903, null, "SO_TIEN", 30_000, true, 1, showDay % 7 + 1);
         addPromotion(904, null, "SO_TIEN", 40_000, true, -1);
-        addPromotion(905, "TEST40", "SO_TIEN", 40_000, false, 1);
+        addPromotion(905, "TEST3K", "SO_TIEN", 3_000, false, 1);
+        addPromotion(906, "TEST40K", "SO_TIEN", 40_000, false, 1);
         data(hold(1, 2, "C04", "C05"));
 
-        JsonNode result = data(confirm(1, "0905123456", null));
+        // 903 khác thứ, 904 hết hạn, 905 và 906 phải nhập mã; SO_TIEN trừ một lần cho cả đơn 2 vé
+        JsonNode noCode = data(confirm(1, null));
+        assertThat(noCode.get("discountAmount").asLong()).isEqualTo(8_000);
+        assertThat(noCode.get("promotionTitle").asText()).isEqualTo("KM 902");
+        assertThat(noCode.path("promotionCode").textValue()).isNull();
 
-        // 903 khác thứ, 904 hết hạn, 905 phải nhập mã; SO_TIEN trừ một lần cho cả đơn 2 vé
-        assertThat(result.get("discountAmount").asLong()).isEqualTo(8_000);
-        assertThat(result.get("promotionTitle").asText()).isEqualTo("KM 902");
-        assertThat(result.path("promotionCode").textValue()).isNull();
+        // Q&A #57: mã giảm ít hơn khuyến mãi tự động thì áp khuyến mãi tự động
+        JsonNode smallCode = data(confirm(1, "TEST3K"));
+        assertThat(smallCode.get("discountAmount").asLong()).isEqualTo(8_000);
+        assertThat(smallCode.path("promotionCode").textValue()).isNull();
+
+        JsonNode bigCode = data(confirm(1, "TEST40K"));
+        assertThat(bigCode.get("discountAmount").asLong()).isEqualTo(Math.min(40_000, 2 * thuongPrice()));
+        assertThat(bigCode.get("promotionCode").asText()).isEqualTo("TEST40K");
     }
 
     @Test
-    void confirmNeedsAnActiveHoldAValidCodeAndPhone() throws Exception {
-        expectError(confirm(1, "0905123456", null), 409, ErrorCode.SEAT_HOLD_EXPIRED.getMessage());
+    void confirmNeedsAnActiveHoldAndAValidCode() throws Exception {
+        expectError(confirm(1, null), 409, ErrorCode.SEAT_HOLD_EXPIRED.getMessage());
 
         data(hold(1, 1, "C04"));
-        expectError(confirm(1, "0905123456", "KHONG-CO"), 400, ErrorCode.PROMOTION_NOT_AVAILABLE.getMessage());
-        expectError(confirm(1, "090 512 3456", null), 400, ErrorCode.VALIDATION_ERROR.getMessage());
+        expectError(confirm(1, "KHONG-CO"), 400, ErrorCode.PROMOTION_NOT_AVAILABLE.getMessage());
         assertThat(jdbc.queryForObject("select count(*) from ghe_suat_chieu where gia is not null"
                 + " and trang_thai_ghe = 'DANG_GIU'", Integer.class)).as("lỗi thì không chốt giá").isZero();
     }
 
-    private ResultActions confirm(long userId, String phone, String promotionCode) throws Exception {
+    private long thuongPrice() throws Exception {
+        return data(mvc.perform(get(seatsUrl()))).get("prices").get("THUONG").asLong();
+    }
+
+    private ResultActions confirm(long userId, String promotionCode) throws Exception {
         Map<String, String> body = new HashMap<>();
-        body.put("recipientName", "Nguyễn Văn A");
-        body.put("recipientPhone", phone);
-        body.put("recipientEmail", "nguyenvana@gmail.com");
         body.put("promotionCode", promotionCode);
         return mvc.perform(post("/api/v1/showtimes/" + showtimeId + "/bookings/confirm")
                 .header(AUTHORIZATION, bearer(userId))

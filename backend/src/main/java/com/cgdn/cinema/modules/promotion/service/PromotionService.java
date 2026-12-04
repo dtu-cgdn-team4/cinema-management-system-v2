@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
 import com.cgdn.cinema.modules.promotion.entity.Promotion;
@@ -22,23 +24,25 @@ public class PromotionService {
 
     /**
      * Khuyến mãi cho một đơn có tổng tiền vé {@code totalAmount}, xét lúc {@code now} và thứ của ngày chiếu.
-     * Có mã thì chỉ xét mã đó, mã không dùng được thì báo lỗi; không có mã thì lấy khuyến mãi tự động giảm
-     * nhiều nhất. Không cộng dồn nhiều khuyến mãi.
+     * Mỗi đơn một khuyến mãi: lấy cái giảm nhiều nhất trong các khuyến mãi tự động và mã khách nhập (Q&A #57).
+     * Mã nhập không dùng được thì báo lỗi.
      */
     public Discount calculate(String code, LocalDateTime now, DayOfWeek showDay, long totalAmount) {
         int day = showDay.getValue();
+        List<Promotion> candidates = new ArrayList<>();
         if (code != null && !code.isBlank()) {
-            return promotionRepository.findAvailableByCode(code.trim(), now, day)
-                    .map(promotion -> discount(promotion, totalAmount))
-                    .orElseThrow(() -> new BusinessException(ErrorCode.PROMOTION_NOT_AVAILABLE));
+            // Đứng đầu danh sách để mã khách nhập thắng khi giảm bằng nhau
+            candidates.add(promotionRepository.findAvailableByCode(code.trim(), now, day)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.PROMOTION_NOT_AVAILABLE)));
         }
-        return promotionRepository.findAvailableAuto(now, day).stream()
+        candidates.addAll(promotionRepository.findAvailableAuto(now, day));
+        return candidates.stream()
                 .map(promotion -> discount(promotion, totalAmount))
                 .max(Comparator.comparingLong(Discount::amount))
                 .orElse(Discount.NONE);
     }
 
-    /** SO_TIEN trừ một lần cho cả đơn (chốt 04/12/2026); khoản giảm không vượt tổng tiền. */
+    /** SO_TIEN trừ một lần cho cả đơn; khoản giảm tối đa bằng tổng tiền vé (Q&A #57). */
     private static Discount discount(Promotion promotion, long totalAmount) {
         BigDecimal amount = switch (promotion.getDiscountType()) {
             case SO_TIEN -> promotion.getDiscountValue();

@@ -67,6 +67,21 @@ class PromotionServiceTest {
     }
 
     @Test
+    void enteredCodeCompetesWithAutomaticPromotions() {
+        when(repository.findAvailableAuto(NOW, DayOfWeek.TUESDAY.getValue())).thenReturn(List.of(
+                promotion(1L, null, DiscountType.SO_TIEN, 10_000)));
+        when(repository.findAvailableByCode("HSSV20", NOW, DayOfWeek.TUESDAY.getValue()))
+                .thenReturn(Optional.of(promotion(3L, "HSSV20", DiscountType.PHAN_TRAM, 20)));
+
+        // 20% của 90.000 = 18.000 > 10.000: mã thắng
+        assertThat(service.calculate("HSSV20", NOW, DayOfWeek.TUESDAY, 90_000).code()).isEqualTo("HSSV20");
+        // 20% của 45.000 = 9.000 < 10.000: khuyến mãi tự động thắng (Q&A #57)
+        PromotionService.Discount oneTicket = service.calculate("HSSV20", NOW, DayOfWeek.TUESDAY, 45_000);
+        assertThat(oneTicket.promotionId()).isEqualTo(1L);
+        assertThat(oneTicket.amount()).isEqualTo(10_000);
+    }
+
+    @Test
     void noAutomaticPromotionMeansNoDiscount() {
         when(repository.findAvailableAuto(any(), anyInt())).thenReturn(List.of());
 

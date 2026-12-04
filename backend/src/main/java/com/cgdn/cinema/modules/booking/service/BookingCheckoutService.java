@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Khách bấm xác nhận thanh toán (architecture.md, luồng đặt vé bước 5): chốt giá từng ghế vào ghe_suat_chieu.gia
  * và tính khuyến mãi tại thời điểm này (#25). Bấm lại trong hạn giữ ghế thì chốt lại theo lần bấm mới.
- * Lưu người nhận và khuyến mãi tới khi PayPal báo thành công thuộc task thanh toán (database.md, "Việc cần chốt").
+ * Lưu khuyến mãi đã chốt tới khi PayPal báo thành công thuộc task thanh toán (database.md, "Việc cần chốt").
  */
 @Service
 @RequiredArgsConstructor
