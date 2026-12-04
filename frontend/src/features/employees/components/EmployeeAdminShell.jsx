@@ -14,7 +14,7 @@ const NAV_ITEMS = [
   { label: 'Phòng chiếu', icon: Armchair },
   { label: 'Thành viên', icon: Users },
   { label: 'Nhân viên', icon: ContactRound, path: '/admin/employees' },
-  { label: 'Thống kê', icon: ChartNoAxesCombined },
+  { label: 'Thống kê', icon: ChartNoAxesCombined, path: '/admin/reports/movies' },
 ];
 
 export default function EmployeeAdminShell({ children, keyword, onKeywordChange, onToast }) {
