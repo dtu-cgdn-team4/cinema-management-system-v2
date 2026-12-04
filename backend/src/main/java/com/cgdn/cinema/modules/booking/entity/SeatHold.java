@@ -1,5 +1,6 @@
 package com.cgdn.cinema.modules.booking.entity;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import com.cgdn.cinema.common.enums.SeatStatus;
 import jakarta.persistence.Column;
@@ -40,6 +41,10 @@ public class SeatHold {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "trang_thai_ghe")
     private SeatStatus status;
+
+    /** Giá đã chốt lúc khách bấm xác nhận thanh toán (#25), null tới khi chốt. */
+    @Column(name = "gia")
+    private BigDecimal price;
 
     /** Hạn giữ ghế, chỉ dùng khi DANG_GIU. */
     @Column(name = "het_han_luc")

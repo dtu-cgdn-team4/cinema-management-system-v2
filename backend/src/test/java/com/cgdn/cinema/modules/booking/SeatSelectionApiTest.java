@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -60,7 +61,7 @@ import org.springframework.web.socket.messaging.WebSocketStompClient;
 /**
  * SRS 6.2.2 chọn ghế trên dữ liệu db/test-seed: phòng 8 hàng × 12 ghế, lối đi sau ghế 03 và 09,
  * mọi suất đã bán A01, A02, D05, D07, F08, F09. Giữ ghế cần đăng nhập (khach1, khach2), đi qua RabbitMQ
- * (broker nhúng); trạng thái ghế qua WebSocket.
+ * (broker nhúng); trạng thái ghế qua WebSocket. Xác nhận đặt vé chốt giá và khuyến mãi trên ghế đang giữ.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -114,6 +115,8 @@ class SeatSelectionApiTest {
     void cleanUp() {
         sessions.forEach(StompSession::disconnect);
         jdbc.update("delete from ghe_suat_chieu where trang_thai_ghe = 'DANG_GIU'");
+        jdbc.update("delete from khuyen_mai_thu where khuyen_mai_id >= 900");
+        jdbc.update("delete from khuyen_mai where id >= 900");
     }
 
     @Test
@@ -257,6 +260,87 @@ class SeatSelectionApiTest {
         assertThat(awaitMessage(messages, m -> !m.takenSeatIds().contains(seatIds.get("B01")))).isNotNull();
         assertThat(jdbc.queryForObject("select count(*) from ghe_suat_chieu where trang_thai_ghe = 'DANG_GIU'",
                 Integer.class)).isZero();
+    }
+
+    @Test
+    void confirmLocksPricesAndAppliesTheEnteredCode() throws Exception {
+        addPromotion(901, "TEST10", "PHAN_TRAM", 10, false, 1);
+        data(hold(1, 2, "C04", "C05"));
+        long price = thuongPrice();
+
+        JsonNode result = data(confirm(1, "TEST10"));
+
+        long total = 2 * price;
+        assertThat(result.get("totalAmount").asLong()).isEqualTo(total);
+        assertThat(result.get("discountAmount").asLong()).isEqualTo(total / 10);
+        assertThat(result.get("payableAmount").asLong()).isEqualTo(total - total / 10);
+        assertThat(result.get("promotionCode").asText()).isEqualTo("TEST10");
+        assertThat(jdbc.queryForList("select gia from ghe_suat_chieu where suat_chieu_id = ?"
+                + " and trang_thai_ghe = 'DANG_GIU'", BigDecimal.class, showtimeId))
+                .hasSize(2)
+                .allSatisfy(gia -> assertThat(gia).isEqualByComparingTo(BigDecimal.valueOf(price)));
+    }
+
+    @Test
+    void theBiggestOfAutomaticPromotionsAndTheEnteredCodeApplies() throws Exception {
+        int showDay = LocalDateTime.parse(data(mvc.perform(get(seatsUrl()))).get("showtime").get("startTime").asText())
+                .getDayOfWeek().getValue();
+        addPromotion(901, null, "SO_TIEN", 5_000, true, 1);
+        addPromotion(902, null, "SO_TIEN", 8_000, true, 1, showDay);
+        addPromotion(903, null, "SO_TIEN", 30_000, true, 1, showDay % 7 + 1);
+        addPromotion(904, null, "SO_TIEN", 40_000, true, -1);
+        addPromotion(905, "TEST3K", "SO_TIEN", 3_000, false, 1);
+        addPromotion(906, "TEST40K", "SO_TIEN", 40_000, false, 1);
+        data(hold(1, 2, "C04", "C05"));
+
+        // 903 khác thứ, 904 hết hạn, 905 và 906 phải nhập mã; SO_TIEN trừ một lần cho cả đơn 2 vé
+        JsonNode noCode = data(confirm(1, null));
+        assertThat(noCode.get("discountAmount").asLong()).isEqualTo(8_000);
+        assertThat(noCode.get("promotionTitle").asText()).isEqualTo("KM 902");
+        assertThat(noCode.path("promotionCode").textValue()).isNull();
+
+        // Q&A #57: mã giảm ít hơn khuyến mãi tự động thì áp khuyến mãi tự động
+        JsonNode smallCode = data(confirm(1, "TEST3K"));
+        assertThat(smallCode.get("discountAmount").asLong()).isEqualTo(8_000);
+        assertThat(smallCode.path("promotionCode").textValue()).isNull();
+
+        JsonNode bigCode = data(confirm(1, "TEST40K"));
+        assertThat(bigCode.get("discountAmount").asLong()).isEqualTo(Math.min(40_000, 2 * thuongPrice()));
+        assertThat(bigCode.get("promotionCode").asText()).isEqualTo("TEST40K");
+    }
+
+    @Test
+    void confirmNeedsAnActiveHoldAndAValidCode() throws Exception {
+        expectError(confirm(1, null), 409, ErrorCode.SEAT_HOLD_EXPIRED.getMessage());
+
+        data(hold(1, 1, "C04"));
+        expectError(confirm(1, "KHONG-CO"), 400, ErrorCode.PROMOTION_NOT_AVAILABLE.getMessage());
+        assertThat(jdbc.queryForObject("select count(*) from ghe_suat_chieu where gia is not null"
+                + " and trang_thai_ghe = 'DANG_GIU'", Integer.class)).as("lỗi thì không chốt giá").isZero();
+    }
+
+    private long thuongPrice() throws Exception {
+        return data(mvc.perform(get(seatsUrl()))).get("prices").get("THUONG").asLong();
+    }
+
+    private ResultActions confirm(long userId, String promotionCode) throws Exception {
+        Map<String, String> body = new HashMap<>();
+        body.put("promotionCode", promotionCode);
+        return mvc.perform(post("/api/v1/showtimes/" + showtimeId + "/bookings/confirm")
+                .header(AUTHORIZATION, bearer(userId))
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
+    }
+
+    /** Khuyến mãi id ≥ 900 (xóa sau mỗi test), bắt đầu từ hôm qua, hết hạn sau endInDays ngày; days trống là mọi thứ. */
+    private void addPromotion(long id, String code, String type, long value, boolean auto, int endInDays,
+                              int... days) {
+        LocalDateTime now = LocalDateTime.now(AppConstants.ZONE);
+        jdbc.update("insert into khuyen_mai (id, ma, tieu_de, noi_dung, hinh_anh_url, loai_giam, muc_giam, bat_dau,"
+                + " ket_thuc, tu_dong_ap_dung) values (?, ?, ?, '', '', ?, ?, ?, ?, ?)",
+                id, code, "KM " + id, type, value, now.minusDays(1), now.plusDays(endInDays), auto);
+        for (int day : days) {
+            jdbc.update("insert into khuyen_mai_thu (khuyen_mai_id, thu_trong_tuan) values (?, ?)", id, day);
+        }
     }
 
     /** Đăng nhập bằng tài khoản khach{userId} trong db/test-seed (mật khẩu 123456), lấy JWT. */

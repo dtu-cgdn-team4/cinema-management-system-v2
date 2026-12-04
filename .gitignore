@@ -32,8 +32,10 @@ postman/
 # Tài liệu chỉ để trên máy
 docs/*.docx
 docs/*.xlsx
+docs/*.csv
 docs/README.md
 docs/api/api-conventions.md
 docs/architecture/architecture.md
 docs/conventions/
 docs/requirements/
+docs/evidence/
