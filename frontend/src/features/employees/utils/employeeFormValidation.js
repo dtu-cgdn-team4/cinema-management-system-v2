@@ -121,6 +121,35 @@ export function validateAvatarFile(file) {
   return '';
 }
 
+/**
+ * Chuẩn hóa MIME type ảnh theo allowlist cố định để tránh trình duyệt diễn giải sai nội dung blob.
+ */
+export function resolveSafeAvatarMimeType(file) {
+  const rawType = String(file?.type || '').toLowerCase();
+  if (rawType === 'image/jpeg') return 'image/jpeg';
+  if (rawType === 'image/png') return 'image/png';
+  if (rawType === 'image/webp') return 'image/webp';
+  const name = String(file?.name || '').toLowerCase();
+  if (name.endsWith('.png')) return 'image/png';
+  if (name.endsWith('.webp')) return 'image/webp';
+  return 'image/jpeg';
+}
+
+/**
+ * Chỉ cho phép URL xem trước có scheme `blob:` hợp lệ trước khi gán vào <img src> (chặn DOM XSS).
+ */
+export function sanitizeBlobPreviewUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.startsWith('blob:')) {
+    return '';
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'blob:' ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
 /** Kiểm tra hợp lệ từng trường của form nhân viên; trả về chuỗi lỗi hoặc chuỗi rỗng. */
 export function validateEmployeeField(name, value, { today = new Date() } = {}) {
   switch (name) {

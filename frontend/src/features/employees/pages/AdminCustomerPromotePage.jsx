@@ -20,6 +20,8 @@ import {
 import {
   GENDER_OPTIONS,
   formatDateInputMask,
+  resolveSafeAvatarMimeType,
+  sanitizeBlobPreviewUrl,
   validateAvatarFile,
 } from '../utils/employeeFormValidation';
 import {
@@ -137,17 +139,21 @@ export default function AdminCustomerPromotePage() {
     };
   }, []);
 
+  // Tạo URL xem trước ảnh local với MIME type từ allowlist và tự động thu hồi khi đổi/xóa ảnh hoặc unmount
   useEffect(() => {
     if (!avatarFile) {
       setAvatarPreviewUrl('');
       return undefined;
     }
-    const objectUrl = URL.createObjectURL(avatarFile);
+    const safeBlob = new Blob([avatarFile], { type: resolveSafeAvatarMimeType(avatarFile) });
+    const objectUrl = URL.createObjectURL(safeBlob);
     setAvatarPreviewUrl(objectUrl);
     return () => {
       URL.revokeObjectURL(objectUrl);
     };
   }, [avatarFile]);
+
+  const safeAvatarPreviewUrl = sanitizeBlobPreviewUrl(avatarPreviewUrl);
 
   const missingSummary = useMemo(() => summarizeMissingCustomerInfo(customer), [customer]);
 
@@ -684,11 +690,11 @@ export default function AdminCustomerPromotePage() {
                           </button>
                         </div>
                       </>
-                    ) : avatarPreviewUrl ? (
+                    ) : safeAvatarPreviewUrl ? (
                       <>
                         <div className="flex flex-col items-center justify-center gap-[10px] rounded-[10px] border border-[#e5e7eb] bg-[#f3f4f6] px-[16px] py-[24px] text-center">
                           <img
-                            src={avatarPreviewUrl}
+                            src={safeAvatarPreviewUrl}
                             alt="Xem trước ảnh nhân viên"
                             className="size-[88px] rounded-full border border-[#e5e7eb] object-cover"
                           />

@@ -11,6 +11,7 @@ import {
   formatIsoDateToDisplay,
   mapCreateEmployeeApiErrors,
   parseDisplayDateToIso,
+  resolveSafeAvatarMimeType,
   validateAvatarFile,
   validateEmployeeField,
   validateEmployeeForm,
@@ -161,7 +162,8 @@ export default function AdminEmployeeCreatePage() {
       return;
     }
 
-    const nextUrl = URL.createObjectURL(file);
+    const safeBlob = new Blob([file], { type: resolveSafeAvatarMimeType(file) });
+    const nextUrl = URL.createObjectURL(safeBlob);
     if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
     setAvatarFile(file);
     setAvatarPreviewUrl(nextUrl);

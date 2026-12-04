@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { AlertCircle, Loader2, Upload, X } from 'lucide-react';
+import { sanitizeBlobPreviewUrl } from '../utils/employeeFormValidation';
 
 /**
  * Card chọn và xem trước ảnh đại diện dùng trong trang Thêm nhân viên mới.
@@ -16,6 +17,7 @@ export default function EmployeeAvatarCard({
 }) {
   const inputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
+  const safePreviewUrl = sanitizeBlobPreviewUrl(previewUrl);
 
   // Reset input.value trước khi mở picker để người dùng có thể chọn lại cùng một file nếu vừa xóa/lỗi
   const openPicker = () => {
@@ -53,7 +55,7 @@ export default function EmployeeAvatarCard({
     ? 'border-dashed border-[#dc2626] bg-[#fef2f2]'
     : isDragging
       ? 'border-dashed border-[#dc2626] bg-[#fef2f2]/50'
-      : previewUrl && !isUploading
+      : safePreviewUrl && !isUploading
         ? 'border-solid border-[#d9d9d9] bg-[#f3f4f6]'
         : 'border-dashed border-[#d9d9d9] bg-[#f3f4f6] hover:border-[#9ca3af]';
 
@@ -116,15 +118,15 @@ export default function EmployeeAvatarCard({
             </span>
             <p className="text-[13px] font-semibold text-[#dc2626]">Tải ảnh thất bại</p>
             <p className="text-[11px] text-[#6b7280]">
-              {previewUrl
+              {safePreviewUrl
                 ? 'Ảnh hiện tại vẫn được giữ nguyên'
                 : 'Chọn tệp JPG, PNG hoặc WEBP ≤ 5 MB'}
             </p>
           </>
-        ) : previewUrl ? (
+        ) : safePreviewUrl ? (
           <>
             <img
-              src={previewUrl}
+              src={safePreviewUrl}
               alt={avatarFile?.name || 'Ảnh đại diện nhân viên'}
               className="h-[124px] w-[124px] rounded-full border-2 border-white object-cover shadow-xs"
             />
