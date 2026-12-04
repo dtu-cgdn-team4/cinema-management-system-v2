@@ -21,7 +21,15 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import useStaffBookings from '../hooks/useStaffBookings';
-import { STATUS_FILTER_OPTIONS } from '../utils/staffBookingFormat';
+import {
+  formatBookingCurrency,
+  formatShowtimeLine,
+  getChannelBadgeMeta,
+  getPaginationItems,
+  getPickupStatusMeta,
+  PAGE_SIZE_OPTIONS,
+  STATUS_FILTER_OPTIONS,
+} from '../utils/staffBookingFormat';
 import QrScannerModal from '../components/QrScannerModal';
 
 const NAV_ITEMS = [
@@ -50,18 +58,23 @@ export default function StaffBookingListPage() {
   const {
     keywordInput,
     statusFilter,
+    page,
+    pageSize,
     items,
     counts,
     totalElements,
+    totalPages,
     isLoading,
     loadError,
     isQrModalOpen,
     previewDetail,
     toast,
     setIsQrModalOpen,
+    setPage,
     showToast,
     handleKeywordChange,
     handleStatusChange,
+    handlePageSizeChange,
     resetFilters,
     closePreview,
     handleQrScanCode,
@@ -103,6 +116,8 @@ export default function StaffBookingListPage() {
   const summaryPillText = hasSearchOrFilter
     ? `${totalElements} kết quả`
     : `${counts.today} vé hôm nay`;
+  const firstVisibleItem = totalElements === 0 ? 0 : (page - 1) * pageSize + 1;
+  const lastVisibleItem = Math.min(page * pageSize, totalElements);
 
   const handleNavClick = (item) => {
     if (item.active) return;
@@ -396,12 +411,30 @@ export default function StaffBookingListPage() {
                   </button>
                 </div>
               ) : (
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-[#374151]">
-                    Tìm thấy {totalElements} vé đặt ({items.length} dòng ở trang đầu).
-                  </p>
+                <div className="text-left">
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                    <p className="text-sm font-medium text-[#374151]">
+                      Tìm thấy {totalElements} vé đặt
+                    </p>
+                    <label className="flex items-center gap-2 text-xs font-medium text-[#667080]">
+                      Hiển thị
+                      <select
+                        aria-label="Số vé mỗi trang"
+                        value={pageSize}
+                        onChange={(event) => handlePageSizeChange(Number(event.target.value))}
+                        className="h-9 rounded-lg border border-[#d1d5db] bg-white px-2.5 text-sm text-[#202631] focus:border-[#dc2626] focus:outline-none"
+                      >
+                        {PAGE_SIZE_OPTIONS.map((size) => (
+                          <option key={size} value={size}>
+                            {size}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
                   {previewDetail && (
-                    <div className="mx-auto inline-flex items-center gap-3 rounded-lg border border-[#86efac] bg-[#dcfce7]/60 px-4 py-2 text-xs font-medium text-[#15803d]">
+                    <div className="mx-5 mb-4 inline-flex items-center gap-3 rounded-lg border border-[#86efac] bg-[#dcfce7]/60 px-4 py-2 text-xs font-medium text-[#15803d]">
                       <span>
                         Mã QR hợp lệ: {previewDetail.bookingCode} ({previewDetail.customer?.name})
                       </span>
@@ -414,6 +447,139 @@ export default function StaffBookingListPage() {
                       </button>
                     </div>
                   )}
+
+                  {items.length === 0 ? (
+                    <p className="border-t border-[#e7e9ed] px-5 py-8 text-center text-sm text-[#667080]">
+                      Không có vé trên trang này.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto border-t border-[#e7e9ed]">
+                      <table
+                        aria-label="Danh sách vé đặt"
+                        className="w-full min-w-[800px] table-fixed text-left text-sm"
+                      >
+                        <thead className="bg-[#f8fafc] text-[11px] font-semibold tracking-wide text-[#667080] uppercase">
+                          <tr>
+                            <th scope="col" className="w-[14%] px-3.5 py-3.5">Mã đặt vé</th>
+                            <th scope="col" className="w-[17%] px-3.5 py-3.5">Khách hàng</th>
+                            <th scope="col" className="w-[26%] px-3.5 py-3.5">Phim / suất chiếu</th>
+                            <th scope="col" className="w-[12%] px-3.5 py-3.5">Ghế</th>
+                            <th scope="col" className="w-[16%] px-3.5 py-3.5">Tổng tiền</th>
+                            <th scope="col" className="w-[15%] px-3.5 py-3.5">Trạng thái</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#eef0f3]">
+                          {items.map((item) => {
+                            const status = getPickupStatusMeta(item.pickupStatus);
+                            const channel = getChannelBadgeMeta(item.channel);
+
+                            return (
+                              <tr
+                                key={item.bookingCode}
+                                className="transition-colors hover:bg-[#fafbfc]"
+                              >
+                                <td className="px-3.5 py-4 align-top">
+                                  <p className="break-all font-mono text-[12px] font-semibold text-[#202631]">
+                                    {item.bookingCode}
+                                  </p>
+                                  <span
+                                    className={`mt-1 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${channel.className}`}
+                                  >
+                                    {channel.label}
+                                  </span>
+                                </td>
+                                <td className="px-3.5 py-4 align-top">
+                                  <p className="font-medium text-[#202631]">
+                                    {item.customerName || 'Khách hàng'}
+                                  </p>
+                                  <p className="mt-1 text-xs text-[#667080]">
+                                    {item.customerPhone || 'Chưa có số điện thoại'}
+                                  </p>
+                                </td>
+                                <td className="px-3.5 py-4 align-top">
+                                  <p className="font-medium text-[#202631]">
+                                    {item.movie?.title || 'Chưa có thông tin phim'}
+                                  </p>
+                                  <p className="mt-1 text-xs text-[#667080]">
+                                    {formatShowtimeLine(
+                                      item.showtime?.startsAt,
+                                      item.showtime?.roomName,
+                                    )}
+                                  </p>
+                                </td>
+                                <td className="px-3.5 py-4 align-top text-[#374151]">
+                                  {item.seats?.length ? item.seats.join(', ') : '—'}
+                                </td>
+                                <td className="whitespace-nowrap px-3.5 py-4 align-top text-[13px] font-semibold text-[#202631]">
+                                  {formatBookingCurrency(item.totalAmount)}
+                                </td>
+                                <td className="px-3.5 py-4 align-top">
+                                  <span
+                                    className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap ${status.badgeClass}`}
+                                  >
+                                    {status.label}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e7e9ed] px-5 py-3.5">
+                    <p className="text-xs text-[#667080]">
+                      Hiển thị {firstVisibleItem}–{lastVisibleItem} trong {totalElements} vé
+                    </p>
+                    {totalPages > 1 && (
+                      <nav className="flex items-center gap-1" aria-label="Phân trang vé">
+                        <button
+                          type="button"
+                          aria-label="Trang trước"
+                          disabled={page <= 1}
+                          onClick={() => setPage(page - 1)}
+                          className="rounded-md px-2.5 py-1.5 text-xs font-medium text-[#475569] transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          Trước
+                        </button>
+                        {getPaginationItems(page, totalPages).map((pageItem, index) =>
+                          pageItem === '...' ? (
+                            <span
+                              key={`ellipsis-${index}`}
+                              className="px-1.5 text-xs text-[#94a3b8]"
+                            >
+                              …
+                            </span>
+                          ) : (
+                            <button
+                              key={pageItem}
+                              type="button"
+                              aria-label={`Trang ${pageItem}`}
+                              aria-current={pageItem === page ? 'page' : undefined}
+                              onClick={() => setPage(pageItem)}
+                              className={`min-w-8 rounded-md px-2 py-1.5 text-xs font-semibold transition ${
+                                pageItem === page
+                                  ? 'bg-[#dc2626] text-white'
+                                  : 'text-[#475569] hover:bg-slate-100'
+                              }`}
+                            >
+                              {pageItem}
+                            </button>
+                          ),
+                        )}
+                        <button
+                          type="button"
+                          aria-label="Trang sau"
+                          disabled={page >= totalPages}
+                          onClick={() => setPage(page + 1)}
+                          className="rounded-md px-2.5 py-1.5 text-xs font-medium text-[#475569] transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          Sau
+                        </button>
+                      </nav>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
