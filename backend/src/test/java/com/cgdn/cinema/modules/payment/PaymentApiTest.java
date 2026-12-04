@@ -1,7 +1,7 @@
 package com.cgdn.cinema.modules.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
@@ -33,6 +33,7 @@ import com.cgdn.cinema.infrastructure.payment.PayPalClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.firebase.auth.FirebaseAuth;
+import jakarta.mail.MessagingException;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.AfterEach;
@@ -149,7 +150,8 @@ class PaymentApiTest {
         assertThat(jdbc.queryForMap("select so_diem, loai from lich_su_diem where dat_ve_id = ?", booking.get("id")))
                 .containsEntry("so_diem", (int) earned)
                 .containsEntry("loai", "CONG");
-        verify(mailSender, timeout(5000)).send(any(MimeMessage.class));
+        // Email gửi @Async: email của test trước có thể tới muộn, nên chỉ kiểm tra có email của đơn này
+        verify(mailSender, timeout(5000)).send(argThat((MimeMessage message) -> subject(message).contains(code)));
 
         // Frontend gọi lại (tải lại trang): trả đơn cũ, không capture và không cộng điểm lần hai
         assertThat(data(capture(1, "ORDER1")).get("bookingCode").asText()).isEqualTo(code);
@@ -295,6 +297,14 @@ class PaymentApiTest {
             jdbc.update("insert into ghe_suat_chieu (suat_chieu_id, ghe_id, nguoi_dung_id, trang_thai_ghe, het_han_luc)"
                     + " values (?, ?, ?, 'DANG_GIU', ?)", showtimeId, seatIds.get(label), userId,
                     LocalDateTime.now(AppConstants.ZONE).plusMinutes(AppConstants.SEAT_HOLD_MINUTES));
+        }
+    }
+
+    private static String subject(MimeMessage message) {
+        try {
+            return message.getSubject();
+        } catch (MessagingException ex) {
+            throw new IllegalStateException(ex);
         }
     }
 

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Info, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Info, XCircle } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import EmployeeAdminShell from '../components/EmployeeAdminShell';
 import EmployeeCreateMenu from '../components/EmployeeCreateMenu';
+import EmployeeCustomerTransitionModal from '../components/EmployeeCustomerTransitionModal';
 import EmployeeDetailModal from '../components/EmployeeDetailModal';
 import EmployeeFilters from '../components/EmployeeFilters';
 import EmployeePagination from '../components/EmployeePagination';
@@ -11,6 +13,7 @@ import useEmployeeDirectory from '../hooks/useEmployeeDirectory';
 import {
   fetchEmployeeDetail,
   getEmployeeErrorMessage,
+  resignEmployee,
 } from '../api/adminEmployeeApi';
 
 function Toast({ toast }) {
@@ -21,6 +24,8 @@ function Toast({ toast }) {
 }
 
 export default function AdminEmployeeListPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [keywordInput, setKeywordInput] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [tab, setTab] = useState('ALL');
@@ -28,10 +33,16 @@ export default function AdminEmployeeListPage() {
   const [pageSize, setPageSize] = useState(6);
   const [refreshKey, setRefreshKey] = useState(0);
   const [detailEmployee, setDetailEmployee] = useState(null);
+  const [employeeToTransition, setEmployeeToTransition] = useState(null);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
+  const [isTransitionSubmitting, setIsTransitionSubmitting] = useState(false);
   const [detailError, setDetailError] = useState('');
+  const [transitionError, setTransitionError] = useState('');
   const [toast, setToast] = useState(null);
+  const [successBanner, setSuccessBanner] = useState('');
+  const [promotedEmployee, setPromotedEmployee] = useState(null);
   const toastTimer = useRef(null);
+  const detailRequestId = useRef(0);
   const { employees, totalElements, totalPages, counts, isLoading, error } = useEmployeeDirectory({
     page, pageSize, keyword: debouncedKeyword, tab, refreshKey,
   });
@@ -42,6 +53,15 @@ export default function AdminEmployeeListPage() {
   }, [keywordInput]);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
+  useEffect(() => {
+    const incomingSuccess = location.state?.successMessage;
+    if (!incomingSuccess) return;
+    setSuccessBanner(incomingSuccess);
+    setPromotedEmployee(location.state?.promotedEmployee ?? null);
+    setRefreshKey((current) => current + 1);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
 
   const showToast = useCallback((type, message) => {
     setToast({ type, message });
@@ -62,22 +82,60 @@ export default function AdminEmployeeListPage() {
   };
 
   const handleView = async (employee) => {
+    const requestId = detailRequestId.current + 1;
+    detailRequestId.current = requestId;
     setDetailEmployee(employee);
     setDetailError('');
     setIsDetailLoading(true);
     try {
       const detail = await fetchEmployeeDetail(employee.id);
-      setDetailEmployee(detail);
+      if (detailRequestId.current === requestId) setDetailEmployee(detail);
     } catch (requestError) {
-      setDetailError(await getEmployeeErrorMessage(requestError));
+      if (detailRequestId.current === requestId) {
+        setDetailError(await getEmployeeErrorMessage(requestError));
+      }
     } finally {
-      setIsDetailLoading(false);
+      if (detailRequestId.current === requestId) setIsDetailLoading(false);
+    }
+  };
+
+  const handleRequestTransition = (employee) => {
+    detailRequestId.current += 1;
+    setDetailEmployee(null);
+    setIsDetailLoading(false);
+    setTransitionError('');
+    setEmployeeToTransition(employee);
+  };
+
+  const handleConfirmTransition = async (employee) => {
+    setIsTransitionSubmitting(true);
+    setTransitionError('');
+    try {
+      await resignEmployee(employee.id);
+      setEmployeeToTransition(null);
+      showToast('success', `Chuyển thành công nhân viên ${employee.hoTen || ''} sang tài khoản khách hàng.`);
+      refresh();
+    } catch (requestError) {
+      setTransitionError(await getEmployeeErrorMessage(requestError));
+    } finally {
+      setIsTransitionSubmitting(false);
     }
   };
 
   return (
     <EmployeeAdminShell keyword={keywordInput} onKeywordChange={handleKeywordChange} onToast={(type, message) => showToast(type, message)}>
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
+        {successBanner && (
+          <div className="mb-4 flex justify-center">
+            <div
+              role="status"
+              className="inline-flex items-center gap-2 rounded-[10px] border border-[#86efac] bg-[#f0fdf5] px-4 py-2 text-[13px] font-medium text-[#065f46]"
+            >
+              <Check className="h-4 w-4 shrink-0 text-[#065f46]" />
+              <span>{successBanner}</span>
+            </div>
+          </div>
+        )}
         <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-3">
@@ -86,7 +144,18 @@ export default function AdminEmployeeListPage() {
             </div>
             <p className="mt-1 text-sm text-slate-500">Quản lý hồ sơ nhân viên và quyền truy cập hệ thống</p>
           </div>
-          <EmployeeCreateMenu onToast={showToast} />
+          <div className="flex flex-wrap items-center gap-2.5">
+            {promotedEmployee && (
+              <button
+                type="button"
+                onClick={() => handleView(promotedEmployee)}
+                className="rounded-lg border border-[#d9d9d9] bg-white px-4 py-2.5 text-sm font-medium text-[#111827] transition hover:bg-slate-50"
+              >
+                Xem / Sửa hồ sơ vừa chuyển
+              </button>
+            )}
+            <EmployeeCreateMenu onToast={showToast} />
+          </div>
         </div>
 
         <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
@@ -98,7 +167,20 @@ export default function AdminEmployeeListPage() {
       </main>
 
       <Toast toast={toast} />
-      <EmployeeDetailModal employee={detailEmployee} isLoading={isDetailLoading} error={detailError} onClose={() => setDetailEmployee(null)} />
+      <EmployeeDetailModal
+        employee={detailEmployee}
+        isLoading={isDetailLoading}
+        error={detailError}
+        onClose={() => setDetailEmployee(null)}
+        onRequestTransition={handleRequestTransition}
+      />
+      <EmployeeCustomerTransitionModal
+        employee={employeeToTransition}
+        isSubmitting={isTransitionSubmitting}
+        error={transitionError}
+        onClose={() => setEmployeeToTransition(null)}
+        onConfirm={handleConfirmTransition}
+      />
     </EmployeeAdminShell>
   );
 }
