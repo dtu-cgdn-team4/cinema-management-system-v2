@@ -23,6 +23,8 @@ import { useAuth } from '@/context/AuthContext';
 import useStaffBookings from '../hooks/useStaffBookings';
 import { STATUS_FILTER_OPTIONS } from '../utils/staffBookingFormat';
 import QrScannerModal from '../components/QrScannerModal';
+import StaffBookingTable from '../components/StaffBookingTable';
+import TicketPreviewPdfModal from '../components/TicketPreviewPdfModal';
 
 const NAV_ITEMS = [
   { key: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
@@ -50,21 +52,32 @@ export default function StaffBookingListPage() {
   const {
     keywordInput,
     statusFilter,
+    page,
+    pageSize,
     items,
     counts,
     totalElements,
+    totalPages,
     isLoading,
     loadError,
     isQrModalOpen,
     previewDetail,
+    isLoadingDetail,
+    isConfirmingCollect,
+    exportingCode,
     toast,
+    setPage,
     setIsQrModalOpen,
     showToast,
     handleKeywordChange,
     handleStatusChange,
+    handlePageSizeChange,
     resetFilters,
+    openPreviewForBooking,
     closePreview,
     handleQrScanCode,
+    confirmCollectAndExport,
+    reprintBookingPdf,
   } = useStaffBookings();
 
   // Phím tắt Cmd/Ctrl + K để focus nhanh vào ô tìm kiếm mã đặt vé / SĐT
@@ -377,46 +390,23 @@ export default function StaffBookingListPage() {
               </div>
             </div>
 
-            <div className="border-t border-[#e7e9ed] px-5 py-10 text-center">
-              {isLoading ? (
-                <p className="text-sm text-[#667080]">Đang tra cứu dữ liệu đặt vé...</p>
-              ) : loadError ? (
-                <p className="text-sm text-[#dc2626]">{loadError}</p>
-              ) : totalElements === 0 ? (
-                <div className="space-y-3">
-                  <p className="text-sm font-semibold text-[#202631]">
-                    Không tìm thấy vé đặt phù hợp
-                  </p>
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="inline-flex h-9 items-center rounded-lg bg-[#dc2626] px-4 text-[13px] font-semibold text-white transition hover:bg-red-700"
-                  >
-                    Xóa tìm kiếm &amp; Lọc
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-[#374151]">
-                    Tìm thấy {totalElements} vé đặt ({items.length} dòng ở trang đầu).
-                  </p>
-                  {previewDetail && (
-                    <div className="mx-auto inline-flex items-center gap-3 rounded-lg border border-[#86efac] bg-[#dcfce7]/60 px-4 py-2 text-xs font-medium text-[#15803d]">
-                      <span>
-                        Mã QR hợp lệ: {previewDetail.bookingCode} ({previewDetail.customer?.name})
-                      </span>
-                      <button
-                        type="button"
-                        onClick={closePreview}
-                        className="underline hover:text-[#166534]"
-                      >
-                        Đóng
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            <StaffBookingTable
+              items={items}
+              isLoading={isLoading || isLoadingDetail}
+              loadError={loadError}
+              keyword={keywordInput}
+              statusFilter={statusFilter}
+              page={page}
+              pageSize={pageSize}
+              totalElements={totalElements}
+              totalPages={totalPages}
+              exportingCode={exportingCode}
+              onPageChange={setPage}
+              onPageSizeChange={handlePageSizeChange}
+              onResetFilters={resetFilters}
+              onOpenPreview={openPreviewForBooking}
+              onReprintPdf={reprintBookingPdf}
+            />
           </section>
         </main>
       </div>
@@ -426,6 +416,14 @@ export default function StaffBookingListPage() {
         onClose={() => setIsQrModalOpen(false)}
         onScanCode={handleQrScanCode}
         onFallbackPhoneSearch={handleFallbackPhoneSearch}
+      />
+
+      <TicketPreviewPdfModal
+        key={previewDetail?.bookingCode ?? 'closed'}
+        detail={previewDetail}
+        isConfirming={isConfirmingCollect}
+        onClose={closePreview}
+        onConfirmAndExport={confirmCollectAndExport}
       />
     </div>
   );
