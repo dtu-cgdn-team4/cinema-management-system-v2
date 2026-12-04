@@ -26,9 +26,9 @@ export default function EmployeeDetailModal({ employee, isLoading, error, onClos
             <DetailField label="Email" value={employee.email} /><DetailField label="Số điện thoại" value={employee.soDienThoai} />
             <DetailField label="Ngày sinh" value={employee.ngaySinh} /><DetailField label="Giới tính" value={employee.gioiTinh} />
             <DetailField label="CCCD" value={employee.cccd} /><DetailField label="Rạp làm việc" value={employee.tenRap} />
-            <div className="sm:col-span-2"><DetailField label="Địa chỉ" value={employee.diaChi} /></div>
             <DetailField label="Trạng thái tài khoản" value={employee.trangThaiTaiKhoan?.nhan} />
             <DetailField label="Vai trò hiện tại" value={employee.vaiTro} />
+            <div className="sm:col-span-2"><DetailField label="Địa chỉ" value={employee.diaChi} /></div>
           </dl>
         )}
       </div>
