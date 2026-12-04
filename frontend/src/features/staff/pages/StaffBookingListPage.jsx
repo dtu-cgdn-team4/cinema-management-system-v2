@@ -66,13 +66,14 @@ export default function StaffBookingListPage() {
     isConfirmingCollect,
     exportingCode,
     toast,
-    setPage,
     setIsQrModalOpen,
+    setPage,
     showToast,
     handleKeywordChange,
     handleStatusChange,
     handlePageSizeChange,
     resetFilters,
+    reloadBookings,
     openPreviewForBooking,
     closePreview,
     handleQrScanCode,
@@ -395,7 +396,6 @@ export default function StaffBookingListPage() {
               isLoading={isLoading || isLoadingDetail}
               loadError={loadError}
               keyword={keywordInput}
-              statusFilter={statusFilter}
               page={page}
               pageSize={pageSize}
               totalElements={totalElements}
@@ -404,6 +404,7 @@ export default function StaffBookingListPage() {
               onPageChange={setPage}
               onPageSizeChange={handlePageSizeChange}
               onResetFilters={resetFilters}
+              onRetry={reloadBookings}
               onOpenPreview={openPreviewForBooking}
               onReprintPdf={reprintBookingPdf}
             />

@@ -57,6 +57,10 @@ export default function useStaffBookings() {
   const toastTimerRef = useRef(null);
   const idempotencyKeyRef = useRef('');
 
+  const reloadBookings = useCallback(() => {
+    setReloadNonce((nonce) => nonce + 1);
+  }, []);
+
   const showToast = useCallback((type, message) => {
     setToast({ type, message });
     window.clearTimeout(toastTimerRef.current);
@@ -175,7 +179,7 @@ export default function useStaffBookings() {
 
       idempotencyKeyRef.current = '';
       setPreviewDetail(null);
-      setReloadNonce((n) => n + 1);
+      reloadBookings();
       showToast(
         'success',
         previewDetail.pickupStatus === 'PENDING'
@@ -185,11 +189,11 @@ export default function useStaffBookings() {
     } catch (err) {
       const msg = await extractStaffErrorMessage(err);
       showToast('error', msg);
-      setReloadNonce((n) => n + 1);
+      reloadBookings();
     } finally {
       setIsConfirmingCollect(false);
     }
-  }, [previewDetail, isConfirmingCollect, showToast]);
+  }, [previewDetail, isConfirmingCollect, reloadBookings, showToast]);
 
   const reprintBookingPdf = useCallback(
     async (bookingCode) => {
@@ -233,6 +237,7 @@ export default function useStaffBookings() {
     handleStatusChange,
     handlePageSizeChange,
     resetFilters,
+    reloadBookings,
     openPreviewForBooking,
     closePreview,
     handleQrScanCode,

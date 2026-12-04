@@ -12,6 +12,8 @@ import AccountPage from "@/features/account/pages/AccountPage";
 import AdminMovieListPage from "@/features/admin/pages/AdminMovieListPage";
 import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListPage";
 import StaffBookingListPage from "@/features/staff/pages/StaffBookingListPage";
+import AdminEmployeeCreatePage from "@/features/employees/pages/AdminEmployeeCreatePage";
+import AdminCustomerPromotePage from "@/features/employees/pages/AdminCustomerPromotePage";
 import { useAuth } from "@/context/AuthContext";
 import MovieListPage from "@/features/movies/pages/MovieListPage";
 import MemberTicketsPage from "@/features/tickets/pages/MemberTicketsPage";
@@ -149,6 +151,24 @@ export default function AppRoutes() {
         element={
           <AdminRoute>
             <AdminEmployeeListPage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/employees/new"
+        element={
+          <AdminRoute>
+            <AdminEmployeeCreatePage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/employees/promote"
+        element={
+          <AdminRoute>
+            <AdminCustomerPromotePage />
           </AdminRoute>
         }
       />

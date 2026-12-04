@@ -33,7 +33,6 @@ export default function StaffBookingTable({
   isLoading,
   loadError,
   keyword,
-  statusFilter,
   page,
   pageSize,
   totalElements,
@@ -42,13 +41,13 @@ export default function StaffBookingTable({
   onPageChange,
   onPageSizeChange,
   onResetFilters,
+  onRetry,
   onOpenPreview,
   onReprintPdf,
 }) {
   const startIdx = totalElements === 0 ? 0 : (page - 1) * pageSize + 1;
   const endIdx = Math.min(page * pageSize, totalElements);
   const paginationItems = getPaginationItems(page, totalPages);
-  const hasFilter = Boolean(keyword.trim()) || statusFilter !== 'ALL';
 
   if (!isLoading && loadError) {
     return (
@@ -60,7 +59,7 @@ export default function StaffBookingTable({
         <p className="mt-1.5 max-w-md text-sm text-[#667080]">{loadError}</p>
         <button
           type="button"
-          onClick={onResetFilters}
+          onClick={onRetry}
           className="mt-5 rounded-lg bg-[#dc2626] px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-700"
         >
           Thử tải lại
@@ -81,15 +80,13 @@ export default function StaffBookingTable({
             ? `Không có mã đặt vé hoặc số điện thoại nào khớp với "${keyword.trim()}".`
             : 'Chưa có đơn đặt vé nào khớp với bộ lọc hiện tại.'}
         </p>
-        {hasFilter ? (
-          <button
-            type="button"
-            onClick={onResetFilters}
-            className="mt-5 rounded-lg bg-[#dc2626] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-red-700"
-          >
-            Xóa tìm kiếm &amp; Lọc
-          </button>
-        ) : null}
+        <button
+          type="button"
+          onClick={onResetFilters}
+          className="mt-5 rounded-lg bg-[#dc2626] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-red-700"
+        >
+          Xóa tìm kiếm &amp; Lọc
+        </button>
       </div>
     );
   }
