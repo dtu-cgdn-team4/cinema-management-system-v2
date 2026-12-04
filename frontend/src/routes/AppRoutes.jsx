@@ -4,6 +4,8 @@ import RegisterPage from "@/features/auth/pages/RegisterPage";
 import GoogleCallbackPage from "@/features/auth/pages/GoogleCallbackPage";
 import CustomerLayout from "@/layouts/CustomerLayout";
 import SeatSelectionPage from "@/features/booking/pages/SeatSelectionPage";
+import CheckoutPage from "@/features/booking/pages/CheckoutPage";
+import PaymentReturnPage from "@/features/payment/pages/PaymentReturnPage";
 import ShowtimeSelectionPage from "@/features/booking/pages/ShowtimeSelectionPage";
 import CinemaSelectionPage from "@/features/cinemas/pages/CinemaSelectionPage";
 import AccountPage from "@/features/account/pages/AccountPage";
@@ -85,6 +87,11 @@ export default function AppRoutes() {
         path="/dat-ve/suat-chieu/:showtimeId/chon-ghe"
         element={<SeatSelectionPage />}
       />
+      <Route path="/dat-ve/suat-chieu/:showtimeId/thanh-toan" element={<CheckoutPage />} />
+      {/* Return URL của cổng thanh toán, khai ở backend app.payment.* */}
+      <Route path="/payment/paypal/return" element={<PaymentReturnPage />} />
+      <Route path="/payment/paypal/cancel" element={<PaymentReturnPage />} />
+      <Route path="/payment/vnpay/return" element={<PaymentReturnPage />} />
 
       {/* Tuyến đường phân hệ Quản lý phim dành cho Quản trị viên */}
       <Route
@@ -107,14 +114,6 @@ export default function AppRoutes() {
         <Route path="/tai-khoan" element={<AccountPage />} />
         <Route path="/tai-khoan/ve-da-dat" element={<MemberTicketsPage />} />
         <Route path="/tai-khoan/ve-da-dat/:bookingCode" element={<MemberTicketDetailPage />} />
-        <Route
-          path="/dat-ve/suat-chieu/:showtimeId/thanh-toan"
-          element={
-            <p className="py-24 text-center text-muted">
-              Đã giữ ghế. Màn hình thanh toán làm ở task sau.
-            </p>
-          }
-        />
         <Route
           path="*"
           element={
