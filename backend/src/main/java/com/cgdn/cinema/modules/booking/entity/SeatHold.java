@@ -37,6 +37,10 @@ public class SeatHold {
     @Column(name = "nguoi_dung_id")
     private Long userId;
 
+    /** Đơn của ghế đã thanh toán; null khi đang giữ. */
+    @Column(name = "dat_ve_id")
+    private Long bookingId;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "trang_thai_ghe")

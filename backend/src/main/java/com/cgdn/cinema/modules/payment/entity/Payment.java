@@ -1,0 +1,69 @@
+package com.cgdn.cinema.modules.payment.entity;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import com.cgdn.cinema.common.enums.PaymentMethod;
+import com.cgdn.cinema.common.enums.PaymentStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+/** Giao dịch thanh toán (bảng thanh_toan), có từ lúc khách bấm thanh toán, gắn đơn khi thành công. */
+@Getter
+@Setter
+@Entity
+@Table(name = "thanh_toan")
+public class Payment {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    /** Null tới khi tạo được đơn. */
+    @Column(name = "dat_ve_id")
+    private Long bookingId;
+
+    @Column(name = "nguoi_dung_id")
+    private Long userId;
+
+    @Column(name = "suat_chieu_id")
+    private Long showtimeId;
+
+    @Column(name = "khuyen_mai_id")
+    private Long promotionId;
+
+    /** Tổng tiền vé trước giảm, đã chốt lúc bấm thanh toán. */
+    @Column(name = "tong_tien")
+    private BigDecimal totalAmount;
+
+    /** Số tiền VND khách trả (đơn PayPal gửi sang PayPal bằng USD quy đổi). */
+    @Column(name = "so_tien")
+    private BigDecimal amount;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "phuong_thuc")
+    private PaymentMethod method;
+
+    /** PayPal: id order; VNPAY: vnp_TxnRef. */
+    @Column(name = "ma_giao_dich")
+    private String transactionCode;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "trang_thai_thanh_toan")
+    private PaymentStatus status;
+
+    /** Lúc tạo giao dịch, đổi thành lúc có kết quả. */
+    @Column(name = "thoi_diem")
+    private LocalDateTime time;
+}
