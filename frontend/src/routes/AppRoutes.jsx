@@ -8,6 +8,7 @@ import ShowtimeSelectionPage from "@/features/booking/pages/ShowtimeSelectionPag
 import CinemaSelectionPage from "@/features/cinemas/pages/CinemaSelectionPage";
 import AccountPage from "@/features/account/pages/AccountPage";
 import AdminMovieListPage from "@/features/admin/pages/AdminMovieListPage";
+import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListPage";
 import { useAuth } from "@/context/AuthContext";
 import MovieListPage from "@/features/movies/pages/MovieListPage";
 import MemberTicketsPage from "@/features/tickets/pages/MemberTicketsPage";
@@ -92,6 +93,15 @@ export default function AppRoutes() {
         element={
           <AdminRoute>
             <AdminMovieListPage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/employees"
+        element={
+          <AdminRoute>
+            <AdminEmployeeListPage />
           </AdminRoute>
         }
       />
