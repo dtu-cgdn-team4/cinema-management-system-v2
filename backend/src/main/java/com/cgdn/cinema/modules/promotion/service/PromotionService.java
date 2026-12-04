@@ -2,66 +2,55 @@ package com.cgdn.cinema.modules.promotion.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.DayOfWeek;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
+import java.util.Comparator;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
+import com.cgdn.cinema.modules.promotion.entity.Promotion;
+import com.cgdn.cinema.modules.promotion.repository.PromotionRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class PromotionService {
 
-    private static final String PROMOTION_QUERY = """
-            select km.id, km.loai_giam, km.muc_giam
-            from khuyen_mai km
-            where km.trang_thai = 1
-              and km.bat_dau <= ? and km.ket_thuc >= ?
-              and (not exists (select 1 from khuyen_mai_thu kmt where kmt.khuyen_mai_id = km.id)
-                   or exists (select 1 from khuyen_mai_thu kmt
-                              where kmt.khuyen_mai_id = km.id and kmt.thu_trong_tuan = ?))
-            """;
+    private final PromotionRepository promotionRepository;
 
-    private final JdbcTemplate jdbcTemplate;
-
-    public Discount calculate(String code, LocalDateTime now, int isoDayOfWeek, long totalAmount) {
-        String sql = code == null || code.isBlank()
-                ? PROMOTION_QUERY + " and km.tu_dong_ap_dung = true"
-                : PROMOTION_QUERY + " and km.ma = ?";
-        Object[] parameters = code == null || code.isBlank()
-                ? new Object[]{now, now, isoDayOfWeek}
-                : new Object[]{now, now, isoDayOfWeek, code.trim()};
-        List<Promotion> promotions = jdbcTemplate.query(sql, (rs, rowNum) -> new Promotion(
-                rs.getLong("id"), rs.getString("loai_giam"), rs.getBigDecimal("muc_giam")), parameters);
-        Optional<Promotion> chosen = promotions.stream()
-                .max((first, second) -> Long.compare(discountFor(first, totalAmount),
-                        discountFor(second, totalAmount)));
-        if (code != null && !code.isBlank() && chosen.isEmpty()) {
-            throw new BusinessException(ErrorCode.PROMOTION_NOT_AVAILABLE);
+    /**
+     * Khuyến mãi cho một đơn có tổng tiền vé {@code totalAmount}, xét lúc {@code now} và thứ của ngày chiếu.
+     * Có mã thì chỉ xét mã đó, mã không dùng được thì báo lỗi; không có mã thì lấy khuyến mãi tự động giảm
+     * nhiều nhất. Không cộng dồn nhiều khuyến mãi.
+     */
+    public Discount calculate(String code, LocalDateTime now, DayOfWeek showDay, long totalAmount) {
+        int day = showDay.getValue();
+        if (code != null && !code.isBlank()) {
+            return promotionRepository.findAvailableByCode(code.trim(), now, day)
+                    .map(promotion -> discount(promotion, totalAmount))
+                    .orElseThrow(() -> new BusinessException(ErrorCode.PROMOTION_NOT_AVAILABLE));
         }
-        if (chosen.isEmpty()) {
-            return new Discount(null, 0L);
-        }
-        Promotion promotion = chosen.get();
-        return new Discount(promotion.id(), discountFor(promotion, totalAmount));
+        return promotionRepository.findAvailableAuto(now, day).stream()
+                .map(promotion -> discount(promotion, totalAmount))
+                .max(Comparator.comparingLong(Discount::amount))
+                .orElse(Discount.NONE);
     }
 
-    private static long discountFor(Promotion promotion, long totalAmount) {
-        BigDecimal discount = switch (promotion.type()) {
-            case "SO_TIEN" -> promotion.amount();
-            case "PHAN_TRAM" -> BigDecimal.valueOf(totalAmount)
-                    .multiply(promotion.amount()).divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN);
-            default -> BigDecimal.ZERO;
+    /** SO_TIEN trừ một lần cho cả đơn (chốt 04/12/2026); khoản giảm không vượt tổng tiền. */
+    private static Discount discount(Promotion promotion, long totalAmount) {
+        BigDecimal amount = switch (promotion.getDiscountType()) {
+            case SO_TIEN -> promotion.getDiscountValue();
+            case PHAN_TRAM -> BigDecimal.valueOf(totalAmount).multiply(promotion.getDiscountValue())
+                    .divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN);
         };
-        return discount.min(BigDecimal.valueOf(totalAmount)).max(BigDecimal.ZERO).longValue();
+        long capped = Math.max(0, Math.min(amount.longValue(), totalAmount));
+        return new Discount(promotion.getId(), promotion.getCode(), promotion.getTitle(), capped);
     }
 
-    public record Discount(Long promotionId, long amount) {
-    }
-
-    private record Promotion(Long id, String type, BigDecimal amount) {
+    /** Khuyến mãi được áp; {@link #NONE} khi không có. */
+    public record Discount(Long promotionId, String code, String title, long amount) {
+        public static final Discount NONE = new Discount(null, null, null, 0);
     }
 }
