@@ -8,7 +8,7 @@ import { paymentOutcome } from '../utils/paymentOutcome';
 
 /**
  * Return URL của PayPal (`/payment/paypal/return|cancel`) và VNPAY (`/payment/vnpay/return`), cấu hình ở
- * backend `app.payment.*`. Gửi kết quả cổng cho backend xác nhận: thành công thì mở vé vừa đặt; thất bại hoặc hết giờ
+ * backend `app.payment.*`. Gửi kết quả cổng cho backend xác nhận: thành công thì mở màn "Đặt vé thành công"; thất bại hoặc hết giờ
  * giữ ghế thì về bước thanh toán của suất đang giữ để hiện thông báo tương ứng.
  */
 export default function PaymentReturnPage() {
@@ -38,8 +38,7 @@ export default function PaymentReturnPage() {
       const showtimeId = heldShowtimeId();
       if (outcome === 'success') {
         clearHold();
-        // ponytail: chưa có màn "Đặt vé thành công" (6.2.1.4), tạm mở trang chi tiết vé
-        navigate(`/tai-khoan/ve-da-dat/${result.bookingCode}`, { replace: true });
+        navigate(`/dat-ve/thanh-cong/${encodeURIComponent(result.bookingCode)}`, { replace: true });
         return;
       }
       if (outcome === 'reconcile') {

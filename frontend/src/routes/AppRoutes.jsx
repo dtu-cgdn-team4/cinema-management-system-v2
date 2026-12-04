@@ -5,6 +5,7 @@ import GoogleCallbackPage from "@/features/auth/pages/GoogleCallbackPage";
 import CustomerLayout from "@/layouts/CustomerLayout";
 import SeatSelectionPage from "@/features/booking/pages/SeatSelectionPage";
 import CheckoutPage from "@/features/booking/pages/CheckoutPage";
+import BookingSuccessPage from "@/features/booking/pages/BookingSuccessPage";
 import PaymentReturnPage from "@/features/payment/pages/PaymentReturnPage";
 import ShowtimeSelectionPage from "@/features/booking/pages/ShowtimeSelectionPage";
 import CinemaSelectionPage from "@/features/cinemas/pages/CinemaSelectionPage";
@@ -91,6 +92,7 @@ export default function AppRoutes() {
         element={<SeatSelectionPage />}
       />
       <Route path="/dat-ve/suat-chieu/:showtimeId/thanh-toan" element={<CheckoutPage />} />
+      <Route path="/dat-ve/thanh-cong/:bookingCode" element={<BookingSuccessPage />} />
       {/* Return URL của cổng thanh toán, khai ở backend app.payment.* */}
       <Route path="/payment/paypal/return" element={<PaymentReturnPage />} />
       <Route path="/payment/paypal/cancel" element={<PaymentReturnPage />} />
