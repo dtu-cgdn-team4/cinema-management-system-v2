@@ -1,20 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, Plus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
+// Hai luồng tạo/bổ sung nhân viên độc lập trong menu "+ Thêm nhân viên"
 const OPTIONS = [
   {
     title: 'Thêm nhân viên mới',
     description: 'Tạo tài khoản và hồ sơ nhân viên mới',
-    message: 'Chức năng thêm nhân viên mới chưa phát triển.',
+    path: '/admin/employees/new',
   },
   {
     title: 'Chuyển khách hàng thành nhân viên',
     description: 'Sử dụng tài khoản khách hàng đã có',
-    message: 'Chức năng chuyển khách hàng thành nhân viên chưa phát triển.',
+    path: '/admin/employees/promote',
   },
 ];
 
+/** Menu thả xuống ở trang danh sách nhân viên để chọn luồng Thêm mới hoặc Chuyển đổi khách hàng. */
 export default function EmployeeCreateMenu({ onToast }) {
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -36,9 +40,13 @@ export default function EmployeeCreateMenu({ onToast }) {
     };
   }, [isOpen]);
 
-  const handleOptionClick = (message) => {
+  const handleOptionClick = (option) => {
     setIsOpen(false);
-    onToast?.('info', message);
+    if (option.path) {
+      navigate(option.path);
+      return;
+    }
+    onToast?.('info', option.message);
   };
 
   return (
@@ -69,7 +77,7 @@ export default function EmployeeCreateMenu({ onToast }) {
               <button
                 type="button"
                 role="menuitem"
-                onClick={() => handleOptionClick(option.message)}
+                onClick={() => handleOptionClick(option)}
                 className="flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-3 text-left transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
               >
                 <span className="min-w-0">
