@@ -1,8 +1,10 @@
 package com.cgdn.cinema.modules.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -20,6 +22,7 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import javax.crypto.Mac;
@@ -30,6 +33,8 @@ import com.cgdn.cinema.infrastructure.payment.PayPalClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.firebase.auth.FirebaseAuth;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +43,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -46,9 +52,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 /**
  * Thanh toán đơn online (6.2.1.3a) trên db/test-seed. Ghế giữ ghi thẳng vào ghe_suat_chieu (không qua RabbitMQ).
- * PayPal giả lập; VNPAY dùng khóa ký test trong application.yml của test.
+ * PayPal và SMTP giả lập; VNPAY dùng khóa ký test trong application.yml của test.
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.mail.from=ve@cinema.test")
 @AutoConfigureMockMvc
 @ActiveProfiles("testdata")
 class PaymentApiTest {
@@ -61,6 +67,9 @@ class PaymentApiTest {
     @MockitoBean
     private PayPalClient payPalClient;
 
+    @MockitoBean
+    private JavaMailSender mailSender;
+
     @Autowired
     private MockMvc mvc;
 
@@ -72,6 +81,7 @@ class PaymentApiTest {
 
     private long showtimeId;
     private long price;
+    private int initialPoints;
     private final Map<String, Long> seatIds = new HashMap<>();
     private final Map<Long, String> tokens = new HashMap<>();
 
@@ -83,6 +93,8 @@ class PaymentApiTest {
         price = seatMap.get("prices").get("THUONG").asLong();
         seatMap.get("rows").forEach(row -> row.get("seats")
                 .forEach(seat -> seatIds.put(seat.get("label").asText(), seat.get("id").asLong())));
+        initialPoints = points();
+        when(mailSender.createMimeMessage()).thenAnswer(call -> new MimeMessage(Session.getInstance(new Properties())));
     }
 
     @AfterEach
@@ -92,9 +104,11 @@ class PaymentApiTest {
         jdbc.update("delete from thanh_toan where nguoi_dung_id is not null");
         jdbc.update("delete from ghe_suat_chieu where trang_thai_ghe = 'DANG_GIU'");
         for (Long booking : bookings) {
+            jdbc.update("delete from lich_su_diem where dat_ve_id = ?", booking);
             jdbc.update("delete from ghe_suat_chieu where dat_ve_id = ?", booking);
             jdbc.update("delete from dat_ve where id = ?", booking);
         }
+        jdbc.update("update nguoi_dung set diem_tich_luy = ? where id = 1", initialPoints);
     }
 
     @Test
@@ -130,10 +144,17 @@ class PaymentApiTest {
         assertThat(jdbc.queryForList("select dat_ve_id from ghe_suat_chieu"
                 + " where suat_chieu_id = ? and nguoi_dung_id = 1", Long.class, showtimeId)).containsOnly((Long) booking.get("id")).hasSize(2);
         assertThat(seatStatuses()).containsOnly("DA_THANH_TOAN");
+        long earned = 2 * price / AppConstants.VND_PER_POINT;
+        assertThat(points()).isEqualTo(initialPoints + earned);
+        assertThat(jdbc.queryForMap("select so_diem, loai from lich_su_diem where dat_ve_id = ?", booking.get("id")))
+                .containsEntry("so_diem", (int) earned)
+                .containsEntry("loai", "CONG");
+        verify(mailSender, timeout(5000)).send(any(MimeMessage.class));
 
-        // Frontend gọi lại (tải lại trang): trả đơn cũ, không capture lần hai
+        // Frontend gọi lại (tải lại trang): trả đơn cũ, không capture và không cộng điểm lần hai
         assertThat(data(capture(1, "ORDER1")).get("bookingCode").asText()).isEqualTo(code);
         verify(payPalClient, times(1)).capture("ORDER1");
+        assertThat(points()).isEqualTo(initialPoints + earned);
         expectError(capture(2, "ORDER1"), 404, ErrorCode.PAYMENT_NOT_FOUND);
     }
 
@@ -172,6 +193,7 @@ class PaymentApiTest {
         assertThat(result.get("bookingCode").asText()).startsWith("CG");
         assertThat(seatStatuses()).containsOnly("DA_THANH_TOAN");
         assertThat(ipn(callback)).isEqualTo("02");
+        assertThat(points()).isEqualTo(initialPoints + 2 * price / AppConstants.VND_PER_POINT);
     }
 
     @Test
@@ -186,6 +208,7 @@ class PaymentApiTest {
         assertThat(seatStatuses()).containsOnly("DANG_GIU");
         assertThat(data(mvc.perform(withParams(get("/api/v1/payments/vnpay/return"), callback)))
                 .get("status").asText()).isEqualTo("THAT_BAI");
+        assertThat(points()).isEqualTo(initialPoints);
     }
 
     @Test
@@ -228,6 +251,10 @@ class PaymentApiTest {
                     + " values (?, ?, ?, 'DANG_GIU', ?)", showtimeId, seatIds.get(label), userId,
                     LocalDateTime.now(AppConstants.ZONE).plusMinutes(AppConstants.SEAT_HOLD_MINUTES));
         }
+    }
+
+    private int points() {
+        return jdbc.queryForObject("select diem_tich_luy from nguoi_dung where id = 1", Integer.class);
     }
 
     private List<String> seatStatuses() {

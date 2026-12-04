@@ -11,6 +11,7 @@ import com.cgdn.cinema.modules.user.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
@@ -54,6 +55,14 @@ public class AccountService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         return toProfileResponse(user);
+    }
+
+    /** Cộng điểm tích lũy trong transaction của bên gọi (module loyalty ghi lịch sử điểm). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void addLoyaltyPoints(Long userId, int points) {
+        if (userRepository.addLoyaltyPoints(userId, points) != 1) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+        }
     }
 
     /**

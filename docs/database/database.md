@@ -270,6 +270,8 @@ Một đơn có thể có nhiều hóa đơn.
 
 ### `lich_su_diem`
 
+Đơn online cộng điểm ngay lúc tạo đơn, trong cùng transaction: `so_diem` = `thanh_tien` / 10.000 làm tròn xuống, `loai` = CONG, đồng thời cộng vào `nguoi_dung.diem_tich_luy`. Đơn dưới 10.000đ không có dòng nào.
+
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | `id` | bigint | PK |
