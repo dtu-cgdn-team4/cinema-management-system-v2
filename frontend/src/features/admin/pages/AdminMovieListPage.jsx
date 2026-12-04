@@ -323,6 +323,10 @@ export default function AdminMovieListPage() {
                     key={item.key}
                     type="button"
                     onClick={() => {
+                      if (item.key === 'bookings') {
+                        navigate('/staff/bookings');
+                        return;
+                      }
                       if (!isActive) {
                         showToast('info', `Phân hệ "${item.label}" thuộc phạm vi task khác.`);
                       }
