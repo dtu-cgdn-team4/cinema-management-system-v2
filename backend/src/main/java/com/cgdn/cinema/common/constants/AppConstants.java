@@ -19,6 +19,9 @@ public final class AppConstants {
     /** Số tiền tối thiểu cho một giao dịch online: VNPAY nhận từ 5.000đ. */
     public static final long MIN_ONLINE_PAYMENT = 5_000;
 
+    /** 10.000đ = 1 điểm (Q&A #36), tính trên tiền thực trả và làm tròn xuống (chốt 04/12/2026). */
+    public static final long VND_PER_POINT = 10_000;
+
     private AppConstants() {
     }
 }

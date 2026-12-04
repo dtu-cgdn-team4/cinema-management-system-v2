@@ -13,19 +13,21 @@ import com.cgdn.cinema.modules.booking.entity.Booking;
 import com.cgdn.cinema.modules.booking.entity.SeatHold;
 import com.cgdn.cinema.modules.booking.repository.BookingRepository;
 import com.cgdn.cinema.modules.booking.repository.SeatHoldRepository;
+import com.cgdn.cinema.modules.loyalty.service.LoyaltyService;
 import com.cgdn.cinema.modules.user.dto.response.AccountProfileResponse;
 import com.cgdn.cinema.modules.user.service.AccountService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Tạo đơn online khi cổng thanh toán báo thành công (architecture.md, luồng đặt vé bước 6): người nhận là chủ tài
- * khoản (#56), ghế đang giữ sang DA_THANH_TOAN. Chạy trong transaction của bên thanh toán, ghế bị khóa từ lúc kiểm
- * tra tới lúc ghi nên job nhả ghế không lấy mất ghế giữa chừng.
+ * khoản (#56), ghế đang giữ sang DA_THANH_TOAN, cộng điểm, rồi phát {@link BookingPaidEvent} để gửi email vé QR sau
+ * khi commit. Chạy trong transaction của bên thanh toán, ghế bị khóa từ lúc kiểm tra tới lúc ghi nên job nhả ghế
+ * không lấy mất ghế giữa chừng.
  */
-// ponytail: chưa cộng điểm và gửi email vé QR (architecture bước 6), thêm vào createPaidBooking khi làm hai phần đó
 @Service
 @RequiredArgsConstructor
 public class OnlineBookingService {
@@ -37,6 +39,8 @@ public class OnlineBookingService {
     private final SeatHoldRepository seatHoldRepository;
     private final BookingRepository bookingRepository;
     private final AccountService accountService;
+    private final LoyaltyService loyaltyService;
+    private final ApplicationEventPublisher events;
 
     /** Giao dịch đã thu tiền: tổng tiền vé, số tiền thực thu và khuyến mãi đã chốt lúc khách bấm thanh toán (#25). */
     public record PaidOrder(Long userId, Long showtimeId, Long promotionId, long totalAmount, long paidAmount,
@@ -44,6 +48,10 @@ public class OnlineBookingService {
     }
 
     public record PaidBooking(Long id, String code) {
+    }
+
+    /** Đơn online vừa tạo; chỉ tới tay listener khi transaction tạo đơn đã commit. */
+    public record BookingPaidEvent(Long userId, String bookingCode) {
     }
 
     /** Ghế khách giữ còn hạn và đúng là các ghế đã chốt giá lúc bấm thanh toán; khóa chúng tới hết transaction. */
@@ -84,6 +92,8 @@ public class OnlineBookingService {
             hold.setBookingId(booking.getId());
             hold.setExpiresAt(null);
         }
+        loyaltyService.earnForBooking(order.userId(), booking.getId(), order.paidAmount());
+        events.publishEvent(new BookingPaidEvent(order.userId(), booking.getCode()));
         return Optional.of(new PaidBooking(booking.getId(), booking.getCode()));
     }
 

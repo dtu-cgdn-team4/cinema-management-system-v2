@@ -6,13 +6,6 @@ import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Detail;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PaymentItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.SeatItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Summary;
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.EncodeHintType;
-import com.google.zxing.WriterException;
-import com.google.zxing.client.j2se.MatrixToImageWriter;
-import com.google.zxing.common.BitMatrix;
-import com.google.zxing.qrcode.QRCodeWriter;
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
@@ -29,13 +22,13 @@ import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
@@ -100,7 +93,7 @@ public class ThermalTicketPdfExporter {
             return out.toByteArray();
         } catch (BusinessException ex) {
             throw ex;
-        } catch (DocumentException | IOException | WriterException ex) {
+        } catch (DocumentException | IOException | IllegalArgumentException | UncheckedIOException ex) {
             log.error("Failed to export thermal PDF for booking {}",
                     detail.summary() != null ? detail.summary().bookingCode() : "unknown", ex);
             throw new BusinessException(ErrorCode.PDF_EXPORT_FAILED);
@@ -113,7 +106,7 @@ public class ThermalTicketPdfExporter {
             SeatItem seat,
             int index,
             int totalSeats,
-            TicketFonts fonts) throws DocumentException, IOException, WriterException {
+            TicketFonts fonts) throws DocumentException, IOException {
         Summary summary = detail.summary();
         addCenteredParagraph(document,
                 safeText(summary.cinemaName(), "RẠP CHIẾU PHIM").toUpperCase(VI_LOCALE),
@@ -165,7 +158,7 @@ public class ThermalTicketPdfExporter {
         document.add(seatBox);
 
         String perSeatTicketCode = summary.bookingCode() + "-" + seat.seatCode();
-        Image qrImage = Image.getInstance(generateQrPng(perSeatTicketCode));
+        Image qrImage = Image.getInstance(QrCodes.png(perSeatTicketCode, QR_PIXEL_SIZE));
         qrImage.scaleAbsolute(QR_DISPLAY_PT, QR_DISPLAY_PT);
         qrImage.setAlignment(Element.ALIGN_CENTER);
         document.add(qrImage);
@@ -212,20 +205,6 @@ public class ThermalTicketPdfExporter {
 
         table.addCell(left);
         table.addCell(right);
-    }
-
-    private byte[] generateQrPng(String content) throws WriterException, IOException {
-        QRCodeWriter writer = new QRCodeWriter();
-        Map<EncodeHintType, Object> hints = Map.of(
-                EncodeHintType.CHARACTER_SET, "UTF-8",
-                EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M,
-                EncodeHintType.MARGIN, 1);
-        BitMatrix matrix = writer.encode(
-                content, BarcodeFormat.QR_CODE, QR_PIXEL_SIZE, QR_PIXEL_SIZE, hints);
-        try (ByteArrayOutputStream qrOut = new ByteArrayOutputStream()) {
-            MatrixToImageWriter.writeToStream(matrix, "PNG", qrOut);
-            return qrOut.toByteArray();
-        }
     }
 
     private BigDecimal resolveSeatPrice(SeatItem seat, BigDecimal totalAmount, int totalSeats) {
