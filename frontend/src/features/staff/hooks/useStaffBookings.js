@@ -169,10 +169,25 @@ export default function useStaffBookings() {
   const confirmCollectAndExport = useCallback(async () => {
     if (!previewDetail?.bookingCode || isConfirmingCollect) return;
     const code = previewDetail.bookingCode;
+    let collectionConfirmed = false;
     setIsConfirmingCollect(true);
     try {
       if (previewDetail.pickupStatus === 'PENDING') {
-        await collectStaffBooking(code, idempotencyKeyRef.current || createIdempotencyKey());
+        const collection = await collectStaffBooking(
+          code,
+          idempotencyKeyRef.current || createIdempotencyKey(),
+        );
+        collectionConfirmed = true;
+        idempotencyKeyRef.current = '';
+        setPreviewDetail((current) =>
+          current?.bookingCode === code
+            ? {
+                ...current,
+                pickupStatus: 'COLLECTED',
+                collectedAt: collection?.collectedAt ?? current.collectedAt,
+              }
+            : current,
+        );
       }
       const pdfBlob = await fetchStaffBookingPdfBlob(code);
       openOrDownloadPdf(pdfBlob, code);
@@ -188,7 +203,12 @@ export default function useStaffBookings() {
       );
     } catch (err) {
       const msg = await extractStaffErrorMessage(err);
-      showToast('error', msg);
+      showToast(
+        'error',
+        collectionConfirmed
+          ? `Đã xác nhận nhận vé nhưng không thể tải PDF. ${msg} Vui lòng bấm "In lại PDF" để thử lại.`
+          : msg,
+      );
       reloadBookings();
     } finally {
       setIsConfirmingCollect(false);
