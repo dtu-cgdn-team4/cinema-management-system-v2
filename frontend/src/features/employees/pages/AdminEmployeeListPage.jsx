@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Info, XCircle } from 'lucide-react';
 import EmployeeAdminShell from '../components/EmployeeAdminShell';
 import EmployeeCreateMenu from '../components/EmployeeCreateMenu';
+import EmployeeCustomerTransitionModal from '../components/EmployeeCustomerTransitionModal';
 import EmployeeDetailModal from '../components/EmployeeDetailModal';
 import EmployeeFilters from '../components/EmployeeFilters';
 import EmployeePagination from '../components/EmployeePagination';
@@ -11,6 +12,7 @@ import useEmployeeDirectory from '../hooks/useEmployeeDirectory';
 import {
   fetchEmployeeDetail,
   getEmployeeErrorMessage,
+  resignEmployee,
 } from '../api/adminEmployeeApi';
 
 function Toast({ toast }) {
@@ -28,10 +30,14 @@ export default function AdminEmployeeListPage() {
   const [pageSize, setPageSize] = useState(6);
   const [refreshKey, setRefreshKey] = useState(0);
   const [detailEmployee, setDetailEmployee] = useState(null);
+  const [employeeToTransition, setEmployeeToTransition] = useState(null);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
+  const [isTransitionSubmitting, setIsTransitionSubmitting] = useState(false);
   const [detailError, setDetailError] = useState('');
+  const [transitionError, setTransitionError] = useState('');
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
+  const detailRequestId = useRef(0);
   const { employees, totalElements, totalPages, counts, isLoading, error } = useEmployeeDirectory({
     page, pageSize, keyword: debouncedKeyword, tab, refreshKey,
   });
@@ -62,16 +68,43 @@ export default function AdminEmployeeListPage() {
   };
 
   const handleView = async (employee) => {
+    const requestId = detailRequestId.current + 1;
+    detailRequestId.current = requestId;
     setDetailEmployee(employee);
     setDetailError('');
     setIsDetailLoading(true);
     try {
       const detail = await fetchEmployeeDetail(employee.id);
-      setDetailEmployee(detail);
+      if (detailRequestId.current === requestId) setDetailEmployee(detail);
     } catch (requestError) {
-      setDetailError(await getEmployeeErrorMessage(requestError));
+      if (detailRequestId.current === requestId) {
+        setDetailError(await getEmployeeErrorMessage(requestError));
+      }
     } finally {
-      setIsDetailLoading(false);
+      if (detailRequestId.current === requestId) setIsDetailLoading(false);
+    }
+  };
+
+  const handleRequestTransition = (employee) => {
+    detailRequestId.current += 1;
+    setDetailEmployee(null);
+    setIsDetailLoading(false);
+    setTransitionError('');
+    setEmployeeToTransition(employee);
+  };
+
+  const handleConfirmTransition = async (employee) => {
+    setIsTransitionSubmitting(true);
+    setTransitionError('');
+    try {
+      await resignEmployee(employee.id);
+      setEmployeeToTransition(null);
+      showToast('success', `Chuyển thành công nhân viên ${employee.hoTen || ''} sang tài khoản khách hàng.`);
+      refresh();
+    } catch (requestError) {
+      setTransitionError(await getEmployeeErrorMessage(requestError));
+    } finally {
+      setIsTransitionSubmitting(false);
     }
   };
 
@@ -98,7 +131,20 @@ export default function AdminEmployeeListPage() {
       </main>
 
       <Toast toast={toast} />
-      <EmployeeDetailModal employee={detailEmployee} isLoading={isDetailLoading} error={detailError} onClose={() => setDetailEmployee(null)} />
+      <EmployeeDetailModal
+        employee={detailEmployee}
+        isLoading={isDetailLoading}
+        error={detailError}
+        onClose={() => setDetailEmployee(null)}
+        onRequestTransition={handleRequestTransition}
+      />
+      <EmployeeCustomerTransitionModal
+        employee={employeeToTransition}
+        isSubmitting={isTransitionSubmitting}
+        error={transitionError}
+        onClose={() => setEmployeeToTransition(null)}
+        onConfirm={handleConfirmTransition}
+      />
     </EmployeeAdminShell>
   );
 }

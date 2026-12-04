@@ -323,7 +323,9 @@ export default function AdminMovieListPage() {
                     key={item.key}
                     type="button"
                     onClick={() => {
-                      if (!isActive) {
+                      if (item.key === 'staff') {
+                        navigate('/admin/employees');
+                      } else if (!isActive) {
                         showToast('info', `Phân hệ "${item.label}" thuộc phạm vi task khác.`);
                       }
                     }}
