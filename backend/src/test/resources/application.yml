@@ -22,4 +22,16 @@ spring:
 app:
   jwt:
     secret: test-only-signing-key-with-at-least-256-bits
-
+  payment:
+    paypal:
+      base-url: https://api-m.sandbox.paypal.com
+      client-id: test-client
+      client-secret: test-secret
+      vnd-per-usd: 25000
+      return-url: http://localhost:5174/payment/paypal/return
+      cancel-url: http://localhost:5174/payment/paypal/cancel
+    vnpay:
+      pay-url: https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+      tmn-code: TESTCODE
+      hash-secret: test-hash-secret
+      return-url: http://localhost:5174/payment/vnpay/return
