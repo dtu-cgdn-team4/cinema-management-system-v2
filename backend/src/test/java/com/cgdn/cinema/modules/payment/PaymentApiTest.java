@@ -158,6 +158,51 @@ class PaymentApiTest {
         expectError(capture(2, "ORDER1"), 404, ErrorCode.PAYMENT_NOT_FOUND);
     }
 
+    /** Màn "Đặt vé thành công" (6.2.1.4) mở chi tiết vé bằng mã đơn trong kết quả thanh toán. */
+    @Test
+    void paidBookingOpensOnTheTicketInfoScreenAfterAFailedRetry() throws Exception {
+        holdSeats(1, "C04", "C05");
+        Map<String, String> failed = callback(queryParams(data(pay(1, "VNPAY")).get("paymentUrl").asText()), "24");
+        data(mvc.perform(withParams(get("/api/v1/payments/vnpay/return"), failed)));
+        when(payPalClient.createOrder(2 * price)).thenReturn(new PayPalClient.Order("ORDER3", "https://paypal/y"));
+        data(pay(1, "PAYPAL"));
+        when(payPalClient.capture("ORDER3")).thenReturn(true);
+        String code = data(capture(1, "ORDER3")).get("bookingCode").asText();
+
+        JsonNode ticket = data(mvc.perform(get("/api/me/bookings/" + code).header(AUTHORIZATION, bearer(1))));
+
+        assertThat(ticket.get("bookingCode").asText()).isEqualTo(code);
+        assertThat(ticket.get("channel").asText()).isEqualTo("ONLINE");
+        assertThat(ticket.get("bookingStatus").asText()).isEqualTo("DA_THANH_TOAN");
+        JsonNode movie = ticket.get("movie");
+        assertThat(movie.get("id").asLong()).isEqualTo(1);
+        assertThat(movie.get("title").asText()).isNotBlank();
+        assertThat(ticket.get("cinema").get("name").asText()).isNotBlank();
+        assertThat(ticket.get("room").get("name").asText()).isNotBlank();
+        JsonNode showtime = ticket.get("showtime");
+        assertThat(showtime.get("id").asLong()).isEqualTo(showtimeId);
+        assertThat(LocalDateTime.parse(showtime.get("endsAt").asText()))
+                .isEqualTo(LocalDateTime.parse(showtime.get("startsAt").asText())
+                        .plusMinutes(movie.get("durationMinutes").asInt()));
+        assertThat(ticket.get("seats").findValuesAsText("rowName")).containsExactly("C", "C");
+        assertThat(ticket.get("seats").findValues("number")).extracting(JsonNode::asInt).containsExactly(4, 5);
+        assertThat(ticket.get("seats").findValues("price")).extracting(JsonNode::asLong).containsOnly(price);
+        assertThat(ticket.get("totalAmount").asLong()).isEqualTo(2 * price);
+        JsonNode recipient = ticket.get("recipient");
+        assertThat(recipient.get("name").asText()).isEqualTo("Nguyễn Văn An");
+        assertThat(recipient.get("email").asText()).isEqualTo("khach1@example.com");
+        assertThat(recipient.get("phoneNumber").asText()).isEqualTo("0900000001");
+        // Lần VNPAY thất bại không thuộc đơn nên không hiện
+        assertThat(ticket.get("payments")).hasSize(1);
+        JsonNode payment = ticket.get("payments").get(0);
+        assertThat(payment.get("method").asText()).isEqualTo("PAYPAL");
+        assertThat(payment.get("status").asText()).isEqualTo("THANH_CONG");
+        assertThat(payment.get("amount").asLong()).isEqualTo(2 * price);
+        assertThat(payment.get("occurredAt").asText()).isNotBlank();
+
+        mvc.perform(get("/api/me/bookings/" + code).header(AUTHORIZATION, bearer(2))).andExpect(status().isNotFound());
+    }
+
     @Test
     void expiredHoldIsNotCapturedSoTheCustomerIsNotCharged() throws Exception {
         holdSeats(1, "C04");
