@@ -20,9 +20,12 @@ MySQL 8, database `cinema_db`, `utf8mb4` / `utf8mb4_unicode_ci`. Thiết kế l�
 
 | Migration | Nội dung |
 |---|---|
-| `V1__phim_phong_suat_chieu` | Phim, thể loại, phòng, ghế, suất chiếu, bảng giá |
-| `V2__ghe_suat_chieu` | Bản đầu của `ghe_suat_chieu`, còn cột tạm `ma_phien` |
-| `V3__theo_erd` | Đưa schema về đúng sơ đồ: thêm `rap`, `phong_chieu.rap_id`, người dùng, khuyến mãi, đặt vé, thanh toán, hóa đơn, điểm; `ghe_suat_chieu` bỏ `ma_phien`, thêm `nguoi_dung_id`, `dat_ve_id`, `gia` |
+| `V1__khoi_tao_csdl` | Toàn bộ schema theo sơ đồ: rạp, phòng, ghế, phim, suất chiếu, giá, khuyến mãi, người dùng, đặt vé, thanh toán, hóa đơn, điểm |
+| `V2__cho_phep_null_nguoi_dung_google` | `nguoi_dung` cho phép null mật khẩu, SĐT, ngày sinh, giới tính khi đăng nhập Google lần đầu |
+| `V3__cap_nhat_mat_khau_mac_dinh` | Đặt lại mật khẩu tài khoản mẫu thành 123456 (hash cũ trong dữ liệu mẫu sai) |
+| `V4__them_avatar_nguoi_dung` | `nguoi_dung.avatar_url`: ảnh Google hoặc ảnh tự tải |
+| `V5__tao_bang_refresh_token` | Bảng `auth_refresh_token` |
+| `V6__thanh_toan_truc_tuyen` | `thanh_toan.dat_ve_id` cho phép null; thêm `nguoi_dung_id`, `suat_chieu_id`, `khuyen_mai_id`, `tong_tien` cho giao dịch online đang chờ |
 
 ## Rạp, phòng, ghế
 
@@ -188,7 +191,7 @@ CONSTRAINT ck_nguoi_dung_rap CHECK (
 
 ### `dat_ve`
 
-Đơn online chỉ được tạo sau khi PayPal báo thành công. Thông tin người nhận lưu theo từng đơn vì có thể khác chủ tài khoản: vé QR gửi tới `email_nguoi_nhan` (#31), nhân viên tìm vé theo `sdt_nguoi_nhan` (#19).
+Đơn online chỉ được tạo sau khi cổng thanh toán (PayPal, VNPAY) báo thành công. Thông tin người nhận chép từ tài khoản đặt vé lúc tạo đơn (#56): vé QR gửi tới `email_nguoi_nhan` (#31), nhân viên tìm vé theo `sdt_nguoi_nhan` (#19).
 
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
@@ -238,15 +241,21 @@ Trạng thái từng ghế trong một suất. Ghế không có bản ghi là gh
 
 ### `thanh_toan`
 
+Giao dịch online có từ lúc khách bấm thanh toán, khi đó chưa có đơn. Các cột khách, suất, khuyến mãi, tổng tiền giữ những gì đã chốt (#25) để tạo đơn khi cổng báo thành công; giá từng ghế nằm ở `ghe_suat_chieu.gia`.
+
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | `id` | bigint | PK |
-| `dat_ve_id` | bigint | FK `dat_ve` |
-| `phuong_thuc` | varchar | PAYPAL cho đơn online; TIEN_MAT, THE, QR khi bán tại quầy |
-| `so_tien` | decimal | |
-| `ma_giao_dich` | varchar | |
-| `trang_thai_thanh_toan` | varchar | |
-| `thoi_diem` | datetime | |
+| `dat_ve_id` | bigint NULL | FK `dat_ve`, null tới khi tạo được đơn |
+| `nguoi_dung_id` | bigint NULL | FK `nguoi_dung`, khách thanh toán online |
+| `suat_chieu_id` | bigint NULL | FK `suat_chieu` của giao dịch online |
+| `khuyen_mai_id` | bigint NULL | FK `khuyen_mai` đã chốt |
+| `tong_tien` | decimal NULL | Tổng tiền vé trước giảm của giao dịch online |
+| `phuong_thuc` | varchar | PAYPAL, VNPAY cho đơn online; TIEN_MAT, THE, QR khi bán tại quầy |
+| `so_tien` | decimal | Số tiền VND khách trả. PayPal không nhận VND nên order gửi sang PayPal bằng USD quy đổi |
+| `ma_giao_dich` | varchar | Có index. PayPal: id order; VNPAY: `vnp_TxnRef` |
+| `trang_thai_thanh_toan` | varchar | CHO_THANH_TOAN, THANH_CONG, THAT_BAI; CAN_DOI_SOAT khi VNPAY đã thu tiền mà ghế đã bị nhả |
+| `thoi_diem` | datetime | Lúc tạo giao dịch, đổi thành lúc có kết quả |
 
 ### `hoa_don`
 
@@ -261,6 +270,8 @@ Một đơn có thể có nhiều hóa đơn.
 
 ### `lich_su_diem`
 
+Đơn online cộng điểm ngay lúc tạo đơn, trong cùng transaction: `so_diem` = `thanh_tien` / 10.000 làm tròn xuống, `loai` = CONG, đồng thời cộng vào `nguoi_dung.diem_tich_luy`. Đơn dưới 10.000đ không có dòng nào.
+
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | `id` | bigint | PK |
@@ -273,5 +284,4 @@ Một đơn có thể có nhiều hóa đơn.
 
 - `nguoi_dung`: sơ đồ để `ngay_sinh`, `gioi_tinh`, `mat_khau`, `so_dien_thoai` không null, nhưng đăng ký chỉ bắt buộc tài khoản, mật khẩu, họ tên, email, SĐT (#9), còn đăng nhập Google (#46) có thể thiếu mật khẩu và SĐT.
 - Đơn chỉ còn một trạng thái, việc nhận vé đã ghi ở `nhan_ve_luc`: có bỏ cột `trang_thai_dat_ve` không.
-- Lưu giao dịch PayPal đang chờ hoặc thất bại ở đâu, vì `thanh_toan.dat_ve_id` đang bắt buộc mà lúc đó chưa có đơn. Chỗ lưu này cũng phải giữ thông tin người nhận, giá và khuyến mãi đã chốt cho tới khi PayPal báo thành công.
 - Ghế đôi: khi làm (sprint sau) sẽ thêm `loai_ghe = DOI` và cách ghép hai vị trí cột.

@@ -38,6 +38,9 @@ public class SecurityConfig {
             "/api/v1/auth/logout",
             "/api/v1/auth/google",
             "/api/v1/auth/google/**",
+            // VNPAY gọi IPN không kèm JWT; dữ liệu xác thực bằng chữ ký HMAC của VNPAY
+            "/api/v1/payments/vnpay/return",
+            "/api/v1/payments/vnpay/ipn",
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",

@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Khách bấm xác nhận thanh toán (architecture.md, luồng đặt vé bước 5): chốt giá từng ghế vào ghe_suat_chieu.gia
  * và tính khuyến mãi tại thời điểm này (#25). Bấm lại trong hạn giữ ghế thì chốt lại theo lần bấm mới.
- * Lưu khuyến mãi đã chốt tới khi PayPal báo thành công thuộc task thanh toán (database.md, "Việc cần chốt").
+ * Khuyến mãi đã chốt lưu ở giao dịch thanh toán (thanh_toan) tới khi cổng báo thành công (PaymentService).
  */
 @Service
 @RequiredArgsConstructor
@@ -42,8 +42,18 @@ public class BookingCheckoutService {
     private final PromotionService promotionService;
     private final Clock clock;
 
+    /** Kết quả chốt giá; promotionId để thanh toán ghi khuyến mãi vào đơn. */
+    public record Checkout(BookingCheckoutResponse summary, Long promotionId) {
+    }
+
     @Transactional
     public BookingCheckoutResponse confirm(Long userId, Long showtimeId, BookingConfirmRequest request) {
+        return checkout(userId, showtimeId, request.promotionCode()).summary();
+    }
+
+    /** Khách bấm thanh toán cũng chốt lại giá và khuyến mãi theo lần bấm đó (#25). */
+    @Transactional
+    public Checkout checkout(Long userId, Long showtimeId, String promotionCode) {
         LocalDateTime now = LocalDateTime.now(clock);
         ShowtimeResponse showtime = showtimeService.getUpcomingShowtime(showtimeId);
         List<SeatHold> holds = seatHoldRepository.findActiveHoldsByUser(showtimeId, userId, now);
@@ -68,10 +78,10 @@ public class BookingCheckoutService {
         }
 
         long total = seats.stream().mapToLong(BookingCheckoutResponse.Seat::price).sum();
-        PromotionService.Discount promotion = promotionService.calculate(request.promotionCode(), now, showDay, total);
+        PromotionService.Discount promotion = promotionService.calculate(promotionCode, now, showDay, total);
         LocalDateTime expiresAt = holds.stream().map(SeatHold::getExpiresAt).min(LocalDateTime::compareTo)
                 .orElseThrow();
-        return new BookingCheckoutResponse(expiresAt, total, promotion.amount(), total - promotion.amount(),
-                promotion.code(), promotion.title(), seats);
+        return new Checkout(new BookingCheckoutResponse(expiresAt, total, promotion.amount(),
+                total - promotion.amount(), promotion.code(), promotion.title(), seats), promotion.promotionId());
     }
 }

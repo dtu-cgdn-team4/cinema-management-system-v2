@@ -41,13 +41,6 @@ public class AdminEmployeeRepository {
         return new PageImpl<>(rows, pageable, total);
     }
 
-    public List<EmployeeListRow> findForExport(String keyword, EmployeeTab tab) {
-        EmployeeSpecification.Filter filter = EmployeeSpecification.forTab(tab, keyword);
-        String sql = "SELECT " + USER_COLUMNS + USER_FROM + "WHERE " + filter.whereClause()
-                + " ORDER BY u.id DESC";
-        return jdbcTemplate.query(sql, filter.parameters(), this::mapListRow);
-    }
-
     public long count(String keyword, EmployeeTab tab) {
         EmployeeSpecification.Filter filter = EmployeeSpecification.forTab(tab, keyword);
         Long count = jdbcTemplate.queryForObject(

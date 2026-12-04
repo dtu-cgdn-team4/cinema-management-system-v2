@@ -16,8 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.util.List;
-
 @Service
 @Transactional(readOnly = true)
 public class AdminEmployeeQueryService {
@@ -47,10 +45,5 @@ public class AdminEmployeeQueryService {
                 repository.count(normalizedKeyword, EmployeeTab.RESIGNED),
                 repository.count(normalizedKeyword, EmployeeTab.DISABLED));
         return new EmployeeListResponse(PageResponse.from(responsePage), counts);
-    }
-
-    public List<EmployeeListItemResponse> getEmployeesForExport(String keyword, EmployeeTab tab) {
-        String normalizedKeyword = StringUtils.hasText(keyword) ? keyword.strip() : null;
-        return repository.findForExport(normalizedKeyword, tab).stream().map(mapper::toListItem).toList();
     }
 }
