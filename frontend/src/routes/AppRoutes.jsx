@@ -12,6 +12,7 @@ import CinemaSelectionPage from "@/features/cinemas/pages/CinemaSelectionPage";
 import AccountPage from "@/features/account/pages/AccountPage";
 import AdminMovieListPage from "@/features/admin/pages/AdminMovieListPage";
 import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListPage";
+import StaffBookingListPage from "@/features/staff/pages/StaffBookingListPage";
 import AdminEmployeeCreatePage from "@/features/employees/pages/AdminEmployeeCreatePage";
 import AdminCustomerPromotePage from "@/features/employees/pages/AdminCustomerPromotePage";
 import { useAuth } from "@/context/AuthContext";
@@ -51,6 +52,45 @@ const AdminRoute = ({ children }) => {
           className="rounded-lg bg-[#ca3538] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#b02e31]"
         >
           Về trang lịch chiếu
+        </Link>
+      </div>
+    );
+  }
+
+  return children;
+};
+
+/** Bảo vệ phân hệ quầy vé: chỉ cho phép NHAN_VIEN (STAFF) hoặc ADMIN. */
+const StaffRoute = ({ children }) => {
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d0e10] text-sm text-[#9d9ea5]">
+        Đang kiểm tra phiên đăng nhập...
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  const role = user?.roleCode || user?.role;
+  const hasAccess = role === "STAFF" || role === "NHAN_VIEN" || role === "ADMIN";
+  if (!hasAccess) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0d0e10] px-6 text-center text-[#f5f2ed]">
+        <h1 className="text-xl font-bold">Không có quyền truy cập</h1>
+        <p className="text-sm text-[#9d9ea5]">
+          Khu vực quản lý đặt vé chỉ dành cho Nhân viên quầy vé hoặc Quản trị viên.
+        </p>
+        <Link
+          to="/trang-chu"
+          className="rounded-lg bg-[#ca3538] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#b02e31]"
+        >
+          Về trang chủ
         </Link>
       </div>
     );
@@ -132,6 +172,16 @@ export default function AppRoutes() {
           <AdminRoute>
             <AdminCustomerPromotePage />
           </AdminRoute>
+        }
+      />
+
+      {/* Tuyến đường phân hệ Quản lý đặt vé dành cho Nhân viên & Quản trị viên */}
+      <Route
+        path="/staff/bookings"
+        element={
+          <StaffRoute>
+            <StaffBookingListPage />
+          </StaffRoute>
         }
       />
 

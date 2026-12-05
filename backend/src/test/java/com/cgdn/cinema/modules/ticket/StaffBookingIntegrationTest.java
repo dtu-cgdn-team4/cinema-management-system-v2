@@ -278,6 +278,28 @@ class StaffBookingIntegrationTest {
     }
 
     @Test
+    void resolvesPerSeatPdfQrCodeToItsBookingWithinCinemaScope() throws Exception {
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01-F5")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("source", "QR"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookingCode").value("VE-20261125-01"))
+                .andExpect(jsonPath("$.data.seats", hasSize(2)));
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01-F9")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("source", "QR"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("QR_CODE_INVALID"));
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-HCM-01-A1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("source", "QR"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("QR_CODE_INVALID"));
+    }
+
+    @Test
     void collectsPendingBookingOnceAndRejectsSecondCollectOrExpiredBooking() throws Exception {
         mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))

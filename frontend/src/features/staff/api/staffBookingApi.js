@@ -1,0 +1,50 @@
+import apiClient, { errorMessage } from '@/services/apiClient';
+
+/** Lấy danh sách đặt vé theo phạm vi rạp của nhân viên (hoặc theo cinemaId với ADMIN). */
+export function fetchStaffBookings({ keyword = '', status = 'ALL', cinemaId, page = 0, size = 6 } = {}) {
+  const params = { status, page, size };
+  const trimmed = keyword.trim();
+  if (trimmed) params.keyword = trimmed;
+  if (cinemaId !== undefined && cinemaId !== null && cinemaId !== '') {
+    params.cinemaId = cinemaId;
+  }
+  return apiClient.get('/staff/bookings', { params });
+}
+
+/** Lấy chi tiết đơn đặt vé để đối chiếu QR và hiển thị xem trước vé nhiệt 80mm. */
+export function fetchStaffBookingDetail(bookingCode, source) {
+  const encoded = encodeURIComponent(String(bookingCode ?? '').trim());
+  const params = source ? { source } : undefined;
+  return apiClient.get(`/staff/bookings/${encoded}`, { params });
+}
+
+/** Xác nhận khách đã nhận vé tại quầy với header Idempotency-Key chống gửi trùng. */
+export function collectStaffBooking(bookingCode, idempotencyKey) {
+  const encoded = encodeURIComponent(String(bookingCode ?? '').trim());
+  const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined;
+  return apiClient.post(`/staff/bookings/${encoded}/collect`, null, { headers });
+}
+
+/** Tải luồng byte PDF vé khổ nhiệt 80mm để mở tab xem trước/in hoặc lưu file. */
+export function fetchStaffBookingPdfBlob(bookingCode) {
+  const encoded = encodeURIComponent(String(bookingCode ?? '').trim());
+  return apiClient.get(`/staff/bookings/${encoded}/pdf`, {
+    responseType: 'blob',
+    headers: { Accept: 'application/pdf' },
+  });
+}
+
+/** Đọc thông báo lỗi tiếng Việt từ phản hồi JSON thông thường hoặc Blob lỗi khi tải PDF. */
+export async function extractStaffErrorMessage(err) {
+  const responseData = err?.response?.data;
+  if (typeof Blob !== 'undefined' && responseData instanceof Blob) {
+    try {
+      const text = await responseData.text();
+      const parsed = JSON.parse(text);
+      if (parsed?.message) return parsed.message;
+    } catch {
+      return errorMessage(err);
+    }
+  }
+  return errorMessage(err);
+}
