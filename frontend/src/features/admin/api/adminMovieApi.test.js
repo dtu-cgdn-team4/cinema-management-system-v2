@@ -17,10 +17,13 @@ globalThis.localStorage = {
 };
 
 const {
+  buildMovieReportParams,
   fetchAdminGenres,
   fetchAdminMovies,
+  formatReportPeriodLabel,
   mapBackendMovieToUi,
   resetAdminMoviesMock,
+  resolveReportDateRange,
   softDeleteAdminMovie,
 } = await import('./adminMovieApi.js');
 const { MOVIE_STATUS } = await import('./mockMoviesData.js');
@@ -107,5 +110,35 @@ describe('adminMovieApi - Task 3 Quản lý danh sách phim & Xóa mềm', () =>
     assert.equal(afterDelete.totalElements, 8);
     assert.equal(afterDelete.summaryCounts[MOVIE_STATUS.NGUNG_CHIEU], 3);
     assert.equal(afterDelete.summaryCounts[MOVIE_STATUS.DANG_CHIEU], 3);
+  });
+
+  it('chuẩn hóa khoảng thời gian và tham số bộ lọc thống kê phim (6.16.1.1)', () => {
+    assert.deepEqual(resolveReportDateRange('THANG', '2024-02', '2024-02'), {
+      fromDate: '2024-02-01',
+      toDate: '2024-02-29',
+    });
+    assert.deepEqual(resolveReportDateRange('TUAN', '2026-12-03', '2026-12-10'), {
+      fromDate: '2026-11-30',
+      toDate: '2026-12-13',
+    });
+    assert.deepEqual(resolveReportDateRange('NAM', '2026', '2026'), {
+      fromDate: '2026-01-01',
+      toDate: '2026-12-31',
+    });
+    assert.ok(resolveReportDateRange('NAM', '2027', '2025').error);
+    assert.ok(resolveReportDateRange('THANG', '2026-08', '2026-06').error);
+    assert.equal(formatReportPeriodLabel('THANG', '2024-06', '2024-07'), '06/2024 – 07/2024');
+    assert.equal(formatReportPeriodLabel('NAM', '2026', '2026'), 'Năm 2026');
+    assert.equal(formatReportPeriodLabel('NAM', '2024', '2026'), '2024 – 2026');
+    assert.deepEqual(
+      buildMovieReportParams({
+        mode: 'NGAY',
+        from: '2026-12-01',
+        to: '2026-12-05',
+        cinemaId: '2',
+        movieId: 'ALL',
+      }).params,
+      { timeType: 'NGAY', fromDate: '2026-12-01', toDate: '2026-12-05', cinemaId: 2 },
+    );
   });
 });

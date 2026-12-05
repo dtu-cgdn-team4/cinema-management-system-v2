@@ -14,6 +14,7 @@ import AdminMovieListPage from "@/features/admin/pages/AdminMovieListPage";
 import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListPage";
 import AdminEmployeeCreatePage from "@/features/employees/pages/AdminEmployeeCreatePage";
 import AdminCustomerPromotePage from "@/features/employees/pages/AdminCustomerPromotePage";
+import AdminMovieReportPage from "@/features/admin/pages/AdminMovieReportPage";
 import { useAuth } from "@/context/AuthContext";
 import MovieListPage from "@/features/movies/pages/MovieListPage";
 import MemberTicketsPage from "@/features/tickets/pages/MemberTicketsPage";
@@ -131,6 +132,20 @@ export default function AppRoutes() {
         element={
           <AdminRoute>
             <AdminCustomerPromotePage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/reports"
+        element={<Navigate to="/admin/reports/movies" replace />}
+      />
+
+      <Route
+        path="/admin/reports/movies"
+        element={
+          <AdminRoute>
+            <AdminMovieReportPage />
           </AdminRoute>
         }
       />

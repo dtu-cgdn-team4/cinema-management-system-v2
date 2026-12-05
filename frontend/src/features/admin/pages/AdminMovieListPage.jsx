@@ -60,7 +60,7 @@ const NAV_ITEMS = [
   { key: 'rooms', label: 'Phòng chiếu', icon: Armchair, active: false },
   { key: 'members', label: 'Thành viên', icon: Users, active: false },
   { key: 'staff', label: 'Nhân viên', icon: ContactRound, active: false, path: '/admin/employees' },
-  { key: 'stats', label: 'Thống kê', icon: ChartNoAxesCombined, active: false },
+  { key: 'stats', label: 'Thống kê', icon: ChartNoAxesCombined, active: false, path: '/admin/reports/movies' },
 ];
 
 /**
