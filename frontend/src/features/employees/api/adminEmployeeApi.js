@@ -1,3 +1,4 @@
+// Cache lazy-load cho client admin gốc (/api/admin/employees) và module apiClient (/api/v1)
 let rootAdminClient;
 let apiModulePromise;
 
@@ -6,6 +7,10 @@ function getApiModule() {
   return apiModulePromise;
 }
 
+/**
+ * Tạo hoặc lấy axios client dùng riêng cho các endpoint danh sách/chi tiết nhân viên
+ * (nằm ở /api/admin/employees thay vì /api/v1/admin/employees).
+ */
 async function getRootAdminClient() {
   if (rootAdminClient) return rootAdminClient;
 
@@ -24,24 +29,56 @@ async function getRootAdminClient() {
   return rootAdminClient;
 }
 
+/** Lấy danh sách nhân viên phân trang theo từ khóa và tab trạng thái. */
 export async function fetchEmployees({ page = 0, size = 6, keyword = '', tab = 'ALL' } = {}) {
   return (await getRootAdminClient()).get('/api/admin/employees', {
     params: { page, size, keyword: keyword.trim() || undefined, tab },
   });
 }
 
+/** Lấy thông tin chi tiết của một nhân viên theo ID. */
 export async function fetchEmployeeDetail(employeeId) {
   return (await getRootAdminClient()).get(`/api/admin/employees/${employeeId}`);
 }
 
+/** Đánh dấu nhân viên nghỉ việc (resign). */
 export async function resignEmployee(employeeId) {
   return (await getRootAdminClient()).post(`/api/admin/employees/${employeeId}/resign`);
 }
 
+/** Vô hiệu hóa tài khoản nhân viên (disable). */
 export async function disableEmployee(employeeId) {
   return (await getRootAdminClient()).post(`/api/admin/employees/${employeeId}/disable`);
 }
 
+/** Lấy danh sách rạp đang hoạt động từ GET /api/v1/cinemas (dùng cho cả Tạo mới & Chuyển đổi). */
+export async function fetchActiveCinemas() {
+  const { default: apiClient } = await getApiModule();
+  const data = await apiClient.get('/cinemas');
+  return Array.isArray(data) ? data : [];
+}
+
+/** Gửi FormData (kèm ảnh đại diện) tới POST /api/v1/admin/employees để tạo nhân viên mới. */
+export async function createEmployee(formData) {
+  const { default: apiClient } = await getApiModule();
+  return apiClient.post('/admin/employees', formData);
+}
+
+/** Tra cứu chính xác tài khoản khách hàng theo email, SĐT hoặc username trước khi chuyển đổi. */
+export async function lookupCustomerForPromotion(identifier) {
+  const { default: apiClient } = await getApiModule();
+  return apiClient.post('/admin/employees/customers/lookup', {
+    identifier: String(identifier ?? '').trim(),
+  });
+}
+
+/** Gửi FormData (multipart/form-data) tới POST /api/v1/admin/employees/promotions để nâng cấp khách hàng. */
+export async function promoteCustomerToEmployee(formData) {
+  const { default: apiClient } = await getApiModule();
+  return apiClient.post('/admin/employees/promotions', formData);
+}
+
+/** Chuẩn hóa thông báo lỗi trả về từ API nhân viên thành chuỗi tiếng Việt dễ đọc. */
 export async function getEmployeeErrorMessage(error) {
   try {
     const { errorMessage } = await getApiModule();

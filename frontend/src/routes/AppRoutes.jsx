@@ -5,12 +5,15 @@ import GoogleCallbackPage from "@/features/auth/pages/GoogleCallbackPage";
 import CustomerLayout from "@/layouts/CustomerLayout";
 import SeatSelectionPage from "@/features/booking/pages/SeatSelectionPage";
 import CheckoutPage from "@/features/booking/pages/CheckoutPage";
+import BookingSuccessPage from "@/features/booking/pages/BookingSuccessPage";
 import PaymentReturnPage from "@/features/payment/pages/PaymentReturnPage";
 import ShowtimeSelectionPage from "@/features/booking/pages/ShowtimeSelectionPage";
 import CinemaSelectionPage from "@/features/cinemas/pages/CinemaSelectionPage";
 import AccountPage from "@/features/account/pages/AccountPage";
 import AdminMovieListPage from "@/features/admin/pages/AdminMovieListPage";
 import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListPage";
+import AdminEmployeeCreatePage from "@/features/employees/pages/AdminEmployeeCreatePage";
+import AdminCustomerPromotePage from "@/features/employees/pages/AdminCustomerPromotePage";
 import AdminMovieReportPage from "@/features/admin/pages/AdminMovieReportPage";
 import { useAuth } from "@/context/AuthContext";
 import MovieListPage from "@/features/movies/pages/MovieListPage";
@@ -90,6 +93,7 @@ export default function AppRoutes() {
         element={<SeatSelectionPage />}
       />
       <Route path="/dat-ve/suat-chieu/:showtimeId/thanh-toan" element={<CheckoutPage />} />
+      <Route path="/dat-ve/thanh-cong/:bookingCode" element={<BookingSuccessPage />} />
       {/* Return URL của cổng thanh toán, khai ở backend app.payment.* */}
       <Route path="/payment/paypal/return" element={<PaymentReturnPage />} />
       <Route path="/payment/paypal/cancel" element={<PaymentReturnPage />} />
@@ -110,6 +114,24 @@ export default function AppRoutes() {
         element={
           <AdminRoute>
             <AdminEmployeeListPage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/employees/new"
+        element={
+          <AdminRoute>
+            <AdminEmployeeCreatePage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/employees/promote"
+        element={
+          <AdminRoute>
+            <AdminCustomerPromotePage />
           </AdminRoute>
         }
       />
