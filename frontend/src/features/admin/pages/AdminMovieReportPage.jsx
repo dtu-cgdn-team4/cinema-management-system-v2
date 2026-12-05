@@ -637,11 +637,11 @@ export default function AdminMovieReportPage() {
               ))}
             </div>
 
-            <div className="relative w-full sm:w-auto" ref={popoverRef}>
+            <div className="relative w-full sm:min-w-[200px] sm:flex-1 lg:max-w-[320px]" ref={popoverRef}>
               <button
                 type="button"
                 onClick={() => setIsPeriodOpen((o) => !o)}
-                className={`flex h-10 w-full items-center justify-between gap-2 rounded-lg border bg-white px-3 text-xs font-medium sm:min-w-[210px] ${
+                className={`flex h-10 w-full items-center justify-between gap-2 rounded-lg border bg-white px-3 text-xs font-medium ${
                   rangeError ? 'border-[#dc2626] bg-[#fff5f5] text-[#dc2626]' : 'border-[#e3e7ec] text-[#202632]'
                 }`}
               >
@@ -705,10 +705,10 @@ export default function AdminMovieReportPage() {
 
             <div className="grid w-full grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:contents">
               {[
-                { key: 'cinemaId', label: 'Rạp áp dụng', allText: 'Tất cả rạp', width: 'sm:min-w-[170px] lg:min-w-[186px]', items: filterOptions.cinemas },
-                { key: 'movieId', label: 'Phim áp dụng', allText: 'Tất cả phim', width: 'sm:min-w-[190px] lg:min-w-[222px]', items: filterOptions.movies },
+                { key: 'cinemaId', label: 'Rạp áp dụng', allText: 'Tất cả rạp', width: 'sm:min-w-[160px]', items: filterOptions.cinemas },
+                { key: 'movieId', label: 'Phim áp dụng', allText: 'Tất cả phim', width: 'sm:min-w-[180px]', items: filterOptions.movies },
               ].map((sel) => (
-                <div key={sel.key} className={`relative min-w-0 sm:flex-1 xl:flex-none ${sel.width}`}>
+                <div key={sel.key} className={`relative min-w-0 sm:flex-1 ${sel.width}`}>
                   <select
                     aria-label={sel.label}
                     value={draft[sel.key]}
@@ -731,7 +731,7 @@ export default function AdminMovieReportPage() {
               type="button"
               onClick={() => applyFilter(draft)}
               disabled={isLoading}
-              className="h-10 w-full rounded-lg bg-[#202632] px-5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60 sm:w-auto sm:min-w-[119px]"
+              className="h-10 w-full shrink-0 rounded-lg bg-[#202632] px-6 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60 sm:w-auto sm:min-w-[140px] lg:min-w-[158px]"
             >
               {isLoading ? 'Đang tải...' : 'Áp dụng'}
             </button>
