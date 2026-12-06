@@ -117,19 +117,18 @@ describe('adminMovieApi - Task 3 Quản lý danh sách phim & Xóa mềm', () =>
       fromDate: '2024-02-01',
       toDate: '2024-02-29',
     });
-    assert.deepEqual(resolveReportDateRange('TUAN', '2026-12-03', '2026-12-10'), {
-      fromDate: '2026-11-30',
-      toDate: '2026-12-13',
-    });
-    assert.deepEqual(resolveReportDateRange('NAM', '2026', '2026'), {
+    assert.deepEqual(resolveReportDateRange('ALL', '2026-01-01'), {
       fromDate: '2026-01-01',
       toDate: '2026-12-31',
     });
-    assert.ok(resolveReportDateRange('NAM', '2027', '2025').error);
+    assert.equal(formatReportPeriodLabel('ALL', '2026-01-01'), 'Năm 2026');
+    assert.deepEqual(resolveReportDateRange('TUAN', '2026-12-06', '2026-12-06'), {
+      fromDate: '2026-12-06',
+      toDate: '2026-12-12',
+    });
+    assert.equal(formatReportPeriodLabel('TUAN', '2026-12-06', '2026-12-06'), '06/12/2026 – 12/12/2026');
     assert.ok(resolveReportDateRange('THANG', '2026-08', '2026-06').error);
     assert.equal(formatReportPeriodLabel('THANG', '2024-06', '2024-07'), '06/2024 – 07/2024');
-    assert.equal(formatReportPeriodLabel('NAM', '2026', '2026'), 'Năm 2026');
-    assert.equal(formatReportPeriodLabel('NAM', '2024', '2026'), '2024 – 2026');
     assert.deepEqual(
       buildMovieReportParams({
         mode: 'NGAY',

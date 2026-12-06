@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BarElement, CategoryScale, Chart as ChartJS, LinearScale, Tooltip } from 'chart.js';
+import { Bar } from 'react-chartjs-2';
 import {
   AlertTriangle,
   Armchair,
@@ -49,7 +51,6 @@ const REPORT_MODES = [
   { key: 'NGAY', label: 'Ngày' },
   { key: 'TUAN', label: 'Tuần' },
   { key: 'THANG', label: 'Tháng' },
-  { key: 'NAM', label: 'Năm' },
 ];
 
 const numFmt = new Intl.NumberFormat('vi-VN');
@@ -58,14 +59,57 @@ const pctFmt = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximu
 
 const formatNum = (v) => numFmt.format(Number(v) || 0);
 const formatPct = (v) => `${pctFmt.format(Number(v) || 0)}%`;
-const toBarWidth = (v) => ((Number(v) || 0) <= 0 ? 0 : Math.min(100, Math.max(2, Number(v))));
 const occupancyColor = (v) =>
   (Number(v) || 0) >= 50 ? 'text-[#15965f]' : (Number(v) || 0) >= 25 ? 'text-[#b7791f]' : 'text-[#dc2626]';
 
+ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
+
+const barValueLabelPlugin = {
+  id: 'barValueLabel',
+  afterDatasetsDraw(chart) {
+    const labels = chart.config.options?.plugins?.barValueLabel?.labels;
+    if (!labels?.length) return;
+    const { ctx } = chart;
+    const meta = chart.getDatasetMeta(0);
+    ctx.save();
+    ctx.font = '500 10px Inter, system-ui, sans-serif';
+    ctx.fillStyle = '#475569';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    meta.data.forEach((bar, index) => {
+      const text = labels[index];
+      if (text) ctx.fillText(text, bar.x, bar.y - 5);
+    });
+    ctx.restore();
+  },
+};
+
+function wrapChartLabel(title, maxChars = 15) {
+  const words = String(title ?? '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [''];
+  const lines = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxChars || !current) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+      if (lines.length === 2) break;
+    }
+  }
+  if (current && lines.length < 2) lines.push(current);
+  if (lines.length === 2 && words.join(' ').length > lines.join(' ').length) {
+    lines[1] = `${lines[1].slice(0, Math.max(1, maxChars - 1))}…`;
+  }
+  return lines;
+}
+
 function formatCompactVnd(value) {
   const n = Number(value) || 0;
-  if (Math.abs(n) >= 1e9) return `${decFmt.format(n / 1e9)} tỷ ₫`;
-  if (Math.abs(n) >= 1e6) return `${decFmt.format(n / 1e6)} triệu ₫`;
+  if (Math.abs(n) >= 1e9) return `${decFmt.format(n / 1e9)} tỷ đ`;
+  if (Math.abs(n) >= 1e6) return `${decFmt.format(n / 1e6)} triệu đ`;
   return formatVnd(n);
 }
 
@@ -170,14 +214,84 @@ function RankChartCard({
   isLoading,
   hasSearch,
   barColor,
-  barHeight,
-  nameWidth,
-  valueWidth,
-  renderValue,
-  renderTitle,
+  maxBarThickness = 44,
+  minBarLength = 0,
+  ySuggestedMax,
+  getValue,
+  formatBarLabel,
+  formatYTick,
+  formatTooltipValue,
 }) {
+  const chartData = useMemo(
+    () => ({
+      labels: rows.map((item) => wrapChartLabel(item.movieTitle)),
+      datasets: [
+        {
+          data: rows.map((item) => Number(getValue(item)) || 0),
+          backgroundColor: barColor,
+          hoverBackgroundColor: barColor,
+          borderRadius: { topLeft: 4, topRight: 4 },
+          borderSkipped: false,
+          maxBarThickness,
+          minBarLength,
+        },
+      ],
+    }),
+    [rows, barColor, maxBarThickness, minBarLength, getValue],
+  );
+
+  const chartOptions = useMemo(() => {
+    const values = rows.map((item) => Number(getValue(item)) || 0);
+    const maxVal = Math.max(0, ...values);
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: { top: 22, left: 0, right: 4, bottom: 0 } },
+      plugins: {
+        legend: { display: false },
+        barValueLabel: { labels: rows.map((item) => formatBarLabel(item)) },
+        tooltip: {
+          backgroundColor: '#14151a',
+          padding: 10,
+          cornerRadius: 8,
+          displayColors: false,
+          callbacks: {
+            title: (items) => rows[items[0]?.dataIndex ?? 0]?.movieTitle ?? '',
+            label: (item) => formatTooltipValue(rows[item.dataIndex]),
+          },
+        },
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          border: { color: '#cbd5e1' },
+          ticks: {
+            color: '#475569',
+            font: { size: 10 },
+            maxRotation: 0,
+            minRotation: 0,
+            autoSkip: false,
+          },
+        },
+        y: {
+          beginAtZero: true,
+          suggestedMax: ySuggestedMax ?? (maxVal > 0 ? maxVal * 1.15 : 10),
+          border: { display: false },
+          grid: { color: '#e5e7eb', drawTicks: false },
+          ticks: {
+            color: '#687385',
+            font: { size: 10 },
+            maxTicksLimit: 5,
+            padding: 6,
+            callback: (value) => formatYTick(value, maxVal),
+          },
+        },
+      },
+    };
+  }, [rows, getValue, formatBarLabel, formatTooltipValue, formatYTick, ySuggestedMax]);
+
   return (
-    <div className="flex min-h-[240px] min-w-0 flex-col rounded-xl border border-[#e3e7ec] bg-white p-4 sm:min-h-[265px] sm:px-[19px] sm:pt-[18px] sm:pb-3">
+    <div className="flex min-h-[265px] min-w-0 flex-col rounded-xl border border-[#e3e7ec] bg-white p-4 sm:px-[19px] sm:pt-[18px] sm:pb-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-[15px] font-semibold text-[#202632] sm:truncate sm:text-base">{title}</h2>
@@ -187,14 +301,11 @@ function RankChartCard({
       </div>
 
       {isLoading ? (
-        <div className="mt-3 space-y-3 sm:mt-2 sm:space-y-2.5">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="flex animate-pulse flex-col gap-1.5 sm:h-[31px] sm:flex-row sm:items-center sm:gap-3">
-              <div className="flex justify-between sm:contents">
-                <div className="h-3.5 w-32 rounded bg-slate-200" />
-                <div className="h-3.5 w-14 rounded bg-slate-200 sm:order-3" />
-              </div>
-              <div className="h-2.5 w-full flex-1 rounded-full bg-slate-100 sm:order-2" />
+        <div className="mt-4 flex h-[190px] items-end justify-around gap-3 px-4 pt-6 pb-4">
+          {[85, 72, 60, 48, 34].map((h, i) => (
+            <div key={i} className="flex flex-1 flex-col items-center gap-2">
+              <div className="w-full max-w-[44px] animate-pulse rounded-t bg-slate-200" style={{ height: `${h}%` }} />
+              <div className="h-2.5 w-12 animate-pulse rounded bg-slate-100" />
             </div>
           ))}
         </div>
@@ -208,35 +319,8 @@ function RankChartCard({
           </p>
         </div>
       ) : (
-        <div className="mt-3 space-y-2.5 sm:mt-2.5 sm:space-y-[3px]">
-          {rows.map((item) => (
-            <div
-              key={item.movieId ?? item.movieTitle}
-              className="flex flex-col gap-1.5 sm:h-[31px] sm:flex-row sm:items-center sm:gap-3"
-            >
-              {/* Điện thoại: Tên phim + Giá trị trên 1 dòng; Tablet/Desktop: tách trái - phải quanh thanh ngang */}
-              <div className="flex items-baseline justify-between gap-2 sm:contents">
-                <p
-                  title={item.movieTitle}
-                  className={`min-w-0 flex-1 truncate text-xs font-medium text-[#202632] sm:flex-none sm:text-[11px] ${nameWidth}`}
-                >
-                  {item.movieTitle}
-                </p>
-                <p
-                  title={renderTitle?.(item)}
-                  className={`shrink-0 text-right text-xs font-semibold text-[#202632] sm:order-3 ${valueWidth}`}
-                >
-                  {renderValue(item)}
-                </p>
-              </div>
-              <div className={`${barHeight} w-full flex-1 overflow-hidden rounded-[5px] bg-[#f0f2f5] sm:order-2`}>
-                <div
-                  className={`h-full rounded-[5px] ${barColor} transition-all duration-500`}
-                  style={{ width: `${toBarWidth(item.percentage)}%` }}
-                />
-              </div>
-            </div>
-          ))}
+        <div className="mt-2 h-[205px] w-full min-w-0">
+          <Bar data={chartData} options={chartOptions} plugins={[barValueLabelPlugin]} />
         </div>
       )}
     </div>
@@ -246,11 +330,11 @@ function RankChartCard({
 export default function AdminMovieReportPage() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const initialPeriod = useMemo(() => getDefaultReportPeriod('NAM'), []);
+  const initialPeriod = useMemo(() => getDefaultReportPeriod('ALL'), []);
 
-  const [draft, setDraft] = useState(() => ({ mode: 'NAM', ...initialPeriod, cinemaId: 'ALL', movieId: 'ALL' }));
+  const [draft, setDraft] = useState(() => ({ mode: 'ALL', ...initialPeriod, cinemaId: 'ALL', movieId: 'ALL' }));
   const [appliedParams, setAppliedParams] = useState(
-    () => buildMovieReportParams({ mode: 'NAM', ...initialPeriod, cinemaId: 'ALL', movieId: 'ALL' }).params,
+    () => buildMovieReportParams({ mode: 'ALL', ...initialPeriod, cinemaId: 'ALL', movieId: 'ALL' }).params,
   );
   const [filterOptions, setFilterOptions] = useState({ cinemas: [], movies: [] });
   const [reloadKey, setReloadKey] = useState(0);
@@ -400,27 +484,50 @@ export default function AdminMovieReportPage() {
   const ticketGrowth = formatGrowth(summary?.ticketGrowthRate);
   const revenueGrowth = formatGrowth(summary?.revenueGrowthRate);
   const topTickets = summary?.topMovieTicketCount ?? 0;
+  const isZeroSalesPeriod = !isLoading && (summary?.totalTickets ?? 0) === 0 && performanceRows.length > 0;
+  const totalShowtimesInPeriod = useMemo(
+    () => performanceRows.reduce((sum, item) => sum + (Number(item.showtimeCount) || 0), 0),
+    [performanceRows],
+  );
+  const zeroChartRows = useMemo(() => performanceRows.slice(0, 5), [performanceRows]);
 
-  const kpiCards = [
-    { label: 'Vé đã thanh toán', value: formatNum(summary?.totalTickets), caption: ticketGrowth.text, cls: ticketGrowth.cls },
-    {
-      label: 'Doanh thu thuần',
-      value: formatCompactVnd(summary?.netRevenue),
-      title: `${formatVnd(summary?.netRevenue ?? 0)} (${revenueGrowth.text})`,
-      caption: 'Sau khi trừ các ưu đãi',
-      cls: 'text-[#15965f]',
-    },
-    { label: 'Phim có vé bán', value: formatNum(summary?.moviesWithSalesCount), caption: 'Chỉ từ thanh toán thành công', cls: 'text-[#15965f]' },
-    {
-      label: 'Phim bán nhiều vé nhất',
-      value: summary?.topMovieTitle || '—',
-      caption: topTickets > 0 ? `${formatNum(topTickets)} vé đã thanh toán` : 'Chưa có vé thanh toán thành công',
-      cls: topTickets > 0 ? 'text-[#15965f]' : 'text-[#687385]',
-    },
-  ];
+  const kpiCards = isZeroSalesPeriod
+    ? [
+        { label: 'Tổng vé bán ra', value: '0 vé', caption: 'Đã tải dữ liệu kỳ báo cáo', cls: 'text-[#687385]' },
+        { label: 'Tổng doanh thu', value: '0 ₫', caption: 'Chưa có doanh thu vé bán ra', cls: 'text-[#687385]' },
+        {
+          label: 'Số phim có suất chiếu',
+          value: `${formatNum(performanceRows.length)} phim`,
+          caption: `Tổng ${formatNum(totalShowtimesInPeriod)} suất chiếu trong kỳ`,
+          cls: 'text-[#687385]',
+        },
+        { label: 'Tỷ lệ lấp đầy trung bình', value: '0,0%', caption: 'Tất cả suất chiếu đều 0 ghế đặt', cls: 'text-[#687385]' },
+      ]
+    : [
+        {
+          label: 'Vé đã thanh toán',
+          value: formatNum(summary?.totalTickets),
+          caption: draft.mode === 'ALL' ? `Tổng trong năm ${draft.from.slice(0, 4)}` : ticketGrowth.text,
+          cls: draft.mode === 'ALL' ? 'text-[#15965f]' : ticketGrowth.cls,
+        },
+        {
+          label: 'Doanh thu thuần',
+          value: formatCompactVnd(summary?.netRevenue),
+          title: `${formatVnd(summary?.netRevenue ?? 0)} (${revenueGrowth.text})`,
+          caption: 'Sau khi trừ các ưu đãi',
+          cls: 'text-[#15965f]',
+        },
+        { label: 'Phim có vé bán', value: formatNum(summary?.moviesWithSalesCount), caption: 'Chỉ từ thanh toán thành công', cls: 'text-[#15965f]' },
+        {
+          label: 'Phim bán nhiều vé nhất',
+          value: summary?.topMovieTitle || '—',
+          caption: topTickets > 0 ? `${formatNum(topTickets)} vé đã thanh toán` : 'Chưa có vé thanh toán thành công',
+          cls: topTickets > 0 ? 'text-[#15965f]' : 'text-[#687385]',
+        },
+      ];
 
-  const inputType = draft.mode === 'NAM' ? 'number' : draft.mode === 'THANG' ? 'month' : 'date';
-  const periodUnitLabel = draft.mode === 'NAM' ? 'năm' : draft.mode === 'THANG' ? 'tháng' : 'ngày';
+  const inputType = draft.mode === 'THANG' ? 'month' : 'date';
+  const periodUnitLabel = draft.mode === 'THANG' ? 'tháng' : 'ngày';
   const isSearchEmpty = Boolean(q) && (statistics?.moviePerformances?.length ?? 0) > 0;
   const ToastIcon = toast?.type === 'error' ? XCircle : toast?.type === 'success' ? CheckCircle2 : Info;
 
@@ -588,12 +695,7 @@ export default function AdminMovieReportPage() {
           {/* Tiêu đề + Nút Xuất Excel */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5">
-                <h1 className="text-xl font-semibold tracking-tight text-[#202632] sm:text-2xl">Thống kê phim</h1>
-                <span className="inline-flex h-[22px] items-center rounded-md bg-[#feecec] px-2.5 text-[11px] font-semibold text-[#dc2626]">
-                  6.16.1.1
-                </span>
-              </div>
+              <h1 className="text-xl font-semibold tracking-tight text-[#202632] sm:text-2xl">Thống kê phim</h1>
               <p className="mt-1 text-xs text-[#687385] sm:mt-1.5 sm:text-[13px]">
                 Chỉ tính giao dịch thanh toán thành công · Doanh thu
               </p>
@@ -617,7 +719,7 @@ export default function AdminMovieReportPage() {
             <div
               role="tablist"
               aria-label="Chế độ thời gian thống kê"
-              className="grid h-10 w-full grid-cols-4 gap-0.5 rounded-[9px] bg-[#f3f4f6] p-[3px] sm:inline-flex sm:w-auto sm:shrink-0"
+              className="grid h-10 w-full grid-cols-3 gap-0.5 rounded-[9px] bg-[#f3f4f6] p-[3px] sm:inline-flex sm:w-auto sm:shrink-0"
             >
               {REPORT_MODES.map((m) => (
                 <button
@@ -626,7 +728,7 @@ export default function AdminMovieReportPage() {
                   role="tab"
                   aria-selected={draft.mode === m.key}
                   onClick={() => handleModeChange(m.key)}
-                  className={`h-[34px] rounded-[7px] px-2 text-xs transition sm:min-w-[60px] sm:px-3 ${
+                  className={`h-[34px] rounded-[7px] px-2 text-xs transition sm:w-[77px] sm:px-3 ${
                     draft.mode === m.key
                       ? 'bg-[#dc2626] font-semibold text-white'
                       : 'bg-white font-medium text-[#687385] hover:text-[#202632]'
@@ -651,53 +753,103 @@ export default function AdminMovieReportPage() {
 
               {isPeriodOpen && (
                 <div className="absolute right-0 left-0 z-30 mt-1.5 rounded-xl border border-[#e3e7ec] bg-white p-3.5 shadow-xl sm:right-auto sm:w-72 sm:p-4">
-                  <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
-                    {[
-                      ['from', `Từ ${periodUnitLabel}`],
-                      ['to', `Đến ${periodUnitLabel}`],
-                    ].map(([field, label]) => (
-                      <label key={field} className="block min-w-0">
-                        <span className="mb-1 block text-[11px] font-medium text-[#687385]">{label}</span>
+                  {draft.mode === 'TUAN' ? (
+                    <div className="space-y-2">
+                      <label className="block min-w-0">
+                        <span className="mb-1 block text-[11px] font-medium text-[#687385]">
+                          Chọn ngày bắt đầu tuần (tự động +6 ngày)
+                        </span>
                         <div className="relative">
                           <input
-                            type={inputType}
-                            min={inputType === 'number' ? 2000 : undefined}
-                            max={inputType === 'number' ? 2100 : undefined}
-                            placeholder={inputType === 'number' ? 'YYYY' : undefined}
-                            value={draft[field]}
+                            type="date"
+                            value={draft.from}
                             onChange={(e) => {
-                              setDraft((cur) => ({ ...cur, [field]: e.target.value }));
+                              const nextFrom = e.target.value;
+                              const resolved = buildMovieReportParams({
+                                ...draft,
+                                mode: 'TUAN',
+                                from: nextFrom,
+                                to: nextFrom,
+                              });
+                              setDraft((cur) => ({
+                                ...cur,
+                                from: nextFrom,
+                                to: resolved.params?.toDate ?? nextFrom,
+                              }));
                               if (rangeError) setRangeError('');
                             }}
-                            className={`h-9 w-full rounded-lg border border-[#e3e7ec] bg-white pl-2.5 text-xs text-[#202632] focus:border-[#dc2626] focus:outline-none ${
-                              inputType === 'date' ? 'pr-8' : 'pr-2.5'
-                            }`}
+                            className="h-9 w-full rounded-lg border border-[#e3e7ec] bg-white pr-8 pl-2.5 text-xs text-[#202632] focus:border-[#dc2626] focus:outline-none"
                           />
-                          {inputType === 'date' && (
-                            <Calendar className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#687385]" />
-                          )}
+                          <Calendar className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#687385]" />
                         </div>
                       </label>
-                    ))}
-                  </div>
-                  <div className="mt-3 flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsPeriodOpen(false)}
-                      className="rounded-lg px-3 py-1.5 text-xs font-medium text-[#687385] hover:bg-slate-100"
-                    >
-                      Đóng
-                    </button>
+                      <p className="rounded-lg bg-[#f8f9fb] px-2.5 py-1.5 text-[11px] font-medium text-[#202632]">
+                        Tuần 7 ngày: <span className="font-semibold text-[#dc2626]">{formatReportPeriodLabel('TUAN', draft.from, draft.to)}</span>
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
+                      {[
+                        ['from', `Từ ${periodUnitLabel}`],
+                        ['to', `Đến ${periodUnitLabel}`],
+                      ].map(([field, label]) => (
+                        <label key={field} className="block min-w-0">
+                          <span className="mb-1 block text-[11px] font-medium text-[#687385]">{label}</span>
+                          <div className="relative">
+                            <input
+                              type={inputType}
+                              value={draft[field]}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setDraft((cur) => ({
+                                  ...cur,
+                                  mode: cur.mode === 'ALL' ? 'NGAY' : cur.mode,
+                                  [field]: val,
+                                }));
+                                if (rangeError) setRangeError('');
+                              }}
+                              className={`h-9 w-full rounded-lg border border-[#e3e7ec] bg-white pl-2.5 text-xs text-[#202632] focus:border-[#dc2626] focus:outline-none ${
+                                inputType === 'date' ? 'pr-8' : 'pr-2.5'
+                              }`}
+                            />
+                            {inputType === 'date' && (
+                              <Calendar className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#687385]" />
+                            )}
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  <div className="mt-3 flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         setIsPeriodOpen(false);
-                        applyFilter(draft);
+                        handleModeChange('ALL');
                       }}
-                      className="rounded-lg bg-[#202632] px-3.5 py-1.5 text-xs font-semibold text-white"
+                      className="rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-[#dc2626] hover:bg-rose-50"
                     >
-                      Xác nhận
+                      Trong năm
                     </button>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsPeriodOpen(false)}
+                        className="rounded-lg px-3 py-1.5 text-xs font-medium text-[#687385] hover:bg-slate-100"
+                      >
+                        Đóng
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPeriodOpen(false);
+                          applyFilter(draft);
+                        }}
+                        className="rounded-lg bg-[#202632] px-3.5 py-1.5 text-xs font-semibold text-white"
+                      >
+                        Xác nhận
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -782,7 +934,7 @@ export default function AdminMovieReportPage() {
                         <p className="truncate text-xs font-medium text-[#687385]">{card.label}</p>
                         <p
                           title={card.title || card.value}
-                          className="truncate text-2xl leading-tight font-semibold tracking-tight text-[#202632] sm:text-[28px]"
+                          className="truncate text-2xl leading-tight font-semibold tracking-tight text-[#202632] tabular-nums sm:text-[28px]"
                         >
                           {card.value}
                         </p>
@@ -791,33 +943,44 @@ export default function AdminMovieReportPage() {
                     ))}
               </section>
 
-              {/* 2 biểu đồ ngang Top 5 */}
+              {/* 2 biểu đồ cột đứng Chart.js Top 5 (hoặc trạng thái 0 vé khi có suất chiếu theo Figma 2186:3962) */}
               <section aria-label="Biểu đồ phân tích phim" className="grid grid-cols-1 gap-3.5 sm:gap-4 xl:grid-cols-[minmax(0,720fr)_minmax(0,432fr)]">
                 <RankChartCard
-                  title="Top 5 phim theo doanh thu thuần"
-                  subtitle="Doanh thu sau giảm giá · triệu VNĐ"
-                  rightNote="Theo kỳ"
-                  rows={revenueRows}
+                  title={isZeroSalesPeriod ? 'Doanh thu theo phim (triệu đ)' : 'Top 5 phim theo doanh thu thuần'}
+                  subtitle={isZeroSalesPeriod ? 'Tất cả phim có giá trị 0 đ trong kỳ đã chọn' : 'Doanh thu sau giảm giá · triệu VNĐ'}
+                  rightNote={isZeroSalesPeriod ? undefined : 'Theo kỳ'}
+                  rows={isZeroSalesPeriod ? zeroChartRows : revenueRows}
                   isLoading={isLoading}
                   hasSearch={Boolean(q)}
-                  barColor="bg-[#dc2626]"
-                  barHeight="h-2 sm:h-[10px]"
-                  nameWidth="sm:w-[206px]"
-                  valueWidth="sm:w-[110px]"
-                  renderTitle={(m) => formatVnd(m.revenue ?? 0)}
-                  renderValue={(m) => formatChartRevenue(m.revenue)}
+                  barColor="#dc2626"
+                  maxBarThickness={isZeroSalesPeriod ? 14 : 52}
+                  minBarLength={isZeroSalesPeriod ? 4 : 0}
+                  ySuggestedMax={isZeroSalesPeriod ? 4 : undefined}
+                  getValue={(m) => (isZeroSalesPeriod ? 0 : m.revenue)}
+                  formatBarLabel={(m) => (isZeroSalesPeriod ? '0 đ' : formatChartRevenue(m.revenue))}
+                  formatYTick={(val, maxVal) => {
+                    if (isZeroSalesPeriod) return Number(val) === 0 ? '0' : '';
+                    return maxVal >= 1e6 ? decFmt.format(Number(val) / 1e6) : formatNum(val);
+                  }}
+                  formatTooltipValue={(m) => `Doanh thu: ${formatVnd(m?.revenue ?? 0)}`}
                 />
                 <RankChartCard
-                  title="Top 5 phim theo số vé bán"
-                  subtitle="Chỉ vé đã thanh toán thành công (bao gồm vé đổi điểm 0đ)"
-                  rows={ticketRows}
+                  title={isZeroSalesPeriod ? 'Số vé bán ra theo phim' : 'Top 5 phim theo số vé bán'}
+                  subtitle={isZeroSalesPeriod ? 'Giá trị thực tế: 0 vé cho mọi phim' : 'Chỉ vé đã thanh toán thành công (bao gồm vé đổi điểm 0đ)'}
+                  rows={isZeroSalesPeriod ? zeroChartRows : ticketRows}
                   isLoading={isLoading}
                   hasSearch={Boolean(q)}
-                  barColor="bg-[#2563eb]"
-                  barHeight="h-2 sm:h-[9px]"
-                  nameWidth="sm:w-[152px]"
-                  valueWidth="sm:w-[61px]"
-                  renderValue={(m) => formatNum(m.ticketCount)}
+                  barColor="#2563eb"
+                  maxBarThickness={isZeroSalesPeriod ? 14 : 34}
+                  minBarLength={isZeroSalesPeriod ? 4 : 0}
+                  ySuggestedMax={isZeroSalesPeriod ? 4 : undefined}
+                  getValue={(m) => (isZeroSalesPeriod ? 0 : m.ticketCount)}
+                  formatBarLabel={(m) => (isZeroSalesPeriod ? '0 vé' : formatNum(m.ticketCount))}
+                  formatYTick={(val) => {
+                    if (isZeroSalesPeriod) return Number(val) === 0 ? '0' : '';
+                    return Number.isInteger(Number(val)) ? formatNum(val) : '';
+                  }}
+                  formatTooltipValue={(m) => `Số vé: ${formatNum(m?.ticketCount)} vé`}
                 />
               </section>
 
@@ -915,17 +1078,26 @@ export default function AdminMovieReportPage() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#edf0f3] text-xs">
-                          {performanceRows.map((m) => (
+                          {performanceRows.map((m, idx) => (
                             <tr key={m.movieId ?? m.movieTitle} className="h-[43px] transition hover:bg-slate-50/70">
                               <td className="pr-3 pl-4 font-medium text-[#202632]">
-                                <span className="line-clamp-1" title={m.movieTitle}>
-                                  {m.movieTitle}
+                                <span className="flex items-center gap-2.5">
+                                  {isZeroSalesPeriod && (
+                                    <span className="w-4 shrink-0 text-[11px] font-semibold text-[#687385]">{idx + 1}</span>
+                                  )}
+                                  <span className="line-clamp-1" title={m.movieTitle}>
+                                    {m.movieTitle}
+                                  </span>
                                 </span>
                               </td>
-                              <td className="px-3 font-medium text-[#202632]">{formatNum(m.ticketsSold)}</td>
+                              <td className="px-3 font-medium text-[#202632]">
+                                {isZeroSalesPeriod ? `${formatNum(m.ticketsSold)} vé` : formatNum(m.ticketsSold)}
+                              </td>
                               <td className="px-3 font-medium text-[#202632]">{formatVnd(m.netRevenue ?? 0)}</td>
-                              <td className="px-3 font-medium text-[#202632]">{formatNum(m.showtimeCount)}</td>
-                              <td className={`pr-4 pl-3 font-semibold ${occupancyColor(m.occupancyRate)}`}>
+                              <td className="px-3 font-medium text-[#202632]">
+                                {isZeroSalesPeriod ? `${formatNum(m.showtimeCount)} suất chiếu` : formatNum(m.showtimeCount)}
+                              </td>
+                              <td className={`pr-4 pl-3 font-semibold ${isZeroSalesPeriod ? 'text-[#687385]' : occupancyColor(m.occupancyRate)}`}>
                                 {formatPct(m.occupancyRate)}
                               </td>
                             </tr>
@@ -938,7 +1110,9 @@ export default function AdminMovieReportPage() {
 
                 <div className="border-t border-[#edf0f3] px-4 py-2">
                   <p className="text-[10px] leading-relaxed text-[#687385]">
-                    Chỉ giao dịch thành công · Doanh thu đã trừ mọi giảm giá, ưu đãi và điểm đổi.
+                    {isZeroSalesPeriod
+                      ? `Hiển thị ${performanceRows.length}/${statistics?.moviePerformances?.length ?? performanceRows.length} phim có lịch chiếu trong kỳ (tất cả có số vé bán và doanh thu bằng 0)`
+                      : 'Chỉ giao dịch thành công · Doanh thu đã trừ mọi giảm giá, ưu đãi và điểm đổi.'}
                   </p>
                 </div>
               </section>
