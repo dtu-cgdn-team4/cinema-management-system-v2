@@ -18,6 +18,20 @@ import {
   resignEmployee,
 } from '../api/adminEmployeeApi';
 
+function normalizeUpdatedEmployee(employee) {
+  return {
+    id: employee.id,
+    maNhanVien: employee.employeeCode,
+    hoTen: employee.fullName,
+    tenTaiKhoan: employee.username,
+    anhThe: employee.avatarUrl,
+    email: employee.email,
+    soDienThoai: employee.phoneNumber,
+    trangThaiLamViec: employee.status === 2 ? 'DISABLED' : 'WORKING',
+    trangThaiTaiKhoan: { trangThai: employee.status },
+  };
+}
+
 function Toast({ toast }) {
   if (!toast) return null;
   const Icon = toast.type === 'error' ? XCircle : toast.type === 'success' ? CheckCircle2 : Info;
@@ -46,6 +60,7 @@ export default function AdminEmployeeListPage() {
   const [toast, setToast] = useState(null);
   const [successBanner, setSuccessBanner] = useState('');
   const [promotedEmployee, setPromotedEmployee] = useState(null);
+  const [updatedEmployee, setUpdatedEmployee] = useState(null);
   const toastTimer = useRef(null);
   const detailRequestId = useRef(0);
   const { employees, totalElements, totalPages, counts, isLoading, error } = useEmployeeDirectory({
@@ -60,12 +75,25 @@ export default function AdminEmployeeListPage() {
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   useEffect(() => {
-    const incomingSuccess = location.state?.successMessage;
-    if (!incomingSuccess) return;
-    setSuccessBanner(incomingSuccess);
-    setPromotedEmployee(location.state?.promotedEmployee ?? null);
-    setRefreshKey((current) => current + 1);
-    navigate(location.pathname, { replace: true, state: null });
+    const incomingState = location.state;
+    const incomingSuccess = incomingState?.successMessage;
+    const incomingPromoted = incomingState?.promotedEmployee ?? null;
+    const incomingUpdated = incomingState?.updatedEmployee ?? null;
+    if (!incomingSuccess && !incomingPromoted && !incomingUpdated) return;
+
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setSuccessBanner(incomingSuccess || '');
+      setPromotedEmployee(incomingPromoted);
+      setUpdatedEmployee(incomingUpdated);
+      setRefreshKey((current) => current + 1);
+      navigate(location.pathname, { replace: true, state: null });
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [location.pathname, location.state, navigate]);
 
   const showToast = useCallback((type, message) => {
@@ -102,6 +130,11 @@ export default function AdminEmployeeListPage() {
     } finally {
       if (detailRequestId.current === requestId) setIsDetailLoading(false);
     }
+  };
+
+  const handleEdit = (employee) => {
+    setDetailEmployee(null);
+    navigate(`/admin/employees/${employee.id}/edit`);
   };
 
   const handleRequestTransition = (employee) => {
@@ -154,7 +187,7 @@ export default function AdminEmployeeListPage() {
           <div className="mb-4 flex justify-center">
             <div
               role="status"
-              className="inline-flex items-center gap-2 rounded-[10px] border border-[#86efac] bg-[#f0fdf5] px-4 py-2 text-[13px] font-medium text-[#065f46]"
+              className="inline-flex items-center gap-2 rounded-[10px] border border-[#86efac] bg-[#ecfdf3] px-[18px] py-[11px] text-[13px] font-medium text-[#065f46]"
             >
               <Check className="h-4 w-4 shrink-0 text-[#065f46]" />
               <span>{successBanner}</span>
@@ -167,7 +200,11 @@ export default function AdminEmployeeListPage() {
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">Quản lý nhân viên</h1>
               <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{counts.all} nhân viên</span>
             </div>
-            <p className="mt-1 text-sm text-slate-500">Quản lý hồ sơ nhân viên và quyền truy cập hệ thống</p>
+            <p className="mt-1 text-sm text-slate-500">
+              {updatedEmployee
+                ? 'Thông tin nhân viên đã được lưu. Bạn có thể tiếp tục cập nhật hoặc quay lại danh sách.'
+                : 'Quản lý hồ sơ nhân viên và quyền truy cập hệ thống'}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             {promotedEmployee && (
@@ -179,6 +216,15 @@ export default function AdminEmployeeListPage() {
                 Xem / Sửa hồ sơ vừa chuyển
               </button>
             )}
+            {updatedEmployee && (
+              <button
+                type="button"
+                onClick={() => handleView(normalizeUpdatedEmployee(updatedEmployee))}
+                className="rounded-lg border border-[#d9d9d9] bg-white px-4 py-2.5 text-sm font-medium text-[#111827] transition hover:bg-slate-50"
+              >
+                Xem lại hồ sơ
+              </button>
+            )}
             <EmployeeCreateMenu onToast={showToast} />
           </div>
         </div>
@@ -186,7 +232,16 @@ export default function AdminEmployeeListPage() {
         <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <EmployeeStatusTabs value={tab} counts={counts} onChange={handleTabChange} />
           <EmployeeFilters keyword={keywordInput} onKeywordChange={handleKeywordChange} onRefresh={refresh} isLoading={isLoading} />
-          <EmployeeTable employees={employees} isLoading={isLoading} error={error} onView={handleView} onReset={refresh} onToast={showToast} onRequestDisable={handleRequestDisable} />
+          <EmployeeTable
+            employees={employees}
+            isLoading={isLoading}
+            error={error}
+            onView={handleView}
+            onEdit={handleEdit}
+            onReset={refresh}
+            onRequestDisable={handleRequestDisable}
+            highlightedEmployeeId={updatedEmployee?.id ?? null}
+          />
           <EmployeePagination page={page} pageSize={pageSize} totalElements={totalElements} totalPages={totalPages} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
         </section>
       </main>
@@ -197,6 +252,7 @@ export default function AdminEmployeeListPage() {
         isLoading={isDetailLoading}
         error={detailError}
         onClose={() => setDetailEmployee(null)}
+        onEdit={handleEdit}
         onRequestTransition={handleRequestTransition}
       />
       <EmployeeCustomerTransitionModal
