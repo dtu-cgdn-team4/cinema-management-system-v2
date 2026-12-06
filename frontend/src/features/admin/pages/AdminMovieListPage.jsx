@@ -323,6 +323,10 @@ export default function AdminMovieListPage() {
                     key={item.key}
                     type="button"
                     onClick={() => {
+                      if (item.key === 'bookings') {
+                        navigate('/staff/bookings');
+                        return;
+                      }
                       if (item.path || item.key === 'staff') {
                         navigate(item.path || '/admin/employees');
                       } else if (!isActive) {
