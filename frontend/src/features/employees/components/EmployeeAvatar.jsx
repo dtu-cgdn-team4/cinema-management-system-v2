@@ -3,7 +3,7 @@ import { getInitials } from '../utils/employeePresentation';
 
 export default function EmployeeAvatar({ name, src, size = 'table' }) {
   const [hasError, setHasError] = useState(false);
-  const sizeClass = size === 'large' ? 'h-16 w-16 text-base' : 'h-9 w-7 text-[9px]';
+  const sizeClass = size === 'large' ? 'h-16 w-16 text-base' : size === 'modal' ? 'h-10 w-10 text-xs' : 'h-9 w-7 text-[9px]';
 
   if (src && !hasError) {
     return (

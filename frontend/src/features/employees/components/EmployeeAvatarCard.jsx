@@ -1,10 +1,25 @@
 import { useRef, useState } from 'react';
-import { AlertCircle, Loader2, Upload, X } from 'lucide-react';
+import { AlertCircle, Loader2, Upload, User, X } from 'lucide-react';
 import { sanitizeBlobPreviewUrl } from '../utils/employeeFormValidation';
 
 /**
- * Card chọn và xem trước ảnh đại diện dùng trong trang Thêm nhân viên mới.
- * Hỗ trợ chọn tệp qua hộp thoại hoặc kéo-thả, hiển thị trạng thái: đang tải, lỗi, preview hoặc chưa có ảnh.
+ * Chỉ cho phép URL ảnh đã lưu có scheme `http:` hoặc `https:` (chặn `javascript:` / `data:`).
+ */
+function sanitizeExistingAvatarUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Card chọn và xem trước ảnh đại diện dùng trong trang Thêm và Chỉnh sửa nhân viên.
+ * Hỗ trợ chọn tệp qua hộp thoại hoặc kéo-thả, hiển thị trạng thái: đang tải, lỗi, ảnh mới chọn, ảnh đã lưu hoặc chưa có ảnh.
  */
 export default function EmployeeAvatarCard({
   avatarFile,
@@ -14,10 +29,19 @@ export default function EmployeeAvatarCard({
   disabled,
   onSelectFile,
   onRemoveFile,
+  existingAvatarUrl = '',
+  existingAvatarStatusText = 'Đã tải ảnh lên Cloudinary',
+  canRemoveSavedAvatar = true,
+  savedRemoveDisabledReason = 'Chưa hỗ trợ xóa ảnh đã lưu trên hệ thống. Bạn chỉ có thể đổi ảnh mới hoặc hủy ảnh mới chưa chọn.',
 }) {
   const inputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
-  const safePreviewUrl = sanitizeBlobPreviewUrl(previewUrl);
+  const [failedExistingUrl, setFailedExistingUrl] = useState('');
+
+  const safeLocalPreviewUrl = sanitizeBlobPreviewUrl(previewUrl);
+  const safeExistingUrl = sanitizeExistingAvatarUrl(existingAvatarUrl);
+  const hasExistingImgError = Boolean(safeExistingUrl) && failedExistingUrl === safeExistingUrl;
+  const hasNewSelection = Boolean(avatarFile || safeLocalPreviewUrl);
 
   // Reset input.value trước khi mở picker để người dùng có thể chọn lại cùng một file nếu vừa xóa/lỗi
   const openPicker = () => {
@@ -51,13 +75,18 @@ export default function EmployeeAvatarCard({
     if (file) onSelectFile(file);
   };
 
+  const hasVisibleImage = Boolean((safeLocalPreviewUrl || (safeExistingUrl && !hasExistingImgError)) && !isUploading);
+
   const dropzoneStateClass = error
     ? 'border-dashed border-[#dc2626] bg-[#fef2f2]'
     : isDragging
       ? 'border-dashed border-[#dc2626] bg-[#fef2f2]/50'
-      : safePreviewUrl && !isUploading
+      : hasVisibleImage
         ? 'border-solid border-[#d9d9d9] bg-[#f3f4f6]'
         : 'border-dashed border-[#d9d9d9] bg-[#f3f4f6] hover:border-[#9ca3af]';
+
+  const showSavedAvatarRemoveNote =
+    !isUploading && !error && !hasNewSelection && Boolean(safeExistingUrl) && canRemoveSavedAvatar === false;
 
   return (
     <section className="flex w-full flex-col gap-[16px] rounded-[12px] border border-[#e5e7eb] bg-white px-[24px] py-[20px]">
@@ -118,15 +147,15 @@ export default function EmployeeAvatarCard({
             </span>
             <p className="text-[13px] font-semibold text-[#dc2626]">Tải ảnh thất bại</p>
             <p className="text-[11px] text-[#6b7280]">
-              {safePreviewUrl
+              {safeLocalPreviewUrl || safeExistingUrl
                 ? 'Ảnh hiện tại vẫn được giữ nguyên'
                 : 'Chọn tệp JPG, PNG hoặc WEBP ≤ 5 MB'}
             </p>
           </>
-        ) : safePreviewUrl ? (
+        ) : safeLocalPreviewUrl ? (
           <>
             <img
-              src={safePreviewUrl}
+              src={safeLocalPreviewUrl}
               alt={avatarFile?.name || 'Ảnh đại diện nhân viên'}
               className="h-[124px] w-[124px] rounded-full border-2 border-white object-cover shadow-xs"
             />
@@ -134,6 +163,31 @@ export default function EmployeeAvatarCard({
               {avatarFile?.name ? `Đã chọn: ${avatarFile.name}` : 'Ảnh đại diện đã sẵn sàng'}
             </p>
           </>
+        ) : safeExistingUrl ? (
+          hasExistingImgError ? (
+            <>
+              <div className="grid h-[124px] w-[124px] place-items-center rounded-full border-2 border-white bg-[#e5e7eb] text-[#6b7280] shadow-xs">
+                <User className="h-10 w-10" strokeWidth={1.75} />
+              </div>
+              <p className="text-[12px] font-medium text-[#6b7280]">Không thể hiển thị ảnh đã lưu</p>
+              <p className="text-[11px] text-[#9ca3af]">Kéo thả hoặc nhấn chọn tệp mới</p>
+            </>
+          ) : (
+            <>
+              <img
+                key={safeExistingUrl}
+                src={safeExistingUrl}
+                alt="Ảnh đại diện nhân viên hiện tại"
+                onError={() => setFailedExistingUrl(safeExistingUrl)}
+                className="h-[124px] w-[124px] rounded-full border-2 border-white object-cover shadow-xs"
+              />
+              {existingAvatarStatusText && (
+                <p className="max-w-full truncate text-[12px] font-medium text-[#065f46]">
+                  {existingAvatarStatusText}
+                </p>
+              )}
+            </>
+          )
         ) : (
           <>
             <Upload className="h-7 w-7 text-[#6b7280]" strokeWidth={1.75} />
@@ -150,64 +204,105 @@ export default function EmployeeAvatarCard({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-[8px]">
-        {isUploading ? (
-          <button
-            type="button"
-            disabled
-            className="inline-flex items-center justify-center rounded-[8px] border border-[#d9d9d9] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#6b7280] opacity-75"
-          >
-            Đang tải...
-          </button>
-        ) : error ? (
-          <>
+      <div className="flex flex-col gap-[8px]">
+        <div className="flex flex-wrap items-center gap-[8px]">
+          {isUploading ? (
             <button
               type="button"
-              onClick={openPicker}
-              disabled={disabled}
-              className="inline-flex cursor-pointer items-center justify-center rounded-[8px] border border-[#d9d9d9] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#111827] transition hover:bg-slate-50"
+              disabled
+              className="inline-flex items-center justify-center rounded-[8px] border border-[#d9d9d9] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#6b7280] opacity-75"
             >
-              Thử lại
+              Đang tải...
             </button>
-            {previewUrl && (
+          ) : error ? (
+            <>
+              <button
+                type="button"
+                onClick={openPicker}
+                disabled={disabled}
+                className="inline-flex cursor-pointer items-center justify-center rounded-[8px] border border-[#d9d9d9] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#111827] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Thử lại
+              </button>
+              {hasNewSelection && (
+                <button
+                  type="button"
+                  onClick={onRemoveFile}
+                  disabled={disabled}
+                  className="inline-flex cursor-pointer items-center justify-center rounded-[8px] border border-[#dc2626] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#dc2626] transition hover:bg-[#fef2f2] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Xóa ảnh
+                </button>
+              )}
+            </>
+          ) : hasNewSelection ? (
+            <>
+              <button
+                type="button"
+                onClick={openPicker}
+                disabled={disabled}
+                className="inline-flex cursor-pointer items-center justify-center rounded-[8px] border border-[#d9d9d9] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#111827] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Đổi ảnh
+              </button>
               <button
                 type="button"
                 onClick={onRemoveFile}
                 disabled={disabled}
-                className="inline-flex cursor-pointer items-center justify-center rounded-[8px] border border-[#dc2626] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#dc2626] transition hover:bg-[#fef2f2]"
+                className="inline-flex cursor-pointer items-center justify-center rounded-[8px] border border-[#dc2626] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#dc2626] transition hover:bg-[#fef2f2] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Xóa ảnh
               </button>
-            )}
-          </>
-        ) : previewUrl ? (
-          <>
+            </>
+          ) : safeExistingUrl ? (
+            <>
+              <button
+                type="button"
+                onClick={openPicker}
+                disabled={disabled}
+                className="inline-flex cursor-pointer items-center justify-center rounded-[8px] border border-[#d9d9d9] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#111827] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Đổi ảnh
+              </button>
+              {canRemoveSavedAvatar === false ? (
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  title={savedRemoveDisabledReason}
+                  className="inline-flex cursor-not-allowed items-center justify-center rounded-[8px] border border-[#e5e7eb] bg-[#f9fafb] px-[16px] py-[9px] text-[13px] font-medium text-[#9ca3af]"
+                >
+                  Xóa ảnh
+                </button>
+              ) : (
+                onRemoveFile && (
+                  <button
+                    type="button"
+                    onClick={onRemoveFile}
+                    disabled={disabled}
+                    className="inline-flex cursor-pointer items-center justify-center rounded-[8px] border border-[#dc2626] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#dc2626] transition hover:bg-[#fef2f2] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    Xóa ảnh
+                  </button>
+                )
+              )}
+            </>
+          ) : (
             <button
               type="button"
               onClick={openPicker}
               disabled={disabled}
-              className="inline-flex cursor-pointer items-center justify-center rounded-[8px] border border-[#d9d9d9] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#111827] transition hover:bg-slate-50"
+              className="inline-flex cursor-pointer items-center justify-center rounded-[8px] border border-[#d9d9d9] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#111827] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Đổi ảnh
+              Chọn tệp
             </button>
-            <button
-              type="button"
-              onClick={onRemoveFile}
-              disabled={disabled}
-              className="inline-flex cursor-pointer items-center justify-center rounded-[8px] border border-[#dc2626] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#dc2626] transition hover:bg-[#fef2f2]"
-            >
-              Xóa ảnh
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={openPicker}
-            disabled={disabled}
-            className="inline-flex cursor-pointer items-center justify-center rounded-[8px] border border-[#d9d9d9] bg-white px-[16px] py-[9px] text-[13px] font-medium text-[#111827] transition hover:bg-slate-50"
-          >
-            Chọn tệp
-          </button>
+          )}
+        </div>
+
+        {showSavedAvatarRemoveNote && (
+          <p className="text-[11px] leading-[1.4] text-[#6b7280]">
+            Chưa hỗ trợ xóa ảnh đã lưu trên BE; nút Xóa ảnh chỉ dùng để bỏ ảnh mới chưa lưu.
+          </p>
         )}
       </div>
     </section>
