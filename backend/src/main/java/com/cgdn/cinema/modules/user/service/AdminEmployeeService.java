@@ -11,7 +11,7 @@ import com.cgdn.cinema.infrastructure.storage.AvatarStorageService;
 import com.cgdn.cinema.infrastructure.storage.AvatarUploadResult;
 import com.cgdn.cinema.modules.cinema.entity.Cinema;
 import com.cgdn.cinema.modules.cinema.service.CinemaService;
-import com.cgdn.cinema.modules.user.dto.request.ChangePasswordRequest;
+import com.cgdn.cinema.modules.user.dto.request.AdminResetEmployeePasswordRequest;
 import com.cgdn.cinema.modules.user.dto.request.CreateEmployeeRequest;
 import com.cgdn.cinema.modules.user.dto.request.PromoteEmployeeRequest;
 import com.cgdn.cinema.modules.user.dto.request.UpdateEmployeeRequest;
@@ -474,18 +474,19 @@ public class AdminEmployeeService {
     }
 
     /**
-     * Cập nhật mật khẩu cho nhân viên đang hoạt động sau khi xác minh mật khẩu hiện tại.
-     * Thực hiện trong khóa ghi và transaction có PESSIMISTIC_WRITE để tránh race condition khi đổi mật khẩu đồng thời.
+     * Đặt lại mật khẩu cho nhân viên đang hoạt động bởi ADMIN (không yêu cầu mật khẩu hiện tại),
+     * bao gồm cả nhân viên liên kết Google chưa từng có mật khẩu nội bộ.
+     * Thực hiện trong khóa ghi và transaction có PESSIMISTIC_WRITE để tránh race condition khi đặt lại mật khẩu đồng thời.
      */
-    public void changeEmployeePassword(
+    public void resetEmployeePassword(
             Long employeeId,
-            ChangePasswordRequest request,
+            AdminResetEmployeePasswordRequest request,
             Long actorId,
             String actorUsername) {
         if (request == null) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
-        // Từ chối mọi trường ngoài hợp đồng (như userId, role, status) thay vì bỏ qua âm thầm.
+        // Từ chối mọi trường ngoài hợp đồng (như currentPassword, userId, role, status) thay vì bỏ qua âm thầm.
         if (!request.getUnknownFields().isEmpty()) {
             String unknown = request.getUnknownFields().iterator().next();
             throw new BusinessException(
@@ -497,20 +498,12 @@ public class AdminEmployeeService {
         synchronized (employeeWriteLock) {
             transactionTemplate.executeWithoutResult(status -> {
                 User employee = requireActiveEmployeeForUpdate(employeeId);
-                // Tài khoản nâng cấp từ Google chưa có mật khẩu nội bộ thì không thể xác minh mật khẩu cũ.
-                if (!StringUtils.hasText(employee.getPassword())) {
-                    throw new BusinessException(ErrorCode.GOOGLE_PASSWORD_NOT_SET);
-                }
-                // Không trim mật khẩu trước khi so khớp để giữ nguyên ký tự khoảng trắng nếu có trong credential.
-                if (request.getCurrentPassword() == null
-                        || !passwordEncoder.matches(request.getCurrentPassword(), employee.getPassword())) {
-                    throw new BusinessException(ErrorCode.CURRENT_PASSWORD_INVALID);
-                }
 
                 String newPassword = request.getNewPassword();
                 UserProfileValidator.validatePasswordPolicy(newPassword, "newPassword");
-                // So sánh bằng PasswordEncoder.matches vì mật khẩu hiện tại trong DB đang lưu dạng BCrypt hash.
-                if (passwordEncoder.matches(newPassword, employee.getPassword())) {
+                // So sánh bằng PasswordEncoder.matches khi đã có mật khẩu nội bộ trong DB; tài khoản Google chưa có mật khẩu được phép cấp mới.
+                if (StringUtils.hasText(employee.getPassword())
+                        && passwordEncoder.matches(newPassword, employee.getPassword())) {
                     throw new BusinessException(
                             ErrorCode.VALIDATION_ERROR,
                             "newPassword",
@@ -527,13 +520,13 @@ public class AdminEmployeeService {
                 saveAndFlushMappingConflicts(employee);
                 // Chỉ ghi nhận hành động và username nhân viên, tuyệt đối không ghi mật khẩu thô hoặc hash vào log.
                 recordAudit(
-                        "CHANGE_EMPLOYEE_PASSWORD",
+                        "RESET_EMPLOYEE_PASSWORD",
                         employee.getId(),
                         actorId,
                         actorUsername,
                         employee.getCinemaId(),
                         employee.getCinemaId(),
-                        "Cập nhật mật khẩu nhân viên username=" + employee.getUsername());
+                        "Đặt lại mật khẩu nhân viên username=" + employee.getUsername());
             });
         }
     }

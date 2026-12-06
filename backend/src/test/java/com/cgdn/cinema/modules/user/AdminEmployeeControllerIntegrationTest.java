@@ -1176,7 +1176,7 @@ class AdminEmployeeControllerIntegrationTest {
     }
 
     @Test
-    void adminChangeEmployeePassword_updatesPasswordAndAllowsLoginWithNewPasswordOnly() throws Exception {
+    void adminResetEmployeePassword_updatesPasswordAndAllowsLoginWithNewPasswordOnly() throws Exception {
         User staff = userRepository.save(createUser(
                 "staff_pwd_ok", "staff.pwd.ok@cinema.vn", "0905555111", "048099555111",
                 Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode()));
@@ -1186,14 +1186,13 @@ class AdminEmployeeControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "currentPassword": "Secret@123",
                                   "newPassword": "NewSecret@456",
                                   "confirmPassword": "NewSecret@456"
                                 }
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.message").value("Cập nhật mật khẩu nhân viên thành công"))
+                .andExpect(jsonPath("$.message").value("Đặt lại mật khẩu nhân viên thành công"))
                 .andExpect(jsonPath("$.data").doesNotExist())
                 .andReturn();
 
@@ -1230,10 +1229,7 @@ class AdminEmployeeControllerIntegrationTest {
     }
 
     @Test
-    void adminChangeEmployeePassword_validatesCurrentPasswordGooglePolicyConfirmAndTarget() throws Exception {
-        User staff = userRepository.save(createUser(
-                "staff_pwd_val", "staff.pwd.val@cinema.vn", "0905555222", "048099555222",
-                Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode()));
+    void adminResetEmployeePassword_setsPasswordForGoogleEmployeeAndPreservesGoogleId() throws Exception {
         User googleStaff = createUser(
                 "staff_pwd_google", "staff.pwd.google@cinema.vn", "0905555333", "048099555333",
                 Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode());
@@ -1241,6 +1237,42 @@ class AdminEmployeeControllerIntegrationTest {
         googleStaff.setGoogleId("google-sub-emp-1");
         googleStaff = userRepository.save(googleStaff);
 
+        mockMvc.perform(patch("/api/v1/admin/employees/" + googleStaff.getId() + "/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "newPassword": "NewSecret@456",
+                                  "confirmPassword": "NewSecret@456"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.message").value("Đặt lại mật khẩu nhân viên thành công"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+
+        User reloaded = userRepository.findById(googleStaff.getId()).orElseThrow();
+        assertThat(reloaded.getGoogleId()).isEqualTo("google-sub-emp-1");
+        assertThat(passwordEncoder.matches("NewSecret@456", reloaded.getPassword())).isTrue();
+
+        // Nhân viên Google sau khi được cấp mật khẩu nội bộ có thể đăng nhập bằng mật khẩu mới
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username": "staff_pwd_google",
+                                  "password": "NewSecret@456"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty());
+    }
+
+    @Test
+    void adminResetEmployeePassword_validatesPolicyConfirmUnknownFieldsAndTarget() throws Exception {
+        User staff = userRepository.save(createUser(
+                "staff_pwd_val", "staff.pwd.val@cinema.vn", "0905555222", "048099555222",
+                Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode()));
         User disabledStaff = userRepository.save(createUser(
                 "staff_pwd_disabled", "staff.pwd.disabled@cinema.vn", "0905555444", "048099555444",
                 Role.NHAN_VIEN, activeCinema1Id, RecordStatus.DELETED.getCode()));
@@ -1248,33 +1280,37 @@ class AdminEmployeeControllerIntegrationTest {
                 "cust_pwd_target", "cust.pwd.target@cinema.vn", "0905555555", "048099555555",
                 Role.KHACH_HANG, null, RecordStatus.ACTIVE.getCode()));
 
-        // Sai mật khẩu cũ -> 400 CURRENT_PASSWORD_INVALID
-        mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "currentPassword": "WrongPass@1",
-                                  "newPassword": "NewSecret@456",
-                                  "confirmPassword": "NewSecret@456"
-                                }
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("CURRENT_PASSWORD_INVALID"));
-
-        // Tài khoản Google chưa có mật khẩu -> 400 GOOGLE_PASSWORD_NOT_SET
-        mockMvc.perform(patch("/api/v1/admin/employees/" + googleStaff.getId() + "/password")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "currentPassword": "Secret@123",
-                                  "newPassword": "NewSecret@456",
-                                  "confirmPassword": "NewSecret@456"
-                                }
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("GOOGLE_PASSWORD_NOT_SET"));
+        // Từ chối trường ngoài hợp đồng: currentPassword, role, userId -> 400 INVALID_REQUEST
+        for (String extraBody : new String[]{
+                """
+                {
+                  "currentPassword": "Secret@123",
+                  "newPassword": "NewSecret@456",
+                  "confirmPassword": "NewSecret@456"
+                }
+                """,
+                """
+                {
+                  "newPassword": "NewSecret@456",
+                  "confirmPassword": "NewSecret@456",
+                  "role": "ADMIN"
+                }
+                """,
+                """
+                {
+                  "newPassword": "NewSecret@456",
+                  "confirmPassword": "NewSecret@456",
+                  "userId": 1
+                }
+                """
+        }) {
+            mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(extraBody))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"));
+        }
 
         // Mật khẩu mới yếu -> 400 VALIDATION_ERROR (errors.newPassword)
         mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
@@ -1282,7 +1318,6 @@ class AdminEmployeeControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "currentPassword": "Secret@123",
                                   "newPassword": "weak",
                                   "confirmPassword": "weak"
                                 }
@@ -1297,7 +1332,6 @@ class AdminEmployeeControllerIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "currentPassword", "Secret@123",
                                 "newPassword", over72Bytes,
                                 "confirmPassword", over72Bytes))))
                 .andExpect(status().isBadRequest())
@@ -1310,7 +1344,6 @@ class AdminEmployeeControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "currentPassword": "Secret@123",
                                   "newPassword": "Secret@123",
                                   "confirmPassword": "Secret@123"
                                 }
@@ -1325,7 +1358,6 @@ class AdminEmployeeControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "currentPassword": "Secret@123",
                                   "newPassword": "NewSecret@456",
                                   "confirmPassword": "Mismatch@456"
                                 }
@@ -1340,7 +1372,6 @@ class AdminEmployeeControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "currentPassword": "Secret@123",
                                   "newPassword": "NewSecret@456",
                                   "confirmPassword": "NewSecret@456"
                                 }
@@ -1354,7 +1385,6 @@ class AdminEmployeeControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "currentPassword": "Secret@123",
                                   "newPassword": "NewSecret@456",
                                   "confirmPassword": "NewSecret@456"
                                 }
@@ -1368,7 +1398,6 @@ class AdminEmployeeControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "currentPassword": "Secret@123",
                                   "newPassword": "NewSecret@456",
                                   "confirmPassword": "NewSecret@456"
                                 }
@@ -1386,7 +1415,7 @@ class AdminEmployeeControllerIntegrationTest {
     }
 
     @Test
-    void adminChangeEmployeePassword_requiresAdminRole() throws Exception {
+    void adminResetEmployeePassword_requiresAdminRole() throws Exception {
         User staff = userRepository.save(createUser(
                 "staff_pwd_authz", "staff.pwd.authz@cinema.vn", "0905555666", "048099555666",
                 Role.NHAN_VIEN, activeCinema1Id, RecordStatus.ACTIVE.getCode()));
@@ -1398,7 +1427,6 @@ class AdminEmployeeControllerIntegrationTest {
 
         String payload = """
                 {
-                  "currentPassword": "Secret@123",
                   "newPassword": "NewSecret@456",
                   "confirmPassword": "NewSecret@456"
                 }

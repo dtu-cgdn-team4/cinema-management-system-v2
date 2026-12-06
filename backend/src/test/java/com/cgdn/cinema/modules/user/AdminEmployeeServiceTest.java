@@ -10,7 +10,7 @@ import com.cgdn.cinema.infrastructure.storage.AvatarStorageService;
 import com.cgdn.cinema.infrastructure.storage.AvatarUploadResult;
 import com.cgdn.cinema.modules.cinema.entity.Cinema;
 import com.cgdn.cinema.modules.cinema.service.CinemaService;
-import com.cgdn.cinema.modules.user.dto.request.ChangePasswordRequest;
+import com.cgdn.cinema.modules.user.dto.request.AdminResetEmployeePasswordRequest;
 import com.cgdn.cinema.modules.user.dto.request.CreateEmployeeRequest;
 import com.cgdn.cinema.modules.user.dto.request.PromoteEmployeeRequest;
 import com.cgdn.cinema.modules.user.dto.request.UpdateEmployeeRequest;
@@ -246,13 +246,13 @@ class AdminEmployeeServiceTest {
     }
 
     @Test
-    void changeEmployeePassword_updatesEncodedPasswordWhenValid() {
+    void resetEmployeePassword_updatesEncodedPasswordWhenValid() {
         User employee = sampleEmployee(20L);
         employee.setPassword(passwordEncoder.encode("OldPass@123"));
         when(userRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(employee));
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        service.changeEmployeePassword(20L, passwordRequest("OldPass@123", "NewPass@456", "NewPass@456"), 1L, "admin");
+        service.resetEmployeePassword(20L, resetPasswordRequest("NewPass@456", "NewPass@456"), 1L, "admin");
 
         assertThat(passwordEncoder.matches("NewPass@456", employee.getPassword())).isTrue();
         assertThat(passwordEncoder.matches("OldPass@123", employee.getPassword())).isFalse();
@@ -260,44 +260,29 @@ class AdminEmployeeServiceTest {
     }
 
     @Test
-    void changeEmployeePassword_rejectsGoogleAccountWithoutPassword() {
+    void resetEmployeePassword_setsPasswordForGoogleEmployeeWithoutExistingPassword() {
         User employee = sampleEmployee(20L);
         employee.setPassword(null);
+        employee.setGoogleId("google-sub-emp-1");
         when(userRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(employee));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        assertThatThrownBy(() -> service.changeEmployeePassword(
-                20L, passwordRequest("OldPass@123", "NewPass@456", "NewPass@456"), 1L, "admin"))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.GOOGLE_PASSWORD_NOT_SET);
+        service.resetEmployeePassword(20L, resetPasswordRequest("NewPass@456", "NewPass@456"), 1L, "admin");
 
-        verify(userRepository, never()).saveAndFlush(any());
+        assertThat(employee.getGoogleId()).isEqualTo("google-sub-emp-1");
+        assertThat(passwordEncoder.matches("NewPass@456", employee.getPassword())).isTrue();
+        verify(userRepository).saveAndFlush(employee);
     }
 
     @Test
-    void changeEmployeePassword_rejectsWrongCurrentPassword() {
-        User employee = sampleEmployee(20L);
-        String originalHash = passwordEncoder.encode("OldPass@123");
-        employee.setPassword(originalHash);
-        when(userRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(employee));
-
-        assertThatThrownBy(() -> service.changeEmployeePassword(
-                20L, passwordRequest("WrongPass@1", "NewPass@456", "NewPass@456"), 1L, "admin"))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.CURRENT_PASSWORD_INVALID);
-
-        assertThat(employee.getPassword()).isEqualTo(originalHash);
-        verify(userRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    void changeEmployeePassword_rejectsWeakOver72BytesOrReusedPassword() {
+    void resetEmployeePassword_rejectsWeakOver72BytesOrReusedPassword() {
         User employee = sampleEmployee(20L);
         employee.setPassword(passwordEncoder.encode("OldPass@123"));
         when(userRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(employee));
 
         // Yếu (thiếu chữ hoa/số hoặc < 8 ký tự)
-        assertThatThrownBy(() -> service.changeEmployeePassword(
-                20L, passwordRequest("OldPass@123", "weakpass", "weakpass"), 1L, "admin"))
+        assertThatThrownBy(() -> service.resetEmployeePassword(
+                20L, resetPasswordRequest("weakpass", "weakpass"), 1L, "admin"))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> {
                     BusinessException biz = (BusinessException) ex;
@@ -308,8 +293,8 @@ class AdminEmployeeServiceTest {
         // Quá 72 byte UTF-8
         String over72Bytes = "Aa1" + "é".repeat(35);
         assertThat(over72Bytes.getBytes(StandardCharsets.UTF_8).length).isGreaterThan(72);
-        assertThatThrownBy(() -> service.changeEmployeePassword(
-                20L, passwordRequest("OldPass@123", over72Bytes, over72Bytes), 1L, "admin"))
+        assertThatThrownBy(() -> service.resetEmployeePassword(
+                20L, resetPasswordRequest(over72Bytes, over72Bytes), 1L, "admin"))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> {
                     BusinessException biz = (BusinessException) ex;
@@ -317,9 +302,9 @@ class AdminEmployeeServiceTest {
                     assertThat(biz.field()).isEqualTo("newPassword");
                 });
 
-        // Trùng mật khẩu cũ
-        assertThatThrownBy(() -> service.changeEmployeePassword(
-                20L, passwordRequest("OldPass@123", "OldPass@123", "OldPass@123"), 1L, "admin"))
+        // Trùng mật khẩu hiện tại (khi đã có mật khẩu)
+        assertThatThrownBy(() -> service.resetEmployeePassword(
+                20L, resetPasswordRequest("OldPass@123", "OldPass@123"), 1L, "admin"))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> {
                     BusinessException biz = (BusinessException) ex;
@@ -331,13 +316,13 @@ class AdminEmployeeServiceTest {
     }
 
     @Test
-    void changeEmployeePassword_rejectsConfirmMismatchAndUnknownFields() {
+    void resetEmployeePassword_rejectsConfirmMismatchAndUnknownFields() {
         User employee = sampleEmployee(20L);
         employee.setPassword(passwordEncoder.encode("OldPass@123"));
         when(userRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(employee));
 
-        assertThatThrownBy(() -> service.changeEmployeePassword(
-                20L, passwordRequest("OldPass@123", "NewPass@456", "OtherPass@456"), 1L, "admin"))
+        assertThatThrownBy(() -> service.resetEmployeePassword(
+                20L, resetPasswordRequest("NewPass@456", "OtherPass@456"), 1L, "admin"))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> {
                     BusinessException biz = (BusinessException) ex;
@@ -345,44 +330,49 @@ class AdminEmployeeServiceTest {
                     assertThat(biz.field()).isEqualTo("confirmPassword");
                 });
 
-        ChangePasswordRequest withUnknown = passwordRequest("OldPass@123", "NewPass@456", "NewPass@456");
-        withUnknown.captureUnknownField("role", "ADMIN");
-        assertThatThrownBy(() -> service.changeEmployeePassword(20L, withUnknown, 1L, "admin"))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REQUEST);
+        for (String unknownField : new String[]{"currentPassword", "role", "userId"}) {
+            AdminResetEmployeePasswordRequest withUnknown = resetPasswordRequest("NewPass@456", "NewPass@456");
+            withUnknown.captureUnknownField(unknownField, "tamper");
+            assertThatThrownBy(() -> service.resetEmployeePassword(20L, withUnknown, 1L, "admin"))
+                    .isInstanceOf(BusinessException.class)
+                    .satisfies(ex -> {
+                        BusinessException biz = (BusinessException) ex;
+                        assertThat(biz.getErrorCode()).isEqualTo(ErrorCode.INVALID_REQUEST);
+                        assertThat(biz.field()).isEqualTo(unknownField);
+                    });
+        }
 
         verify(userRepository, never()).saveAndFlush(any());
     }
 
     @Test
-    void changeEmployeePassword_rejectsMissingNonEmployeeAndDisabledEmployee() {
+    void resetEmployeePassword_rejectsMissingNonEmployeeAndDisabledEmployee() {
         when(userRepository.findByIdForUpdate(999L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.changeEmployeePassword(
-                999L, passwordRequest("OldPass@123", "NewPass@456", "NewPass@456"), 1L, "admin"))
+        assertThatThrownBy(() -> service.resetEmployeePassword(
+                999L, resetPasswordRequest("NewPass@456", "NewPass@456"), 1L, "admin"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.EMPLOYEE_NOT_FOUND);
 
         User customer = sampleCustomer(10L);
         when(userRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(customer));
-        assertThatThrownBy(() -> service.changeEmployeePassword(
-                10L, passwordRequest("OldPass@123", "NewPass@456", "NewPass@456"), 1L, "admin"))
+        assertThatThrownBy(() -> service.resetEmployeePassword(
+                10L, resetPasswordRequest("NewPass@456", "NewPass@456"), 1L, "admin"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.EMPLOYEE_NOT_FOUND);
 
         User disabledEmployee = sampleEmployee(30L);
         disabledEmployee.setStatus(RecordStatus.DELETED.getCode());
         when(userRepository.findByIdForUpdate(30L)).thenReturn(Optional.of(disabledEmployee));
-        assertThatThrownBy(() -> service.changeEmployeePassword(
-                30L, passwordRequest("OldPass@123", "NewPass@456", "NewPass@456"), 1L, "admin"))
+        assertThatThrownBy(() -> service.resetEmployeePassword(
+                30L, resetPasswordRequest("NewPass@456", "NewPass@456"), 1L, "admin"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.ACCOUNT_DISABLED);
 
         verify(userRepository, never()).saveAndFlush(any());
     }
 
-    private ChangePasswordRequest passwordRequest(String current, String next, String confirm) {
-        ChangePasswordRequest req = new ChangePasswordRequest();
-        req.setCurrentPassword(current);
+    private AdminResetEmployeePasswordRequest resetPasswordRequest(String next, String confirm) {
+        AdminResetEmployeePasswordRequest req = new AdminResetEmployeePasswordRequest();
         req.setNewPassword(next);
         req.setConfirmPassword(confirm);
         return req;
