@@ -78,6 +78,27 @@ export async function promoteCustomerToEmployee(formData) {
   return apiClient.post('/admin/employees/promotions', formData);
 }
 
+/** Lấy thông tin chi tiết nhân viên từ GET /api/v1/admin/employees/{id} cho màn hình chỉnh sửa. */
+export async function fetchAdminEmployeeForEdit(employeeId) {
+  const { default: apiClient } = await getApiModule();
+  return apiClient.get(`/admin/employees/${encodeURIComponent(String(employeeId).trim())}`);
+}
+
+/** Cập nhật thông tin nhân viên qua PATCH /api/v1/admin/employees/{id} (plain object JSON hoặc FormData). */
+export async function updateAdminEmployee(employeeId, payload) {
+  const { default: apiClient } = await getApiModule();
+  return apiClient.patch(`/admin/employees/${encodeURIComponent(String(employeeId).trim())}`, payload);
+}
+
+/** Đặt lại mật khẩu nhân viên qua PATCH /api/v1/admin/employees/{id}/password (không cần mật khẩu cũ). */
+export async function resetAdminEmployeePassword(employeeId, { newPassword, confirmPassword }) {
+  const { default: apiClient } = await getApiModule();
+  return apiClient.patch(
+    `/admin/employees/${encodeURIComponent(String(employeeId).trim())}/password`,
+    { newPassword, confirmPassword },
+  );
+}
+
 /** Chuẩn hóa thông báo lỗi trả về từ API nhân viên thành chuỗi tiếng Việt dễ đọc. */
 export async function getEmployeeErrorMessage(error) {
   try {
