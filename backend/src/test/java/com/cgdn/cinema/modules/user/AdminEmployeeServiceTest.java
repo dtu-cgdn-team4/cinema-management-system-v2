@@ -246,13 +246,13 @@ class AdminEmployeeServiceTest {
     }
 
     @Test
-    void changeEmployeePassword_updatesEncodedPasswordWhenValid() {
+    void changeEmployeePassword_updatesEncodedPasswordWithoutCurrentPassword() {
         User employee = sampleEmployee(20L);
         employee.setPassword(passwordEncoder.encode("OldPass@123"));
         when(userRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(employee));
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        service.changeEmployeePassword(20L, passwordRequest("OldPass@123", "NewPass@456", "NewPass@456"), 1L, "admin");
+        service.changeEmployeePassword(20L, passwordRequest(null, "NewPass@456", "NewPass@456"), 1L, "admin");
 
         assertThat(passwordEncoder.matches("NewPass@456", employee.getPassword())).isTrue();
         assertThat(passwordEncoder.matches("OldPass@123", employee.getPassword())).isFalse();
@@ -260,33 +260,16 @@ class AdminEmployeeServiceTest {
     }
 
     @Test
-    void changeEmployeePassword_rejectsGoogleAccountWithoutPassword() {
+    void changeEmployeePassword_allowsGoogleAccountWithoutExistingPassword() {
         User employee = sampleEmployee(20L);
         employee.setPassword(null);
         when(userRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(employee));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        assertThatThrownBy(() -> service.changeEmployeePassword(
-                20L, passwordRequest("OldPass@123", "NewPass@456", "NewPass@456"), 1L, "admin"))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.GOOGLE_PASSWORD_NOT_SET);
+        service.changeEmployeePassword(20L, passwordRequest(null, "NewPass@456", "NewPass@456"), 1L, "admin");
 
-        verify(userRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    void changeEmployeePassword_rejectsWrongCurrentPassword() {
-        User employee = sampleEmployee(20L);
-        String originalHash = passwordEncoder.encode("OldPass@123");
-        employee.setPassword(originalHash);
-        when(userRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(employee));
-
-        assertThatThrownBy(() -> service.changeEmployeePassword(
-                20L, passwordRequest("WrongPass@1", "NewPass@456", "NewPass@456"), 1L, "admin"))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode").isEqualTo(ErrorCode.CURRENT_PASSWORD_INVALID);
-
-        assertThat(employee.getPassword()).isEqualTo(originalHash);
-        verify(userRepository, never()).saveAndFlush(any());
+        assertThat(passwordEncoder.matches("NewPass@456", employee.getPassword())).isTrue();
+        verify(userRepository).saveAndFlush(employee);
     }
 
     @Test

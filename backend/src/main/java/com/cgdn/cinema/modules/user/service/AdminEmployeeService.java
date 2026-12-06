@@ -474,7 +474,7 @@ public class AdminEmployeeService {
     }
 
     /**
-     * Cập nhật mật khẩu cho nhân viên đang hoạt động sau khi xác minh mật khẩu hiện tại.
+     * Đặt lại mật khẩu mới cho nhân viên đang hoạt động (ADMIN cấp lại mật khẩu, không yêu cầu mật khẩu cũ).
      * Thực hiện trong khóa ghi và transaction có PESSIMISTIC_WRITE để tránh race condition khi đổi mật khẩu đồng thời.
      */
     public void changeEmployeePassword(
@@ -497,20 +497,12 @@ public class AdminEmployeeService {
         synchronized (employeeWriteLock) {
             transactionTemplate.executeWithoutResult(status -> {
                 User employee = requireActiveEmployeeForUpdate(employeeId);
-                // Tài khoản nâng cấp từ Google chưa có mật khẩu nội bộ thì không thể xác minh mật khẩu cũ.
-                if (!StringUtils.hasText(employee.getPassword())) {
-                    throw new BusinessException(ErrorCode.GOOGLE_PASSWORD_NOT_SET);
-                }
-                // Không trim mật khẩu trước khi so khớp để giữ nguyên ký tự khoảng trắng nếu có trong credential.
-                if (request.getCurrentPassword() == null
-                        || !passwordEncoder.matches(request.getCurrentPassword(), employee.getPassword())) {
-                    throw new BusinessException(ErrorCode.CURRENT_PASSWORD_INVALID);
-                }
 
                 String newPassword = request.getNewPassword();
                 UserProfileValidator.validatePasswordPolicy(newPassword, "newPassword");
-                // So sánh bằng PasswordEncoder.matches vì mật khẩu hiện tại trong DB đang lưu dạng BCrypt hash.
-                if (passwordEncoder.matches(newPassword, employee.getPassword())) {
+                // So sánh bằng PasswordEncoder.matches nếu nhân viên đã có mật khẩu nội bộ trong DB.
+                if (StringUtils.hasText(employee.getPassword())
+                        && passwordEncoder.matches(newPassword, employee.getPassword())) {
                     throw new BusinessException(
                             ErrorCode.VALIDATION_ERROR,
                             "newPassword",
