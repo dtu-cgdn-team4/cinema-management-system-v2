@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import EmployeeAdminShell from '../components/EmployeeAdminShell';
 import EmployeeCreateMenu from '../components/EmployeeCreateMenu';
 import EmployeeCustomerTransitionModal from '../components/EmployeeCustomerTransitionModal';
+import EmployeeDisableModal from '../components/EmployeeDisableModal';
 import EmployeeDetailModal from '../components/EmployeeDetailModal';
 import EmployeeFilters from '../components/EmployeeFilters';
 import EmployeePagination from '../components/EmployeePagination';
@@ -13,6 +14,7 @@ import useEmployeeDirectory from '../hooks/useEmployeeDirectory';
 import {
   fetchEmployeeDetail,
   getEmployeeErrorMessage,
+  disableEmployee,
   resignEmployee,
 } from '../api/adminEmployeeApi';
 
@@ -34,10 +36,13 @@ export default function AdminEmployeeListPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [detailEmployee, setDetailEmployee] = useState(null);
   const [employeeToTransition, setEmployeeToTransition] = useState(null);
+  const [employeeToDisable, setEmployeeToDisable] = useState(null);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [isTransitionSubmitting, setIsTransitionSubmitting] = useState(false);
+  const [isDisableSubmitting, setIsDisableSubmitting] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [transitionError, setTransitionError] = useState('');
+  const [disableError, setDisableError] = useState('');
   const [toast, setToast] = useState(null);
   const [successBanner, setSuccessBanner] = useState('');
   const [promotedEmployee, setPromotedEmployee] = useState(null);
@@ -122,6 +127,26 @@ export default function AdminEmployeeListPage() {
     }
   };
 
+  const handleRequestDisable = (employee) => {
+    setDisableError('');
+    setEmployeeToDisable(employee);
+  };
+
+  const handleConfirmDisable = async (employee) => {
+    setIsDisableSubmitting(true);
+    setDisableError('');
+    try {
+      await disableEmployee(employee.id);
+      setEmployeeToDisable(null);
+      showToast('success', `Đã vô hiệu hóa tài khoản nhân viên ${employee.hoTen || ''}.`);
+      refresh();
+    } catch (requestError) {
+      setDisableError(await getEmployeeErrorMessage(requestError));
+    } finally {
+      setIsDisableSubmitting(false);
+    }
+  };
+
   return (
     <EmployeeAdminShell keyword={keywordInput} onKeywordChange={handleKeywordChange} onToast={(type, message) => showToast(type, message)}>
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
@@ -161,7 +186,7 @@ export default function AdminEmployeeListPage() {
         <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <EmployeeStatusTabs value={tab} counts={counts} onChange={handleTabChange} />
           <EmployeeFilters keyword={keywordInput} onKeywordChange={handleKeywordChange} onRefresh={refresh} isLoading={isLoading} />
-          <EmployeeTable employees={employees} isLoading={isLoading} error={error} onView={handleView} onReset={refresh} onToast={showToast} />
+          <EmployeeTable employees={employees} isLoading={isLoading} error={error} onView={handleView} onReset={refresh} onToast={showToast} onRequestDisable={handleRequestDisable} />
           <EmployeePagination page={page} pageSize={pageSize} totalElements={totalElements} totalPages={totalPages} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
         </section>
       </main>
@@ -180,6 +205,13 @@ export default function AdminEmployeeListPage() {
         error={transitionError}
         onClose={() => setEmployeeToTransition(null)}
         onConfirm={handleConfirmTransition}
+      />
+      <EmployeeDisableModal
+        employee={employeeToDisable}
+        isSubmitting={isDisableSubmitting}
+        error={disableError}
+        onClose={() => setEmployeeToDisable(null)}
+        onConfirm={handleConfirmDisable}
       />
     </EmployeeAdminShell>
   );
