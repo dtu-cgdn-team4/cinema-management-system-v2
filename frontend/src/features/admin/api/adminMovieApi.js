@@ -4,6 +4,7 @@
  * DELETE /api/admin/movies/{id}, GET /api/v1/movies/genres), đồng thời giữ nhánh mock
  * khi bật VITE_USE_MOCK_API=true phục vụ kiểm thử đơn vị.
  */
+import { formatDate, fromDateKey, toDateKey } from '../../../utils/format.js';
 import { INITIAL_MOCK_MOVIES, MOCK_GENRES, MOVIE_STATUS } from './mockMoviesData.js';
 
 const STORAGE_KEY = 'galaxy_admin_movies_mock_v3';
@@ -57,6 +58,15 @@ async function getAdminHttpClient() {
  * Trích xuất câu thông báo lỗi thân thiện bằng tiếng Việt từ phản hồi của server hoặc Exception.
  */
 export async function extractErrorMessage(err) {
+  const payload = err?.response?.data;
+  if (typeof Blob !== 'undefined' && payload instanceof Blob) {
+    try {
+      const parsed = JSON.parse(await payload.text());
+      if (parsed?.message) return parsed.message;
+    } catch {
+      // Bỏ qua nếu nội dung lỗi không phải JSON
+    }
+  }
   try {
     const { errorMessage } = await getApiModule();
     return errorMessage(err);
@@ -112,8 +122,8 @@ function saveMoviesToStorage(movies) {
 /**
  * Hàm chuẩn hóa chuỗi tiếng Việt: Bỏ dấu, chuyển chữ thường để tìm kiếm gần đúng chính xác.
  */
-function normalizeText(value = '') {
-  return value
+export function normalizeText(value = '') {
+  return String(value ?? '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -280,4 +290,148 @@ export async function softDeleteAdminMovie(movieId) {
 export async function resetAdminMoviesMock() {
   saveMoviesToStorage(INITIAL_MOCK_MOVIES);
   return [...INITIAL_MOCK_MOVIES];
+}
+
+// ============================================================================
+// Thống kê phim & Doanh thu (Task 6.16.1.1 — /api/v1/admin/reports/movies)
+// ============================================================================
+
+const REPORT_BASE_PATH = '/admin/reports/movies';
+
+const toYearMonth = (date) => toDateKey(date).slice(0, 7);
+
+const startOfIsoWeek = (date) => {
+  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  result.setDate(result.getDate() - ((result.getDay() + 6) % 7));
+  return result;
+};
+
+const addDaysToDate = (date, days) => {
+  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  result.setDate(result.getDate() + days);
+  return result;
+};
+
+export function getDefaultReportPeriod(mode, today = new Date()) {
+  if (mode === 'ALL') {
+    const year = today.getFullYear();
+    return { from: `${year}-01-01`, to: `${year}-12-31` };
+  }
+  if (mode === 'NGAY') {
+    const day = toDateKey(today);
+    return { from: day, to: day };
+  }
+  if (mode === 'TUAN') {
+    const start = startOfIsoWeek(today);
+    return { from: toDateKey(start), to: toDateKey(addDaysToDate(start, 6)) };
+  }
+  const month = toYearMonth(today);
+  return { from: month, to: month };
+}
+
+export function resolveReportDateRange(mode, from, to) {
+  if (mode === 'ALL') {
+    const year = /^\d{4}/.test(from ?? '') ? from.slice(0, 4) : String(new Date().getFullYear());
+    return { fromDate: `${year}-01-01`, toDate: `${year}-12-31` };
+  }
+  if (mode === 'THANG') {
+    if (!/^\d{4}-\d{2}$/.test(from ?? '') || !/^\d{4}-\d{2}$/.test(to ?? '')) {
+      return { error: 'Vui lòng chọn đầy đủ tháng bắt đầu và tháng kết thúc.' };
+    }
+    const [startYear, startMonth] = from.split('-').map(Number);
+    const [endYear, endMonth] = to.split('-').map(Number);
+    if (startMonth < 1 || startMonth > 12 || endMonth < 1 || endMonth > 12) {
+      return { error: 'Tháng được chọn không hợp lệ.' };
+    }
+    const startDate = new Date(startYear, startMonth - 1, 1);
+    const endDate = new Date(endYear, endMonth, 0);
+    if (startDate > endDate) return { error: 'Tháng bắt đầu không được sau tháng kết thúc.' };
+    return { fromDate: toDateKey(startDate), toDate: toDateKey(endDate) };
+  }
+
+  if (mode === 'TUAN') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from ?? '')) {
+      return { error: 'Vui lòng chọn ngày bắt đầu của tuần.' };
+    }
+    const startDate = fromDateKey(from);
+    if (Number.isNaN(startDate.getTime())) {
+      return { error: 'Ngày bắt đầu tuần không hợp lệ.' };
+    }
+    return { fromDate: toDateKey(startDate), toDate: toDateKey(addDaysToDate(startDate, 6)) };
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(to ?? '')) {
+    return { error: 'Vui lòng chọn đầy đủ ngày bắt đầu và ngày kết thúc.' };
+  }
+  const startDate = fromDateKey(from);
+  const endDate = fromDateKey(to);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+    return { error: 'Ngày được chọn không hợp lệ.' };
+  }
+  if (startDate > endDate) return { error: 'Ngày bắt đầu không được sau ngày kết thúc.' };
+
+  return { fromDate: toDateKey(startDate), toDate: toDateKey(endDate) };
+}
+
+export function formatReportPeriodLabel(mode, from, to) {
+  if (mode === 'ALL') {
+    const year = /^\d{4}/.test(from ?? '') ? from.slice(0, 4) : String(new Date().getFullYear());
+    return `Năm ${year}`;
+  }
+  const range = resolveReportDateRange(mode, from, to);
+  if (range.error) return 'Chọn khoảng thời gian';
+  if (mode === 'THANG') {
+    const startLabel = `${range.fromDate.slice(5, 7)}/${range.fromDate.slice(0, 4)}`;
+    const endLabel = `${range.toDate.slice(5, 7)}/${range.toDate.slice(0, 4)}`;
+    return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
+  }
+  const startLabel = formatDate(fromDateKey(range.fromDate));
+  const endLabel = formatDate(fromDateKey(range.toDate));
+  return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
+}
+
+export function buildMovieReportParams({ mode, from, to, cinemaId, movieId }) {
+  const range = resolveReportDateRange(mode, from, to);
+  if (range.error) return { error: range.error };
+  const params = { timeType: mode, fromDate: range.fromDate, toDate: range.toDate };
+  if (cinemaId && cinemaId !== 'ALL') params.cinemaId = Number(cinemaId);
+  if (movieId && movieId !== 'ALL') params.movieId = Number(movieId);
+  return { params };
+}
+
+export async function fetchMovieStatistics(params, { signal } = {}) {
+  const { default: apiClient } = await getApiModule();
+  const data = await apiClient.get(REPORT_BASE_PATH, { params, signal });
+  const summary = data?.summary ?? {};
+  return {
+    summary: {
+      totalTickets: Number(summary.totalTickets) || 0,
+      ticketGrowthRate: summary.ticketGrowthRate ?? null,
+      netRevenue: Number(summary.netRevenue) || 0,
+      revenueGrowthRate: summary.revenueGrowthRate ?? null,
+      moviesWithSalesCount: Number(summary.moviesWithSalesCount) || 0,
+      topMovieTitle: summary.topMovieTitle || '',
+      topMovieTicketCount: Number(summary.topMovieTicketCount) || 0,
+    },
+    topRevenueMovies: Array.isArray(data?.topRevenueMovies) ? data.topRevenueMovies : [],
+    topTicketMovies: Array.isArray(data?.topTicketMovies) ? data.topTicketMovies : [],
+    moviePerformances: Array.isArray(data?.moviePerformances) ? data.moviePerformances : [],
+  };
+}
+
+export async function fetchMovieReportFilterOptions() {
+  const { default: apiClient } = await getApiModule();
+  const data = await apiClient.get(`${REPORT_BASE_PATH}/filter-options`);
+  return {
+    cinemas: Array.isArray(data?.cinemas) ? data.cinemas : [],
+    movies: Array.isArray(data?.movies) ? data.movies : [],
+  };
+}
+
+export async function downloadMovieReportExcel(params) {
+  const { default: apiClient } = await getApiModule();
+  return apiClient.get(`${REPORT_BASE_PATH}/export`, {
+    params: { ...params, format: 'XLSX' },
+    responseType: 'blob',
+  });
 }

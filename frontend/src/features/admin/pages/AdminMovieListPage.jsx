@@ -59,8 +59,8 @@ const NAV_ITEMS = [
   { key: 'bookings', label: 'Đặt vé', icon: Ticket, active: false },
   { key: 'rooms', label: 'Phòng chiếu', icon: Armchair, active: false },
   { key: 'members', label: 'Thành viên', icon: Users, active: false },
-  { key: 'staff', label: 'Nhân viên', icon: ContactRound, active: false },
-  { key: 'stats', label: 'Thống kê', icon: ChartNoAxesCombined, active: false },
+  { key: 'staff', label: 'Nhân viên', icon: ContactRound, active: false, path: '/admin/employees' },
+  { key: 'stats', label: 'Thống kê', icon: ChartNoAxesCombined, active: false, path: '/admin/reports/movies' },
 ];
 
 /**
@@ -323,7 +323,13 @@ export default function AdminMovieListPage() {
                     key={item.key}
                     type="button"
                     onClick={() => {
-                      if (!isActive) {
+                      if (item.key === 'bookings') {
+                        navigate('/staff/bookings');
+                        return;
+                      }
+                      if (item.path || item.key === 'staff') {
+                        navigate(item.path || '/admin/employees');
+                      } else if (!isActive) {
                         showToast('info', `Phân hệ "${item.label}" thuộc phạm vi task khác.`);
                       }
                     }}

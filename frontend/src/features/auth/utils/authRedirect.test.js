@@ -20,8 +20,15 @@ describe('getPostLoginRedirectPath', () => {
     assert.equal(getPostLoginRedirectPath({ role: 'KHACH_HANG' }, '/login'), '/');
   });
 
+  it('chuyển hướng STAFF hoặc NHAN_VIEN về /staff/bookings khi không có trang đích cụ thể', () => {
+    assert.equal(getPostLoginRedirectPath({ roleCode: 'STAFF' }, undefined), '/staff/bookings');
+    assert.equal(getPostLoginRedirectPath({ role: 'NHAN_VIEN' }, '/'), '/staff/bookings');
+    assert.equal(getPostLoginRedirectPath({ roleCode: 'STAFF' }, '/login'), '/staff/bookings');
+  });
+
   it('ngăn chặn open redirect với URL không hợp lệ', () => {
     assert.equal(getPostLoginRedirectPath({ role: 'ADMIN' }, '//evil.com'), '/admin/movies');
+    assert.equal(getPostLoginRedirectPath({ roleCode: 'STAFF' }, '//evil.com'), '/staff/bookings');
     assert.equal(getPostLoginRedirectPath({ role: 'KHACH_HANG' }, 'https://evil.com'), '/');
   });
 });

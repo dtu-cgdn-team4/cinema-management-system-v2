@@ -12,8 +12,27 @@ function InfoRow({ label, children }) {
   );
 }
 
-/** Thẻ "Thông Tin Vé Đặt" bên phải sơ đồ ghế: phim, suất, ghế đang chọn, tổng tiền và nút Tiếp tục. */
-export default function BookingSummary({ movie, showtime, prices, selected, onRemove, error, submitting, onSubmit }) {
+/**
+ * Thẻ "Thông Tin Vé Đặt": phim, suất, ghế, tổng tiền và nút sang bước sau. Bước chọn ghế cho bỏ ghế (`onRemove`);
+ * bước thanh toán truyền `discount` (tiền giảm đã chốt, 0 khi không có khuyến mãi) để hiện tiền vé, giảm giá và
+ * số tiền phải trả.
+ */
+export default function BookingSummary({
+  movie,
+  showtime,
+  prices,
+  selected,
+  onRemove,
+  error,
+  submitting,
+  onSubmit,
+  step = 2,
+  discount,
+  discountTitle,
+  submitLabel = 'Tiếp tục',
+  submittingLabel = 'Đang giữ ghế…',
+  note = 'Kiểm tra thông tin và thanh toán ở bước tiếp theo.',
+}) {
   const day = toDateKey(showtime.startTime) === toDateKey(new Date()) ? 'Hôm nay' : weekdayName(showtime.startTime);
   // Lúc sơ đồ ghế chưa tải xong thì lấy giá từ lượt giữ ghế (ghế giữ có sẵn giá)
   const byType = Object.entries(SEAT_TYPE_NAME)
@@ -32,7 +51,7 @@ export default function BookingSummary({ movie, showtime, prices, selected, onRe
           Thông Tin Vé Đặt
         </h2>
         <span className="rounded border border-brand/30 bg-brand/15 px-2 py-0.5 text-[10px] leading-3.75 font-bold tracking-wider text-brand uppercase">
-          Bước 2 / 3
+          Bước {step} / 3
         </span>
       </div>
 
@@ -79,15 +98,21 @@ export default function BookingSummary({ movie, showtime, prices, selected, onRe
           <ul className="flex flex-wrap gap-2">
             {selected.map((seat) => (
               <li key={seat.id}>
-                <button
-                  type="button"
-                  onClick={() => onRemove(seat)}
-                  aria-label={`Bỏ chọn ghế ${seat.label}`}
-                  className="flex items-center gap-2 rounded-lg border border-brand/30 bg-brand/15 px-3 py-1.75 font-bold text-brand transition hover:bg-brand/25"
-                >
-                  {seat.label}
-                  <X size={12} strokeWidth={1.5} absoluteStrokeWidth />
-                </button>
+                {onRemove ? (
+                  <button
+                    type="button"
+                    onClick={() => onRemove(seat)}
+                    aria-label={`Bỏ chọn ghế ${seat.label}`}
+                    className="flex items-center gap-2 rounded-lg border border-brand/30 bg-brand/15 px-3 py-1.75 font-bold text-brand transition hover:bg-brand/25"
+                  >
+                    {seat.label}
+                    <X size={12} strokeWidth={1.5} absoluteStrokeWidth />
+                  </button>
+                ) : (
+                  <span className="block rounded-lg border border-brand/30 bg-brand/15 px-3 py-1.75 font-bold text-brand">
+                    {seat.label}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -107,9 +132,23 @@ export default function BookingSummary({ movie, showtime, prices, selected, onRe
       </div>
 
       <div className="flex flex-col gap-1.25 border-t border-line pt-4">
+        {discount != null && (
+          <dl className="mb-2 flex flex-col gap-2 text-xs">
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted">Tiền vé</dt>
+              <dd className="font-semibold">{formatVnd(total)}</dd>
+            </div>
+            {discount > 0 && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Khuyến mãi{discountTitle && ` (${discountTitle})`}</dt>
+                <dd className="font-semibold whitespace-nowrap text-ok">-{formatVnd(discount)}</dd>
+              </div>
+            )}
+          </dl>
+        )}
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs text-muted">Tổng cộng</span>
-          <span className="text-2xl leading-8 font-black">{formatVnd(total)}</span>
+          <span className="text-2xl leading-8 font-black">{formatVnd(total - (discount ?? 0))}</span>
         </div>
         <p className="text-right text-[10px] leading-3.75 text-muted">Đã bao gồm VAT</p>
       </div>
@@ -127,10 +166,10 @@ export default function BookingSummary({ movie, showtime, prices, selected, onRe
           disabled={submitting}
           className="flex h-11 items-center justify-center gap-2 rounded-xl bg-linear-to-r from-brand to-brand-dark text-xs font-bold tracking-wider uppercase shadow-[0_8px_15px_-3px_rgb(234_56_77/0.3)] transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
         >
-          {submitting ? 'Đang giữ ghế…' : 'Tiếp tục'}
+          {submitting ? submittingLabel : submitLabel}
           {!submitting && <ArrowRight size={16} strokeWidth={1.5} absoluteStrokeWidth />}
         </button>
-        <p className="text-center text-[11px] text-muted">Kiểm tra thông tin và thanh toán ở bước tiếp theo.</p>
+        <p className="text-center text-[11px] text-muted">{note}</p>
       </div>
     </section>
   );

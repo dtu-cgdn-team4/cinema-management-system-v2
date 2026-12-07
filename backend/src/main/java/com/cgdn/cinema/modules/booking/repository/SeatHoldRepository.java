@@ -4,7 +4,9 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import com.cgdn.cinema.modules.booking.entity.SeatHold;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -25,6 +27,15 @@ public interface SeatHoldRepository extends JpaRepository<SeatHold, Long> {
             + " and h.status = com.cgdn.cinema.common.enums.SeatStatus.DANG_GIU and h.expiresAt > :now")
     List<SeatHold> findActiveHoldsByUser(@Param("showtimeId") Long showtimeId, @Param("userId") Long userId,
                                          @Param("now") LocalDateTime now);
+
+    /**
+     * Ghế DANG_GIU của khách ở suất, kể cả đã quá hạn mà job chưa nhả, khóa tới hết transaction: job nhả ghế
+     * và lượt giữ mới phải chờ thanh toán xong.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select h from SeatHold h where h.showtimeId = :showtimeId and h.userId = :userId"
+            + " and h.status = com.cgdn.cinema.common.enums.SeatStatus.DANG_GIU")
+    List<SeatHold> lockHoldsByUser(@Param("showtimeId") Long showtimeId, @Param("userId") Long userId);
 
     /** Mỗi phần tử: [showtimeId, số ghế đã có người]. */
     @Query("select h.showtimeId, count(h) from SeatHold h where h.showtimeId in :ids and " + ACTIVE

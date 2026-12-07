@@ -77,10 +77,10 @@ INSERT IGNORE INTO bang_gia (thu_trong_tuan, loai_ghe, gia) VALUES
 -- 6. CHƯƠNG TRÌNH KHUYẾN MÃI (khuyen_mai & khuyen_mai_thu)
 -- ------------------------------------------------------------------------------
 INSERT IGNORE INTO khuyen_mai (id, ma, tieu_de, noi_dung, hinh_anh_url, loai_giam, muc_giam, bat_dau, ket_thuc, tu_dong_ap_dung, trang_thai) VALUES
-    (1, NULL, 'Thứ 3 Vui Vẻ — Giảm 10.000 đ/vé', 'Mỗi thứ Ba hằng tuần, mọi suất chiếu được giảm 10.000 đ/vé, trừ thẳng vào tiền vé khi đặt online hoặc mua tại quầy.', 'https://images.unsplash.com/photo-1513151233558-d860c5398176?w=800', 'SO_TIEN', 10000, '2026-01-01 00:00:00', '2026-12-31 23:59:59', TRUE, 1),
-    (2, 'MEMBER15', 'Thành viên nhập mã giảm 15.000 đ/vé', 'Dành riêng cho khách hàng thành viên có tài khoản Galaxy Cinema khi đặt vé xem phim trực tuyến.', 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?w=800', 'SO_TIEN', 15000, '2026-01-01 00:00:00', '2026-12-31 23:59:59', FALSE, 1),
+    (1, NULL, 'Thứ 3 Vui Vẻ — Giảm 10.000 đ mỗi đơn', 'Mỗi thứ Ba hằng tuần, mọi suất chiếu được giảm 10.000 đ mỗi đơn, trừ thẳng vào tiền vé khi đặt online hoặc mua tại quầy.', 'https://images.unsplash.com/photo-1513151233558-d860c5398176?w=800', 'SO_TIEN', 10000, '2026-01-01 00:00:00', '2026-12-31 23:59:59', TRUE, 1),
+    (2, 'MEMBER15', 'Thành viên nhập mã giảm 15.000 đ mỗi đơn', 'Dành riêng cho khách hàng thành viên có tài khoản Galaxy Cinema khi đặt vé xem phim trực tuyến.', 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?w=800', 'SO_TIEN', 15000, '2026-01-01 00:00:00', '2026-12-31 23:59:59', FALSE, 1),
     (3, 'HSSV20', 'Học sinh sinh viên giảm 20% tiền vé', 'Ưu đãi 20% trên tổng hóa đơn vé xem phim cho học sinh, sinh viên xuất trình thẻ sinh viên hợp lệ.', 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800', 'PHAN_TRAM', 20, '2026-01-01 00:00:00', '2026-12-31 23:59:59', FALSE, 1),
-    (4, 'WEEKEND5', 'Cuối tuần nhập mã giảm 5.000 đ/vé', 'Nhập mã WEEKEND5 giảm ngay 5.000 đ/vé cho các suất chiếu Thứ 6, Thứ 7 và Chủ nhật.', 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=800', 'SO_TIEN', 5000, '2026-01-01 00:00:00', '2026-12-31 23:59:59', FALSE, 1),
+    (4, 'WEEKEND5', 'Cuối tuần nhập mã giảm 5.000 đ mỗi đơn', 'Nhập mã WEEKEND5 giảm ngay 5.000 đ mỗi đơn cho các suất chiếu Thứ 6, Thứ 7 và Chủ nhật.', 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=800', 'SO_TIEN', 5000, '2026-01-01 00:00:00', '2026-12-31 23:59:59', FALSE, 1),
     (5, 'PAYPAL10', 'Thanh toán ví PayPal giảm 10.000 đ', 'Giảm trực tiếp 10.000 đ cho khách hàng hoàn tất thanh toán vé trực tuyến qua cổng PayPal.', 'https://images.unsplash.com/photo-1556742049-0a67c5574f73?w=800', 'SO_TIEN', 10000, '2026-01-01 00:00:00', '2026-12-31 23:59:59', FALSE, 1);
 
 -- Áp dụng thứ cho khuyến mãi:
@@ -291,4 +291,81 @@ INSERT IGNORE INTO thanh_toan (id, dat_ve_id, phuong_thuc, so_tien, ma_giao_dich
     (103, 103, 'ZALOPAY', 255000, 'TXN_20261115_103', 'THANH_CONG', '2026-11-15 14:00:00'),
     (104, 104, 'VNPAY', 210000, 'TXN_20261116_104', 'THANH_CONG', '2026-11-16 10:15:00'),
     (105, 105, 'MOMO', 170000, 'TXN_20261116_105', 'THANH_CONG', '2026-11-16 08:30:00');
+
+-- Test employees with completed counter sales. Shared through Flyway sample data.
+INSERT IGNORE INTO nguoi_dung
+    (tai_khoan, mat_khau, ho_ten, email, so_dien_thoai, ngay_sinh, gioi_tinh, cccd, dia_chi, vai_tro, rap_id, trang_thai, avatar_url)
+VALUES
+    ('staff_sales01', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Nguyễn Hải Yến', 'haiyen.sales01@galaxy.test', '0905110101', '1998-04-16', 'Nữ', '079198001501', 'Bình Thạnh, TP. Hồ Chí Minh', 'NHAN_VIEN', 1, 1, 'https://image.dienthoaivui.com.vn/x,webp,q90/https://media-asset.dienthoaivui.com.vn/uploads/dashboard/editor_upload/avatar-cute-34.jpg'),
+    ('staff_sales02', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Trần Quốc Bảo', 'quocbao.sales02@galaxy.test', '0905110102', '1997-09-22', 'Nam', '079197001502', 'Quận 1, TP. Hồ Chí Minh', 'NHAN_VIEN', 1, 1, 'https://hinhnenpowerpoint.app/wp-content/uploads/2025/07/avatar-con-gian-cute.jpg'),
+    ('staff_sales03', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Lê Minh Anh', 'minhanh.sales03@galaxy.test', '0905110103', '2000-01-08', 'Nữ', '079200001503', 'Thủ Đức, TP. Hồ Chí Minh', 'NHAN_VIEN', 1, 1, 'https://jbagy.me/wp-content/uploads/2025/03/hinh-anh-cute-avatar-vo-tri-3.jpg'),
+    ('staff_sales04', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Phạm Gia Huy', 'giahuy.sales04@galaxy.test', '0905110104', '1999-12-03', 'Nam', '079199001504', 'Gò Vấp, TP. Hồ Chí Minh', 'NHAN_VIEN', 1, 1, 'https://wp-cms-media.s3.ap-east-1.amazonaws.com/lay_anh_dai_dien_facebook_dep_5_d472871f1d.jpg'),
+    ('staff_nosales01', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Đỗ Thu Trang', 'thutrang.preview01@galaxy.test', '0905110201', '1998-06-14', 'Nữ', '079198002501', 'Bình Thạnh, TP. Hồ Chí Minh', 'NHAN_VIEN', 1, 1, 'https://image.dienthoaivui.com.vn/x,webp,q90/https://media-asset.dienthoaivui.com.vn/uploads/dashboard/editor_upload/avatar-cute-34.jpg'),
+    ('staff_nosales02', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Vũ Đức Thành', 'ducthanh.preview02@galaxy.test', '0905110202', '1997-02-19', 'Nam', '079197002502', 'Quận 3, TP. Hồ Chí Minh', 'NHAN_VIEN', 1, 1, 'https://hinhnenpowerpoint.app/wp-content/uploads/2025/07/avatar-con-gian-cute.jpg'),
+    ('staff_nosales03', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Nguyễn Ngọc Diệp', 'ngocdiep.preview03@galaxy.test', '0905110203', '2001-10-27', 'Nữ', '079201002503', 'Thủ Đức, TP. Hồ Chí Minh', 'NHAN_VIEN', 1, 1, 'https://jbagy.me/wp-content/uploads/2025/03/hinh-anh-cute-avatar-vo-tri-3.jpg'),
+    ('staff_nosales04', '$2a$10$S/TmQQBk61EmbX03Rq2B.OdkRjVPjjFLWBodfyNRov1sAsP399wxe', 'Bùi Hoàng Phúc', 'hoangphuc.preview04@galaxy.test', '0905110204', '1999-03-11', 'Nam', '079199002504', 'Gò Vấp, TP. Hồ Chí Minh', 'NHAN_VIEN', 1, 1, 'https://wp-cms-media.s3.ap-east-1.amazonaws.com/lay_anh_dai_dien_facebook_dep_5_d472871f1d.jpg');
+
+INSERT IGNORE INTO dat_ve
+    (ma_dat_ve, nguoi_dung_id, suat_chieu_id, kenh, nhan_vien_id, ten_nguoi_nhan, sdt_nguoi_nhan, email_nguoi_nhan, tong_tien, tien_giam, thanh_tien, trang_thai_dat_ve, thanh_toan_luc, ngay_tao)
+SELECT 'GLX-STAFF-SALES-01', NULL, 101, 'TAI_QUAY', u.id, 'Nguyễn Thị Mai', '0912000101', 'mai.test01@example.com', 85000, 0, 85000, 'DA_THANH_TOAN', '2026-11-15 08:50:00', '2026-11-15 08:45:00'
+FROM nguoi_dung u WHERE u.tai_khoan = 'staff_sales01'
+  AND NOT EXISTS (SELECT 1 FROM dat_ve d WHERE d.ma_dat_ve = 'GLX-STAFF-SALES-01');
+INSERT IGNORE INTO dat_ve
+    (ma_dat_ve, nguoi_dung_id, suat_chieu_id, kenh, nhan_vien_id, ten_nguoi_nhan, sdt_nguoi_nhan, email_nguoi_nhan, tong_tien, tien_giam, thanh_tien, trang_thai_dat_ve, thanh_toan_luc, ngay_tao)
+SELECT 'GLX-STAFF-SALES-02', NULL, 102, 'TAI_QUAY', u.id, 'Trần Văn Nam', '0912000102', 'nam.test02@example.com', 85000, 0, 85000, 'DA_THANH_TOAN', '2026-11-15 12:20:00', '2026-11-15 12:15:00'
+FROM nguoi_dung u WHERE u.tai_khoan = 'staff_sales02'
+  AND NOT EXISTS (SELECT 1 FROM dat_ve d WHERE d.ma_dat_ve = 'GLX-STAFF-SALES-02');
+INSERT IGNORE INTO dat_ve
+    (ma_dat_ve, nguoi_dung_id, suat_chieu_id, kenh, nhan_vien_id, ten_nguoi_nhan, sdt_nguoi_nhan, email_nguoi_nhan, tong_tien, tien_giam, thanh_tien, trang_thai_dat_ve, thanh_toan_luc, ngay_tao)
+SELECT 'GLX-STAFF-SALES-03', NULL, 103, 'TAI_QUAY', u.id, 'Võ Ngọc Lan', '0912000103', 'lan.test03@example.com', 85000, 0, 85000, 'DA_THANH_TOAN', '2026-11-15 15:20:00', '2026-11-15 15:15:00'
+FROM nguoi_dung u WHERE u.tai_khoan = 'staff_sales03'
+  AND NOT EXISTS (SELECT 1 FROM dat_ve d WHERE d.ma_dat_ve = 'GLX-STAFF-SALES-03');
+INSERT IGNORE INTO dat_ve
+    (ma_dat_ve, nguoi_dung_id, suat_chieu_id, kenh, nhan_vien_id, ten_nguoi_nhan, sdt_nguoi_nhan, email_nguoi_nhan, tong_tien, tien_giam, thanh_tien, trang_thai_dat_ve, thanh_toan_luc, ngay_tao)
+SELECT 'GLX-STAFF-SALES-04', NULL, 104, 'TAI_QUAY', u.id, 'Đặng Hoàng Long', '0912000104', 'long.test04@example.com', 85000, 0, 85000, 'DA_THANH_TOAN', '2026-11-15 18:20:00', '2026-11-15 18:15:00'
+FROM nguoi_dung u WHERE u.tai_khoan = 'staff_sales04'
+  AND NOT EXISTS (SELECT 1 FROM dat_ve d WHERE d.ma_dat_ve = 'GLX-STAFF-SALES-04');
+
+INSERT IGNORE INTO ghe_suat_chieu (suat_chieu_id, ghe_id, dat_ve_id, gia, trang_thai_ghe)
+SELECT s.id, g.id, d.id, 85000, 'DA_THANH_TOAN'
+FROM suat_chieu s
+JOIN ghe g ON g.phong_chieu_id = s.phong_chieu_id
+JOIN dat_ve d ON d.ma_dat_ve = 'GLX-STAFF-SALES-01'
+WHERE s.id = 101
+  AND NOT EXISTS (SELECT 1 FROM ghe_suat_chieu x WHERE x.dat_ve_id = d.id)
+  AND NOT EXISTS (SELECT 1 FROM ghe_suat_chieu x WHERE x.suat_chieu_id = s.id AND x.ghe_id = g.id)
+ORDER BY g.id LIMIT 1;
+INSERT IGNORE INTO ghe_suat_chieu (suat_chieu_id, ghe_id, dat_ve_id, gia, trang_thai_ghe)
+SELECT s.id, g.id, d.id, 85000, 'DA_THANH_TOAN'
+FROM suat_chieu s
+JOIN ghe g ON g.phong_chieu_id = s.phong_chieu_id
+JOIN dat_ve d ON d.ma_dat_ve = 'GLX-STAFF-SALES-02'
+WHERE s.id = 102
+  AND NOT EXISTS (SELECT 1 FROM ghe_suat_chieu x WHERE x.dat_ve_id = d.id)
+  AND NOT EXISTS (SELECT 1 FROM ghe_suat_chieu x WHERE x.suat_chieu_id = s.id AND x.ghe_id = g.id)
+ORDER BY g.id LIMIT 1;
+INSERT IGNORE INTO ghe_suat_chieu (suat_chieu_id, ghe_id, dat_ve_id, gia, trang_thai_ghe)
+SELECT s.id, g.id, d.id, 85000, 'DA_THANH_TOAN'
+FROM suat_chieu s
+JOIN ghe g ON g.phong_chieu_id = s.phong_chieu_id
+JOIN dat_ve d ON d.ma_dat_ve = 'GLX-STAFF-SALES-03'
+WHERE s.id = 103
+  AND NOT EXISTS (SELECT 1 FROM ghe_suat_chieu x WHERE x.dat_ve_id = d.id)
+  AND NOT EXISTS (SELECT 1 FROM ghe_suat_chieu x WHERE x.suat_chieu_id = s.id AND x.ghe_id = g.id)
+ORDER BY g.id LIMIT 1;
+INSERT IGNORE INTO ghe_suat_chieu (suat_chieu_id, ghe_id, dat_ve_id, gia, trang_thai_ghe)
+SELECT s.id, g.id, d.id, 85000, 'DA_THANH_TOAN'
+FROM suat_chieu s
+JOIN ghe g ON g.phong_chieu_id = s.phong_chieu_id
+JOIN dat_ve d ON d.ma_dat_ve = 'GLX-STAFF-SALES-04'
+WHERE s.id = 104
+  AND NOT EXISTS (SELECT 1 FROM ghe_suat_chieu x WHERE x.dat_ve_id = d.id)
+  AND NOT EXISTS (SELECT 1 FROM ghe_suat_chieu x WHERE x.suat_chieu_id = s.id AND x.ghe_id = g.id)
+ORDER BY g.id LIMIT 1;
+
+INSERT INTO thanh_toan (dat_ve_id, phuong_thuc, so_tien, ma_giao_dich, trang_thai_thanh_toan, thoi_diem)
+SELECT d.id, 'VNPAY', d.thanh_tien, CONCAT('TXN-', d.ma_dat_ve), 'THANH_CONG', d.thanh_toan_luc
+FROM dat_ve d
+WHERE d.ma_dat_ve IN ('GLX-STAFF-SALES-01', 'GLX-STAFF-SALES-02', 'GLX-STAFF-SALES-03', 'GLX-STAFF-SALES-04')
+  AND NOT EXISTS (SELECT 1 FROM thanh_toan t WHERE t.dat_ve_id = d.id);
 
