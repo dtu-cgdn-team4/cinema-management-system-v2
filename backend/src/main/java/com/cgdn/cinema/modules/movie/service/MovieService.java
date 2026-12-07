@@ -8,6 +8,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -27,9 +28,11 @@ import com.cgdn.cinema.infrastructure.storage.PosterUploadResult;
 import com.cgdn.cinema.modules.movie.dto.request.MovieAdminPayload;
 import com.cgdn.cinema.modules.movie.dto.request.MovieCreateRequest;
 import com.cgdn.cinema.modules.movie.dto.request.MovieUpdateRequest;
+import com.cgdn.cinema.modules.movie.dto.request.RoomScheduleItem;
 import com.cgdn.cinema.modules.movie.dto.response.MovieAdminDetailResponse;
 import com.cgdn.cinema.modules.movie.dto.response.MovieAdminResponse;
 import com.cgdn.cinema.modules.movie.dto.response.MovieResponse;
+import com.cgdn.cinema.modules.movie.dto.response.RoomOptionResponse;
 import com.cgdn.cinema.modules.movie.entity.Genre;
 import com.cgdn.cinema.modules.movie.entity.Movie;
 import com.cgdn.cinema.modules.movie.mapper.MovieMapper;
@@ -183,6 +186,19 @@ public class MovieService {
         return PageResponse.from(moviePage.map(this::mapToAdminResponse));
     }
 
+    /** Lấy danh sách phòng chiếu đang hoạt động cho dropdown chọn phòng của Admin. */
+    public List<RoomOptionResponse> getActiveRoomOptions() {
+        return roomRepository.findAllActiveWithCinema(AppConstants.STATUS_ACTIVE).stream()
+                .map(room -> RoomOptionResponse.builder()
+                        .id(room.getId())
+                        .tenPhong(room.getName())
+                        .rapId(room.getCinema() != null ? room.getCinema().getId() : null)
+                        .tenRap(room.getCinema() != null ? room.getCinema().getName() : "")
+                        .thanhPho(room.getCinema() != null ? room.getCinema().getCity() : "")
+                        .build())
+                .toList();
+    }
+
     /** Lấy chi tiết phim cho Admin để hiển thị hoặc đổ dữ liệu vào form chỉnh sửa. */
     public MovieAdminDetailResponse getMovieAdminDetail(Long id) {
         Movie movie = movieRepository.findAdminById(id)
@@ -197,24 +213,24 @@ public class MovieService {
         return createMovie(request, null);
     }
 
-    /** Thêm phim mới kèm upload ảnh poster lên Cloudinary và tạo suất chiếu (kiểm tra trùng lịch phòng). */
+    /** Thêm phim mới kèm upload ảnh poster lên Cloudinary và tạo suất chiếu cho 1 hoặc nhiều phòng (kiểm tra trùng lịch). */
     @Transactional
     public MovieAdminDetailResponse createMovie(MovieCreateRequest request, MultipartFile posterFile) {
         validateScheduleDates(request.getNgayKhoiChieu(), request.getNgayKetThuc());
         Set<Genre> genres = resolveGenres(request.getTheLoaiIds());
 
-        Room room = roomRepository.findById(request.getPhongChieuId())
-                .orElseThrow(() -> new BusinessException(
-                        ErrorCode.ROOM_NOT_FOUND,
-                        "Không tìm thấy phòng chiếu với ID: " + request.getPhongChieuId()));
-        if (!Integer.valueOf(AppConstants.STATUS_ACTIVE).equals(room.getStatus())) {
-            throw new BusinessException(ErrorCode.ROOM_INACTIVE);
-        }
+        Map<Long, List<String>> requestedByRoom = resolveRequestedRoomSchedules(
+                request.getPhongChieuId(), request.getLichChieu(), request.getLichChieuTheoPhong());
 
-        List<LocalDateTime> startTimes = parseShowtimeStarts(
-                request.getLichChieu(), request.getNgayKhoiChieu(), request.getNgayKetThuc());
         int totalSlotMinutes = request.getThoiLuong() + AppConstants.CLEANING_BUFFER_MINUTES;
-        validateNoShowtimeOverlap(room, startTimes, totalSlotMinutes);
+        Map<Room, List<LocalDateTime>> validatedSchedules = new LinkedHashMap<>();
+        for (Map.Entry<Long, List<String>> entry : requestedByRoom.entrySet()) {
+            Room room = requireActiveRoom(entry.getKey());
+            List<LocalDateTime> startTimes = parseShowtimeStarts(
+                    entry.getValue(), request.getNgayKhoiChieu(), request.getNgayKetThuc());
+            validateNoShowtimeOverlap(room, startTimes, totalSlotMinutes);
+            validatedSchedules.put(room, startTimes);
+        }
 
         PosterUploadResult uploadedPoster = null;
         String resolvedPosterUrl;
@@ -238,17 +254,13 @@ public class MovieService {
 
             Movie savedMovie = movieRepository.save(movie);
 
-            List<Showtime> showtimesToSave = startTimes.stream()
-                    .map(start -> {
-                        Showtime showtime = new Showtime();
-                        showtime.setMovieId(savedMovie.getId());
-                        showtime.setRoom(room);
-                        showtime.setStartTime(start);
-                        showtime.setEndTime(start.plusMinutes(totalSlotMinutes));
-                        showtime.setStatus(AppConstants.STATUS_ACTIVE);
-                        return showtime;
-                    })
-                    .toList();
+            List<Showtime> showtimesToSave = new ArrayList<>();
+            for (Map.Entry<Room, List<LocalDateTime>> entry : validatedSchedules.entrySet()) {
+                Room room = entry.getKey();
+                for (LocalDateTime start : entry.getValue()) {
+                    showtimesToSave.add(buildShowtime(savedMovie.getId(), room, start, totalSlotMinutes));
+                }
+            }
             showtimeRepository.saveAll(showtimesToSave);
 
             return mapToAdminDetailResponse(savedMovie);
@@ -258,6 +270,47 @@ public class MovieService {
             }
             throw ex;
         }
+    }
+
+    private Map<Long, List<String>> resolveRequestedRoomSchedules(
+            Long singleRoomId, List<String> singleTimes, List<RoomScheduleItem> multiSchedules) {
+        Map<Long, List<String>> byRoom = new LinkedHashMap<>();
+        if (multiSchedules != null && !multiSchedules.isEmpty()) {
+            for (RoomScheduleItem item : multiSchedules) {
+                if (item == null || item.getPhongChieuId() == null) {
+                    throw new BusinessException(
+                            ErrorCode.VALIDATION_ERROR, "phongChieuId", "Vui lòng chọn phòng chiếu");
+                }
+                List<String> times = item.getLichChieu() != null
+                        ? item.getLichChieu().stream().filter(StringUtils::hasText).toList()
+                        : List.of();
+                if (times.isEmpty()) {
+                    throw new BusinessException(
+                            ErrorCode.VALIDATION_ERROR, "lichChieu", "Vui lòng thêm ít nhất một giờ chiếu cho phòng đã chọn");
+                }
+                byRoom.computeIfAbsent(item.getPhongChieuId(), k -> new ArrayList<>()).addAll(times);
+            }
+            return byRoom;
+        }
+
+        boolean hasRoom = singleRoomId != null;
+        boolean hasTimes = singleTimes != null && singleTimes.stream().anyMatch(StringUtils::hasText);
+        if (!hasRoom && !hasTimes) {
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_ERROR,
+                    "lichChieu",
+                    "Vui lòng chọn phòng chiếu và thêm ít nhất một giờ chiếu");
+        }
+        if (!hasRoom) {
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_ERROR, "phongChieuId", "Vui lòng chọn phòng chiếu");
+        }
+        if (!hasTimes) {
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_ERROR, "lichChieu", "Vui lòng thêm ít nhất một giờ chiếu");
+        }
+        byRoom.put(singleRoomId, singleTimes.stream().filter(StringUtils::hasText).toList());
+        return byRoom;
     }
 
     /** Cập nhật thông tin phim theo ID (JSON). */
@@ -293,14 +346,7 @@ public class MovieService {
         List<LocalDateTime> newStarts = List.of();
         int totalSlotMinutes = request.getThoiLuong() + AppConstants.CLEANING_BUFFER_MINUTES;
         if (hasRoom) {
-            targetRoom = roomRepository.findById(request.getPhongChieuId())
-                    .orElseThrow(() -> new BusinessException(
-                            ErrorCode.ROOM_NOT_FOUND,
-                            "Không tìm thấy phòng chiếu với ID: " + request.getPhongChieuId()));
-            if (!Integer.valueOf(AppConstants.STATUS_ACTIVE).equals(targetRoom.getStatus())) {
-                throw new BusinessException(ErrorCode.ROOM_INACTIVE);
-            }
-
+            targetRoom = requireActiveRoom(request.getPhongChieuId());
             newStarts = parseShowtimeStarts(
                     request.getLichChieu(), request.getNgayKhoiChieu(), request.getNgayKetThuc());
 
@@ -346,15 +392,7 @@ public class MovieService {
             if (hasRoom) {
                 Room finalRoom = targetRoom;
                 List<Showtime> showtimesToSave = newStarts.stream()
-                        .map(start -> {
-                            Showtime showtime = new Showtime();
-                            showtime.setMovieId(saved.getId());
-                            showtime.setRoom(finalRoom);
-                            showtime.setStartTime(start);
-                            showtime.setEndTime(start.plusMinutes(totalSlotMinutes));
-                            showtime.setStatus(AppConstants.STATUS_ACTIVE);
-                            return showtime;
-                        })
+                        .map(start -> buildShowtime(saved.getId(), finalRoom, start, totalSlotMinutes))
                         .toList();
                 showtimeRepository.saveAll(showtimesToSave);
             }
@@ -376,6 +414,27 @@ public class MovieService {
                         ErrorCode.MOVIE_NOT_FOUND, "Không tìm thấy phim với ID: " + id));
         movie.setStatus(RecordStatus.DELETED.getCode());
         movieRepository.save(movie);
+    }
+
+    private Room requireActiveRoom(Long roomId) {
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.ROOM_NOT_FOUND,
+                        "Không tìm thấy phòng chiếu với ID: " + roomId));
+        if (!Integer.valueOf(AppConstants.STATUS_ACTIVE).equals(room.getStatus())) {
+            throw new BusinessException(ErrorCode.ROOM_INACTIVE);
+        }
+        return room;
+    }
+
+    private Showtime buildShowtime(Long movieId, Room room, LocalDateTime start, int totalSlotMinutes) {
+        Showtime showtime = new Showtime();
+        showtime.setMovieId(movieId);
+        showtime.setRoom(room);
+        showtime.setStartTime(start);
+        showtime.setEndTime(start.plusMinutes(totalSlotMinutes));
+        showtime.setStatus(AppConstants.STATUS_ACTIVE);
+        return showtime;
     }
 
     private void validateScheduleDates(LocalDate releaseDate, LocalDate endDate) {

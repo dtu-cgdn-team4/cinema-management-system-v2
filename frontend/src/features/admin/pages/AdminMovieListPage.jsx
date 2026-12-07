@@ -7,7 +7,7 @@
  * - Xóa mềm qua hộp thoại xác nhận "Bạn có chắc chắn muốn ngừng chiếu bộ phim này?".
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Armchair,
   Bell,
@@ -85,6 +85,7 @@ function getPaginationItems(currentPage, totalPages) {
 
 export default function AdminMovieListPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuth();
   const searchInputRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -124,6 +125,14 @@ export default function AdminMovieListPage() {
   }, []);
 
   useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
+
+  // Hiển thị thông báo khi quay về từ trang Thêm mới / Chỉnh sửa phim
+  useEffect(() => {
+    if (location.state?.toast?.title) {
+      showToast(location.state.toast.type || 'success', location.state.toast.title);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, navigate, showToast]);
 
   // Debounce từ khóa tìm kiếm để tránh gửi request liên tục mỗi lần gõ phím
   useEffect(() => {
@@ -479,9 +488,7 @@ export default function AdminMovieListPage() {
 
               <button
                 type="button"
-                onClick={() =>
-                  showToast('info', 'Chức năng Thêm mới phim thuộc phạm vi Task 4 (6.14.1.2).')
-                }
+                onClick={() => navigate('/admin/movies/new')}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#E11D48] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-rose-700"
               >
                 <Plus className="h-4 w-4" />

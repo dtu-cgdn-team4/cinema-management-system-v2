@@ -435,3 +435,94 @@ export async function downloadMovieReportExcel(params) {
     responseType: 'blob',
   });
 }
+
+const MOCK_ADMIN_CINEMAS = [
+  { id: 1, name: 'Galaxy Landmark 81', city: 'TP. Hồ Chí Minh' },
+  { id: 2, name: 'Galaxy Nguyễn Du', city: 'TP. Hồ Chí Minh' },
+  { id: 3, name: 'Galaxy Đà Nẵng Center', city: 'Đà Nẵng' },
+  { id: 4, name: 'Galaxy Quang Trung', city: 'TP. Hồ Chí Minh' },
+];
+
+const MOCK_ADMIN_ROOMS = [
+  { id: 1, tenPhong: 'Cinema 01 (2D Standard)', rapId: 1, tenRap: 'Galaxy Landmark 81', thanhPho: 'TP. Hồ Chí Minh' },
+  { id: 2, tenPhong: 'Cinema 02 (VIP Premiere)', rapId: 1, tenRap: 'Galaxy Landmark 81', thanhPho: 'TP. Hồ Chí Minh' },
+  { id: 3, tenPhong: 'Cinema 01', rapId: 2, tenRap: 'Galaxy Nguyễn Du', thanhPho: 'TP. Hồ Chí Minh' },
+  { id: 4, tenPhong: 'Cinema 01 (2D Dragon)', rapId: 3, tenRap: 'Galaxy Đà Nẵng Center', thanhPho: 'Đà Nẵng' },
+];
+
+/**
+ * Lấy danh sách rạp chiếu đang hoạt động kèm khu vực (thành phố): GET /api/v1/cinemas.
+ */
+export async function fetchAdminCinemas() {
+  if (isMockEnabled()) {
+    return MOCK_ADMIN_CINEMAS;
+  }
+  const { default: apiClient } = await getApiModule();
+  const list = await apiClient.get('/cinemas');
+  return Array.isArray(list) ? list : [];
+}
+
+/**
+ * Lấy danh sách phòng chiếu đang hoạt động từ API: GET /api/admin/movies/rooms.
+ */
+export async function fetchAdminRooms() {
+  if (isMockEnabled()) {
+    return MOCK_ADMIN_ROOMS;
+  }
+  const adminClient = await getAdminHttpClient();
+  const list = await adminClient.get('/api/admin/movies/rooms');
+  return Array.isArray(list) ? list : [];
+}
+
+/**
+ * Thêm phim mới kèm upload ảnh poster lên Cloudinary và tạo lịch chiếu:
+ * POST /api/admin/movies (multipart/form-data).
+ */
+export async function createAdminMovie(formData) {
+  if (isMockEnabled()) {
+    const allMovies = loadMoviesFromStorage();
+    const nextId = allMovies.reduce((max, m) => Math.max(max, Number(m.id) || 0), 0) + 1;
+    const created = {
+      id: nextId,
+      code: `PH${String(nextId).padStart(3, '0')}`,
+      title: String(formData.get('tenPhim') || ''),
+      posterUrl: String(formData.get('posterUrl') || ''),
+      genres: [],
+      duration: Number(formData.get('thoiLuong') || 0),
+      ageRating: String(formData.get('nhanTuoi') || 'P'),
+      releaseDate: String(formData.get('ngayKhoiChieu') || ''),
+      endDate: String(formData.get('ngayKetThuc') || ''),
+      formats: [String(formData.get('phienBan') || '2D')],
+      totalShowtimes:
+        formData.getAll('lichChieu').length ||
+        Array.from(formData.entries()).filter(([k]) => k.endsWith('.lichChieu')).length,
+      status: MOVIE_STATUS.SAP_CHIEU,
+      rawStatus: 1,
+    };
+    saveMoviesToStorage([created, ...allMovies]);
+    return created;
+  }
+
+  const adminClient = await getAdminHttpClient();
+  return adminClient.post('/api/admin/movies', formData);
+}
+
+/**
+ * Trích xuất map lỗi từng trường (fieldErrors) từ phản hồi 400 của backend.
+ * GlobalExceptionHandler có thể đặt map lỗi ở `errors` hoặc `data` (khi errorCode = VALIDATION_ERROR).
+ */
+export function extractFieldErrors(err) {
+  const payload = err?.response?.data;
+  if (payload?.errors && typeof payload.errors === 'object' && !Array.isArray(payload.errors)) {
+    return payload.errors;
+  }
+  if (
+    payload?.errorCode === 'VALIDATION_ERROR' &&
+    payload?.data &&
+    typeof payload.data === 'object' &&
+    !Array.isArray(payload.data)
+  ) {
+    return payload.data;
+  }
+  return {};
+}

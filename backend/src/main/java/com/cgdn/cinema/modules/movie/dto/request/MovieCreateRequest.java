@@ -1,6 +1,7 @@
 package com.cgdn.cinema.modules.movie.dto.request;
 
 import com.cgdn.cinema.common.enums.AgeRating;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -17,7 +18,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Dữ liệu đầu vào khi Admin thêm phim mới (hỗ trợ cả multipart/form-data và JSON). */
+/** Dữ liệu đầu vào khi Admin thêm phim mới (hỗ trợ cả multipart/form-data và JSON, 1 hoặc nhiều phòng chiếu). */
 @Data
 @Builder
 @NoArgsConstructor
@@ -29,11 +30,11 @@ public class MovieCreateRequest implements MovieAdminPayload {
     private String tenPhim;
 
     @NotNull(message = "Vui lòng chọn ngày khởi chiếu")
-    @DateTimeFormat(pattern = "yyyy-M-d")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate ngayKhoiChieu;
 
     @NotNull(message = "Vui lòng chọn ngày kết thúc")
-    @DateTimeFormat(pattern = "yyyy-M-d")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate ngayKetThuc;
 
     @NotBlank(message = "Vui lòng nhập danh sách diễn viên")
@@ -75,10 +76,13 @@ public class MovieCreateRequest implements MovieAdminPayload {
     @NotEmpty(message = "Vui lòng chọn ít nhất một thể loại")
     private List<Long> theLoaiIds;
 
-    @NotNull(message = "Vui lòng chọn phòng chiếu")
+    /** Dùng khi gán 1 phòng chiếu đơn lẻ (tương thích ngược). */
     private Long phongChieuId;
 
-    /** Danh sách giờ chiếu (HH:mm hoặc yyyy-MM-ddTHH:mm). */
-    @NotEmpty(message = "Vui lòng thêm ít nhất một giờ chiếu")
+    /** Danh sách giờ chiếu cho 1 phòng đơn lẻ (HH:mm hoặc yyyy-MM-ddTHH:mm). */
     private List<String> lichChieu;
+
+    /** Danh sách lịch chiếu cho nhiều phòng ở nhiều rạp/khu vực khác nhau. */
+    @Valid
+    private List<RoomScheduleItem> lichChieuTheoPhong;
 }

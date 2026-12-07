@@ -1,11 +1,13 @@
 package com.cgdn.cinema.modules.movie.controller;
 
+import java.util.List;
 import com.cgdn.cinema.common.response.ApiResponse;
 import com.cgdn.cinema.common.response.PageResponse;
 import com.cgdn.cinema.modules.movie.dto.request.MovieCreateRequest;
 import com.cgdn.cinema.modules.movie.dto.request.MovieUpdateRequest;
 import com.cgdn.cinema.modules.movie.dto.response.MovieAdminDetailResponse;
 import com.cgdn.cinema.modules.movie.dto.response.MovieAdminResponse;
+import com.cgdn.cinema.modules.movie.dto.response.RoomOptionResponse;
 import com.cgdn.cinema.modules.movie.service.MovieService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -39,6 +41,13 @@ public class MovieAdminController {
             @PageableDefault(page = 0, size = 10, sort = "id", direction = Sort.Direction.DESC) Pageable pageable
     ) {
         return ApiResponse.success(movieService.getMovies(keyword, theLoaiId, status, pageable));
+    }
+
+    /** Lấy danh sách phòng chiếu đang hoạt động cho dropdown chọn phòng. */
+    @GetMapping("/rooms")
+    @Operation(summary = "Lấy danh sách phòng chiếu đang hoạt động cho Admin")
+    public ApiResponse<List<RoomOptionResponse>> getActiveRooms() {
+        return ApiResponse.success(movieService.getActiveRoomOptions());
     }
 
     /** Lấy chi tiết phim cho Admin để xem hoặc chỉnh sửa. */
