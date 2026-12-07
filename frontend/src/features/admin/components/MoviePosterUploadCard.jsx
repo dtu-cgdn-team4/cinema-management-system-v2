@@ -3,6 +3,21 @@ import { ImagePlus, Trash2, Upload } from 'lucide-react';
 import { FieldError } from './MovieFormFields';
 
 /**
+ * Chỉ cho phép URL xem trước ảnh có scheme hợp lệ (blob:, http:, https:) để chặn DOM XSS.
+ */
+function sanitizePosterPreviewUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    return ['blob:', 'http:', 'https:'].includes(parsed.protocol) ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
  * Thẻ chọn tệp và xem trước ảnh poster phim (tải lên Cloudinary khi submit).
  */
 export default function MoviePosterUploadCard({
@@ -14,6 +29,7 @@ export default function MoviePosterUploadCard({
   onRemoveFile,
 }) {
   const fileInputRef = useRef(null);
+  const safePosterPreview = sanitizePosterPreviewUrl(posterPreview);
 
   const handleRemove = () => {
     if (fileInputRef.current) {
@@ -32,10 +48,10 @@ export default function MoviePosterUploadCard({
       </p>
 
       <div className="mt-4">
-        {posterPreview ? (
+        {safePosterPreview ? (
           <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
             <img
-              src={posterPreview}
+              src={safePosterPreview}
               alt="Xem trước poster phim"
               className="aspect-[2/3] w-full object-cover"
             />
@@ -78,7 +94,7 @@ export default function MoviePosterUploadCard({
             className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
           >
             <Upload className="h-3.5 w-3.5" />
-            <span>{posterFile || posterPreview ? 'Đổi tệp ảnh khác' : 'Chọn tệp'}</span>
+            <span>{posterFile || safePosterPreview ? 'Đổi tệp ảnh khác' : 'Chọn tệp'}</span>
           </button>
         </div>
 

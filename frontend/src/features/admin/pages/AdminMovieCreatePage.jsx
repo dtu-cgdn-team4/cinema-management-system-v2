@@ -135,8 +135,10 @@ export default function AdminMovieCreatePage() {
     }
 
     if (posterPreview) URL.revokeObjectURL(posterPreview);
+    const safeMimeType = ALLOWED_IMAGE_TYPES.find((t) => t === file.type) || 'image/jpeg';
+    const safeBlob = new Blob([file], { type: safeMimeType });
     setPosterFile(file);
-    setPosterPreview(URL.createObjectURL(file));
+    setPosterPreview(URL.createObjectURL(safeBlob));
     setGeneralError('');
     clearFieldError('poster');
   };
