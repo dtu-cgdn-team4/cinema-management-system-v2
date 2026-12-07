@@ -16,6 +16,9 @@ public final class AppConstants {
     /** Thời gian giữ ghế chờ thanh toán, tính theo giờ server (Q&A #21, #33). */
     public static final int SEAT_HOLD_MINUTES = 10;
 
+    /** Thời gian dọn phòng cộng thêm sau mỗi suất chiếu (phút). */
+    public static final int CLEANING_BUFFER_MINUTES = 15;
+
     private AppConstants() {
     }
 }

@@ -15,8 +15,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/admin/movies")
@@ -46,15 +48,31 @@ public class MovieAdminController {
         return ApiResponse.success(movieService.getMovieAdminDetail(id));
     }
 
-    /** Thêm mới phim vào danh sách quản lý. */
-    @PostMapping
+    /** Thêm mới phim kèm upload ảnh poster lên Cloudinary và tạo suất chiếu. */
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Thêm mới phim")
-    public ApiResponse<MovieAdminDetailResponse> createMovie(@Valid @RequestBody MovieCreateRequest request) {
+    @Operation(summary = "Thêm mới phim (multipart/form-data với tệp ảnh poster)")
+    public ApiResponse<MovieAdminDetailResponse> createMovieMultipart(
+            @Valid @ModelAttribute MovieCreateRequest request,
+            @RequestPart(value = "poster", required = false) MultipartFile poster
+    ) {
         return ApiResponse.success(
                 HttpStatus.CREATED.value(),
                 "Thêm phim mới thành công",
-                movieService.createMovie(request));
+                movieService.createMovie(request, poster));
+    }
+
+    /** Thêm mới phim bằng JSON payload (dùng posterUrl có sẵn). */
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Thêm mới phim (JSON)")
+    public ApiResponse<MovieAdminDetailResponse> createMovieJson(
+            @Valid @RequestBody MovieCreateRequest request
+    ) {
+        return ApiResponse.success(
+                HttpStatus.CREATED.value(),
+                "Thêm phim mới thành công",
+                movieService.createMovie(request, null));
     }
 
     /** Cập nhật thông tin phim theo ID. */

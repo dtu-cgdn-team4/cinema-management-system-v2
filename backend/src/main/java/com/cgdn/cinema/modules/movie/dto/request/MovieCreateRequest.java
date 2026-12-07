@@ -6,16 +6,18 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
 import java.util.List;
 
-/** Dữ liệu đầu vào khi Admin thêm phim mới. */
+/** Dữ liệu đầu vào khi Admin thêm phim mới (hỗ trợ cả multipart/form-data và JSON). */
 @Data
 @Builder
 @NoArgsConstructor
@@ -27,9 +29,11 @@ public class MovieCreateRequest implements MovieAdminPayload {
     private String tenPhim;
 
     @NotNull(message = "Vui lòng chọn ngày khởi chiếu")
+    @DateTimeFormat(pattern = "yyyy-M-d")
     private LocalDate ngayKhoiChieu;
 
     @NotNull(message = "Vui lòng chọn ngày kết thúc")
+    @DateTimeFormat(pattern = "yyyy-M-d")
     private LocalDate ngayKetThuc;
 
     @NotBlank(message = "Vui lòng nhập danh sách diễn viên")
@@ -49,14 +53,19 @@ public class MovieCreateRequest implements MovieAdminPayload {
     @Max(value = 600, message = "Thời lượng phim không được vượt quá 600 phút")
     private Integer thoiLuong;
 
-    @NotNull(message = "Vui lòng chọn nhãn độ tuổi")
-    private AgeRating nhanTuoi;
+    @Pattern(regexp = "2D|3D", message = "Phiên bản phim chỉ chấp nhận 2D hoặc 3D")
+    @Builder.Default
+    private String phienBan = "2D";
+
+    /** Nhãn độ tuổi (P, K, T13, T16, T18); mặc định P nếu form không gửi. */
+    @Builder.Default
+    private AgeRating nhanTuoi = AgeRating.P;
 
     @NotBlank(message = "Vui lòng nhập đường dẫn trailer")
     @Size(max = 500, message = "Đường dẫn trailer không được vượt quá 500 ký tự")
     private String trailerUrl;
 
-    @NotBlank(message = "Vui lòng chọn hoặc nhập đường dẫn poster")
+    /** Đường dẫn poster (dùng khi không upload file poster qua multipart). */
     @Size(max = 500, message = "Đường dẫn poster không được vượt quá 500 ký tự")
     private String posterUrl;
 
@@ -65,4 +74,11 @@ public class MovieCreateRequest implements MovieAdminPayload {
 
     @NotEmpty(message = "Vui lòng chọn ít nhất một thể loại")
     private List<Long> theLoaiIds;
+
+    @NotNull(message = "Vui lòng chọn phòng chiếu")
+    private Long phongChieuId;
+
+    /** Danh sách giờ chiếu (HH:mm hoặc yyyy-MM-ddTHH:mm). */
+    @NotEmpty(message = "Vui lòng thêm ít nhất một giờ chiếu")
+    private List<String> lichChieu;
 }

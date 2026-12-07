@@ -2,7 +2,12 @@ package com.cgdn.cinema.modules.movie.service;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -11,10 +16,14 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import com.cgdn.cinema.common.constants.AppConstants;
+import com.cgdn.cinema.common.enums.AgeRating;
 import com.cgdn.cinema.common.enums.RecordStatus;
 import com.cgdn.cinema.common.response.PageResponse;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
+import com.cgdn.cinema.infrastructure.storage.MoviePosterValidator;
+import com.cgdn.cinema.infrastructure.storage.PosterStorageService;
+import com.cgdn.cinema.infrastructure.storage.PosterUploadResult;
 import com.cgdn.cinema.modules.movie.dto.request.MovieAdminPayload;
 import com.cgdn.cinema.modules.movie.dto.request.MovieCreateRequest;
 import com.cgdn.cinema.modules.movie.dto.request.MovieUpdateRequest;
@@ -26,6 +35,10 @@ import com.cgdn.cinema.modules.movie.entity.Movie;
 import com.cgdn.cinema.modules.movie.mapper.MovieMapper;
 import com.cgdn.cinema.modules.movie.repository.GenreRepository;
 import com.cgdn.cinema.modules.movie.repository.MovieRepository;
+import com.cgdn.cinema.modules.room.entity.Room;
+import com.cgdn.cinema.modules.room.repository.RoomRepository;
+import com.cgdn.cinema.modules.showtime.entity.Showtime;
+import com.cgdn.cinema.modules.showtime.repository.ShowtimeRepository;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -35,14 +48,23 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class MovieService {
 
+    private static final DateTimeFormatter TIME_DISPLAY_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DATE_DISPLAY_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     private final MovieRepository movieRepository;
     private final GenreRepository genreRepository;
+    private final RoomRepository roomRepository;
+    private final ShowtimeRepository showtimeRepository;
+    private final PosterStorageService posterStorageService;
+    private final MoviePosterValidator moviePosterValidator;
     private final Clock clock;
 
     /** Phim đang chiếu: hôm nay nằm trong [ngày khởi chiếu, ngày kết thúc] (Q&A #38). */
@@ -172,15 +194,70 @@ public class MovieService {
     /** Thêm phim mới vào hệ thống (trạng thái mặc định: 1 - Hoạt động). */
     @Transactional
     public MovieAdminDetailResponse createMovie(MovieCreateRequest request) {
+        return createMovie(request, null);
+    }
+
+    /** Thêm phim mới kèm upload ảnh poster lên Cloudinary và tạo suất chiếu (kiểm tra trùng lịch phòng). */
+    @Transactional
+    public MovieAdminDetailResponse createMovie(MovieCreateRequest request, MultipartFile posterFile) {
         validateScheduleDates(request.getNgayKhoiChieu(), request.getNgayKetThuc());
         Set<Genre> genres = resolveGenres(request.getTheLoaiIds());
 
-        Movie movie = new Movie();
-        applyPayload(movie, request, genres);
-        movie.setStatus(RecordStatus.ACTIVE.getCode());
+        Room room = roomRepository.findById(request.getPhongChieuId())
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.ROOM_NOT_FOUND,
+                        "Không tìm thấy phòng chiếu với ID: " + request.getPhongChieuId()));
+        if (!Integer.valueOf(AppConstants.STATUS_ACTIVE).equals(room.getStatus())) {
+            throw new BusinessException(ErrorCode.ROOM_INACTIVE);
+        }
 
-        Movie saved = movieRepository.save(movie);
-        return mapToAdminDetailResponse(saved);
+        List<LocalDateTime> startTimes = parseShowtimeStarts(
+                request.getLichChieu(), request.getNgayKhoiChieu(), request.getNgayKetThuc());
+        int totalSlotMinutes = request.getThoiLuong() + AppConstants.CLEANING_BUFFER_MINUTES;
+        validateNoShowtimeOverlap(room, startTimes, totalSlotMinutes);
+
+        PosterUploadResult uploadedPoster = null;
+        String resolvedPosterUrl;
+        if (posterFile != null && !posterFile.isEmpty()) {
+            byte[] posterBytes = moviePosterValidator.readAndValidate(posterFile);
+            uploadedPoster = posterStorageService.uploadMoviePoster(posterBytes, posterFile.getOriginalFilename());
+            resolvedPosterUrl = uploadedPoster.url();
+        } else if (StringUtils.hasText(request.getPosterUrl())) {
+            resolvedPosterUrl = request.getPosterUrl().trim();
+        } else {
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_ERROR,
+                    "poster",
+                    "Vui lòng chọn tệp ảnh poster hoặc nhập đường dẫn poster");
+        }
+
+        try {
+            Movie movie = new Movie();
+            applyPayload(movie, request, genres, resolvedPosterUrl);
+            movie.setStatus(RecordStatus.ACTIVE.getCode());
+
+            Movie savedMovie = movieRepository.save(movie);
+
+            List<Showtime> showtimesToSave = startTimes.stream()
+                    .map(start -> {
+                        Showtime showtime = new Showtime();
+                        showtime.setMovieId(savedMovie.getId());
+                        showtime.setRoom(room);
+                        showtime.setStartTime(start);
+                        showtime.setEndTime(start.plusMinutes(totalSlotMinutes));
+                        showtime.setStatus(AppConstants.STATUS_ACTIVE);
+                        return showtime;
+                    })
+                    .toList();
+            showtimeRepository.saveAll(showtimesToSave);
+
+            return mapToAdminDetailResponse(savedMovie);
+        } catch (RuntimeException ex) {
+            if (uploadedPoster != null) {
+                posterStorageService.deletePosterQuietly(uploadedPoster.publicId());
+            }
+            throw ex;
+        }
     }
 
     /** Cập nhật thông tin phim theo ID. */
@@ -193,7 +270,7 @@ public class MovieService {
         validateScheduleDates(request.getNgayKhoiChieu(), request.getNgayKetThuc());
         Set<Genre> genres = resolveGenres(request.getTheLoaiIds());
 
-        applyPayload(movie, request, genres);
+        applyPayload(movie, request, genres, request.getPosterUrl().trim());
         if (request.getTrangThai() != null) {
             validateRecordStatus(request.getTrangThai());
             movie.setStatus(request.getTrangThai());
@@ -242,7 +319,109 @@ public class MovieService {
         return ordered;
     }
 
-    private void applyPayload(Movie movie, MovieAdminPayload payload, Set<Genre> genres) {
+    private List<LocalDateTime> parseShowtimeStarts(
+            List<String> rawShowtimes, LocalDate releaseDate, LocalDate endDate) {
+        List<LocalDateTime> starts = new ArrayList<>();
+        for (String raw : rawShowtimes) {
+            if (!StringUtils.hasText(raw)) {
+                continue;
+            }
+            String trimmed = raw.trim();
+            LocalTime parsedTime = tryParseLocalTime(trimmed);
+            if (parsedTime != null) {
+                for (LocalDate date = releaseDate; !date.isAfter(endDate); date = date.plusDays(1)) {
+                    starts.add(LocalDateTime.of(date, parsedTime));
+                }
+                continue;
+            }
+            LocalDateTime parsedDateTime = tryParseLocalDateTime(trimmed);
+            if (parsedDateTime != null) {
+                LocalDate showDate = parsedDateTime.toLocalDate();
+                if (showDate.isBefore(releaseDate) || showDate.isAfter(endDate)) {
+                    throw new BusinessException(
+                            ErrorCode.INVALID_REQUEST,
+                            "Giờ chiếu " + trimmed + " phải nằm trong khoảng từ ngày khởi chiếu đến ngày kết thúc");
+                }
+                starts.add(parsedDateTime);
+                continue;
+            }
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_ERROR,
+                    "lichChieu",
+                    "Định dạng giờ chiếu không hợp lệ: '" + trimmed + "' (hỗ trợ HH:mm hoặc yyyy-MM-ddTHH:mm)");
+        }
+        if (starts.isEmpty()) {
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_ERROR,
+                    "lichChieu",
+                    "Vui lòng thêm ít nhất một giờ chiếu hợp lệ");
+        }
+        starts.sort(Comparator.naturalOrder());
+        return starts;
+    }
+
+    private LocalTime tryParseLocalTime(String value) {
+        try {
+            return LocalTime.parse(value, DateTimeFormatter.ISO_LOCAL_TIME);
+        } catch (DateTimeParseException ex) {
+            try {
+                return LocalTime.parse(value, DateTimeFormatter.ofPattern("H:mm"));
+            } catch (DateTimeParseException ignored) {
+                return null;
+            }
+        }
+    }
+
+    private LocalDateTime tryParseLocalDateTime(String value) {
+        try {
+            return LocalDateTime.parse(value, DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        } catch (DateTimeParseException ex) {
+            return null;
+        }
+    }
+
+    private void validateNoShowtimeOverlap(Room room, List<LocalDateTime> sortedStarts, int totalSlotMinutes) {
+        // Kiểm tra trùng lặp giữa các khung giờ trong cùng request.
+        LocalDateTime previousStart = null;
+        LocalDateTime previousEnd = null;
+        for (LocalDateTime start : sortedStarts) {
+            LocalDateTime end = start.plusMinutes(totalSlotMinutes);
+            if (previousEnd != null && start.isBefore(previousEnd)) {
+                throw new BusinessException(
+                        ErrorCode.SHOWTIME_CONFLICT,
+                        String.format(
+                                "Các giờ chiếu bị trùng nhau trong phòng %s: %s–%s và %s–%s ngày %s",
+                                room.getName(),
+                                previousStart.format(TIME_DISPLAY_FORMATTER),
+                                previousEnd.format(TIME_DISPLAY_FORMATTER),
+                                start.format(TIME_DISPLAY_FORMATTER),
+                                end.format(TIME_DISPLAY_FORMATTER),
+                                start.format(DATE_DISPLAY_FORMATTER)));
+            }
+            previousStart = start;
+            previousEnd = end;
+        }
+
+        // Kiểm tra trùng với các suất chiếu đang hoạt động đã có trong phòng đó.
+        for (LocalDateTime start : sortedStarts) {
+            LocalDateTime end = start.plusMinutes(totalSlotMinutes);
+            List<Showtime> conflicts = showtimeRepository.findOverlappingShowtimes(
+                    room.getId(), start, end, AppConstants.STATUS_ACTIVE);
+            if (!conflicts.isEmpty()) {
+                Showtime conflict = conflicts.get(0);
+                throw new BusinessException(
+                        ErrorCode.SHOWTIME_CONFLICT,
+                        String.format(
+                                "Phòng %s đã có suất chiếu từ %s đến %s ngày %s",
+                                room.getName(),
+                                conflict.getStartTime().format(TIME_DISPLAY_FORMATTER),
+                                conflict.getEndTime().format(TIME_DISPLAY_FORMATTER),
+                                conflict.getStartTime().format(DATE_DISPLAY_FORMATTER)));
+            }
+        }
+    }
+
+    private void applyPayload(Movie movie, MovieAdminPayload payload, Set<Genre> genres, String posterUrl) {
         movie.setTitle(payload.getTenPhim().trim());
         movie.setReleaseDate(payload.getNgayKhoiChieu());
         movie.setEndDate(payload.getNgayKetThuc());
@@ -250,9 +429,9 @@ public class MovieService {
         movie.setProductionCompany(payload.getHangSanXuat().trim());
         movie.setDirector(payload.getDaoDien().trim());
         movie.setDuration(payload.getThoiLuong());
-        movie.setAgeRating(payload.getNhanTuoi());
+        movie.setAgeRating(payload.getNhanTuoi() != null ? payload.getNhanTuoi() : AgeRating.P);
         movie.setTrailerUrl(payload.getTrailerUrl().trim());
-        movie.setPosterUrl(payload.getPosterUrl().trim());
+        movie.setPosterUrl(posterUrl);
         movie.setDescription(payload.getNoiDung().trim());
         movie.setGenres(genres);
     }
