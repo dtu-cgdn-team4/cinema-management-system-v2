@@ -1248,33 +1248,29 @@ class AdminEmployeeControllerIntegrationTest {
                 "cust_pwd_target", "cust.pwd.target@cinema.vn", "0905555555", "048099555555",
                 Role.KHACH_HANG, null, RecordStatus.ACTIVE.getCode()));
 
-        // Sai mật khẩu cũ -> 400 CURRENT_PASSWORD_INVALID
+        // Không cần mật khẩu cũ -> vẫn cấp mật khẩu mới thành công (200)
         mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "currentPassword": "WrongPass@1",
                                   "newPassword": "NewSecret@456",
                                   "confirmPassword": "NewSecret@456"
                                 }
                                 """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("CURRENT_PASSWORD_INVALID"));
+                .andExpect(status().isOk());
 
-        // Tài khoản Google chưa có mật khẩu -> 400 GOOGLE_PASSWORD_NOT_SET
+        // Tài khoản Google chưa có mật khẩu -> vẫn cấp mật khẩu mới thành công (200)
         mockMvc.perform(patch("/api/v1/admin/employees/" + googleStaff.getId() + "/password")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "currentPassword": "Secret@123",
                                   "newPassword": "NewSecret@456",
                                   "confirmPassword": "NewSecret@456"
                                 }
                                 """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errorCode").value("GOOGLE_PASSWORD_NOT_SET"));
+                .andExpect(status().isOk());
 
         // Mật khẩu mới yếu -> 400 VALIDATION_ERROR (errors.newPassword)
         mockMvc.perform(patch("/api/v1/admin/employees/" + staff.getId() + "/password")
@@ -1310,9 +1306,8 @@ class AdminEmployeeControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "currentPassword": "Secret@123",
-                                  "newPassword": "Secret@123",
-                                  "confirmPassword": "Secret@123"
+                                  "newPassword": "NewSecret@456",
+                                  "confirmPassword": "NewSecret@456"
                                 }
                                 """))
                 .andExpect(status().isBadRequest())
@@ -1325,9 +1320,8 @@ class AdminEmployeeControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "currentPassword": "Secret@123",
-                                  "newPassword": "NewSecret@456",
-                                  "confirmPassword": "Mismatch@456"
+                                  "newPassword": "OtherSecret@789",
+                                  "confirmPassword": "Mismatch@789"
                                 }
                                 """))
                 .andExpect(status().isBadRequest())

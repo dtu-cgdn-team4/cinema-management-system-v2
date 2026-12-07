@@ -14,10 +14,13 @@
   "dependencies": {
     "@stomp/stompjs": "^7.5.0",
     "axios": "^1.21.0",
+    "chart.js": "^4.6.2",
     "firebase": "^13.3.0",
+    "jsqr": "^1.4.0",
     "lucide-react": "^1.70.0",
     "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
+    "react-chartjs-2": "^6.0.0",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.30.1"
   },

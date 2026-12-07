@@ -4,10 +4,19 @@ import RegisterPage from "@/features/auth/pages/RegisterPage";
 import GoogleCallbackPage from "@/features/auth/pages/GoogleCallbackPage";
 import CustomerLayout from "@/layouts/CustomerLayout";
 import SeatSelectionPage from "@/features/booking/pages/SeatSelectionPage";
+import CheckoutPage from "@/features/booking/pages/CheckoutPage";
+import BookingSuccessPage from "@/features/booking/pages/BookingSuccessPage";
+import PaymentReturnPage from "@/features/payment/pages/PaymentReturnPage";
 import ShowtimeSelectionPage from "@/features/booking/pages/ShowtimeSelectionPage";
 import CinemaSelectionPage from "@/features/cinemas/pages/CinemaSelectionPage";
 import AccountPage from "@/features/account/pages/AccountPage";
 import AdminMovieListPage from "@/features/admin/pages/AdminMovieListPage";
+import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListPage";
+import StaffBookingListPage from "@/features/staff/pages/StaffBookingListPage";
+import AdminEmployeeCreatePage from "@/features/employees/pages/AdminEmployeeCreatePage";
+import AdminCustomerPromotePage from "@/features/employees/pages/AdminCustomerPromotePage";
+import AdminMovieReportPage from "@/features/admin/pages/AdminMovieReportPage";
+import AdminEmployeeEditPage from "@/features/employees/pages/AdminEmployeeEditPage";
 import { useAuth } from "@/context/AuthContext";
 import MovieListPage from "@/features/movies/pages/MovieListPage";
 import MemberTicketsPage from "@/features/tickets/pages/MemberTicketsPage";
@@ -53,6 +62,45 @@ const AdminRoute = ({ children }) => {
   return children;
 };
 
+/** Bảo vệ phân hệ quầy vé: chỉ cho phép NHAN_VIEN (STAFF) hoặc ADMIN. */
+const StaffRoute = ({ children }) => {
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0d0e10] text-sm text-[#9d9ea5]">
+        Đang kiểm tra phiên đăng nhập...
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  const role = user?.roleCode || user?.role;
+  const hasAccess = role === "STAFF" || role === "NHAN_VIEN" || role === "ADMIN";
+  if (!hasAccess) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0d0e10] px-6 text-center text-[#f5f2ed]">
+        <h1 className="text-xl font-bold">Không có quyền truy cập</h1>
+        <p className="text-sm text-[#9d9ea5]">
+          Khu vực quản lý đặt vé chỉ dành cho Nhân viên quầy vé hoặc Quản trị viên.
+        </p>
+        <Link
+          to="/trang-chu"
+          className="rounded-lg bg-[#ca3538] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#b02e31]"
+        >
+          Về trang chủ
+        </Link>
+      </div>
+    );
+  }
+
+  return children;
+};
+
 export default function AppRoutes() {
   const { user, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
@@ -85,6 +133,12 @@ export default function AppRoutes() {
         path="/dat-ve/suat-chieu/:showtimeId/chon-ghe"
         element={<SeatSelectionPage />}
       />
+      <Route path="/dat-ve/suat-chieu/:showtimeId/thanh-toan" element={<CheckoutPage />} />
+      <Route path="/dat-ve/thanh-cong/:bookingCode" element={<BookingSuccessPage />} />
+      {/* Return URL của cổng thanh toán, khai ở backend app.payment.* */}
+      <Route path="/payment/paypal/return" element={<PaymentReturnPage />} />
+      <Route path="/payment/paypal/cancel" element={<PaymentReturnPage />} />
+      <Route path="/payment/vnpay/return" element={<PaymentReturnPage />} />
 
       {/* Tuyến đường phân hệ Quản lý phim dành cho Quản trị viên */}
       <Route
@@ -96,6 +150,65 @@ export default function AppRoutes() {
         }
       />
 
+      <Route
+        path="/admin/employees"
+        element={
+          <AdminRoute>
+            <AdminEmployeeListPage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/employees/new"
+        element={
+          <AdminRoute>
+            <AdminEmployeeCreatePage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/employees/promote"
+        element={
+          <AdminRoute>
+            <AdminCustomerPromotePage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/employees/:id/edit"
+        element={
+          <AdminRoute>
+            <AdminEmployeeEditPage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/reports"
+        element={<Navigate to="/admin/reports/movies" replace />}
+      />
+
+      <Route
+        path="/admin/reports/movies"
+        element={
+          <AdminRoute>
+            <AdminMovieReportPage />
+          </AdminRoute>
+        }
+      />
+
+      {/* Tuyến đường phân hệ Quản lý đặt vé dành cho Nhân viên & Quản trị viên */}
+      <Route
+        path="/staff/bookings"
+        element={
+          <StaffRoute>
+            <StaffBookingListPage />
+          </StaffRoute>
+        }
+      />
       {/* Các trang chính thuộc luồng khách hàng với Header & Footer chung */}
       <Route element={<CustomerLayout />}>
         <Route path="/" element={<Navigate to="/trang-chu" replace />} />
@@ -107,14 +220,6 @@ export default function AppRoutes() {
         <Route path="/tai-khoan" element={<AccountPage />} />
         <Route path="/tai-khoan/ve-da-dat" element={<MemberTicketsPage />} />
         <Route path="/tai-khoan/ve-da-dat/:bookingCode" element={<MemberTicketDetailPage />} />
-        <Route
-          path="/dat-ve/suat-chieu/:showtimeId/thanh-toan"
-          element={
-            <p className="py-24 text-center text-muted">
-              Đã giữ ghế. Màn hình thanh toán làm ở task sau.
-            </p>
-          }
-        />
         <Route
           path="*"
           element={

@@ -1,0 +1,132 @@
+import { formatDate, formatTime, formatVnd } from '../../../utils/format.js';
+
+export const STATUS_FILTER_OPTIONS = [
+  { key: 'ALL', label: 'Tất cả trạng thái' },
+  { key: 'PENDING', label: 'Chờ nhận vé' },
+  { key: 'COLLECTED', label: 'Đã nhận vé' },
+  { key: 'EXPIRED', label: 'Quá hạn' },
+];
+
+export const PAGE_SIZE_OPTIONS = [6, 10, 20];
+
+const STATUS_META = {
+  PENDING: {
+    label: 'Chờ nhận vé',
+    badgeClass: 'bg-[#fef3c7] border-[#fde68a] text-[#b45309]',
+    canCollect: true,
+    canExportPdf: false,
+  },
+  COLLECTED: {
+    label: 'Đã nhận vé',
+    badgeClass: 'bg-[#dcfce7] border-[#86efac] text-[#15803d]',
+    canCollect: false,
+    canExportPdf: true,
+  },
+  EXPIRED: {
+    label: 'Quá hạn',
+    badgeClass: 'bg-[#f1f5f9] border-[#cbd5e1] text-[#64748b]',
+    canCollect: false,
+    canExportPdf: false,
+  },
+};
+
+const pad2 = (value) => String(value).padStart(2, '0');
+
+/** Định dạng "19:30 - 25/11/2026 | Phòng 03" từ chuỗi ISO LocalDateTime và tên phòng. */
+export function formatShowtimeLine(startsAt, roomName) {
+  if (!startsAt) return roomName || '--';
+  const timePart = formatTime(startsAt);
+  const datePart = formatDate(startsAt);
+  const base = `${timePart} - ${datePart}`;
+  return roomName ? `${base} | ${roomName}` : base;
+}
+
+/** Định dạng "19:30 - 25/11/2026" trên mẫu vé nhiệt 80mm. */
+export function formatTicketShowtime(startsAt) {
+  if (!startsAt) return '--';
+  return `${formatTime(startsAt)} - ${formatDate(startsAt)}`;
+}
+
+/** Định dạng ngắn thời gian đã nhận vé: "18:05 • 25/11". */
+export function formatCollectedShort(collectedAt) {
+  if (!collectedAt) return '';
+  const date = new Date(collectedAt);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())} • ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}`;
+}
+
+export function formatBookingCurrency(amount) {
+  if (typeof amount !== 'number' && typeof amount !== 'string') return '0 đ';
+  const numeric = Number(amount);
+  return Number.isFinite(numeric) ? formatVnd(numeric) : '0 đ';
+}
+
+export function getPickupStatusMeta(status) {
+  return STATUS_META[status] ?? STATUS_META.EXPIRED;
+}
+
+export function getChannelBadgeMeta(channel) {
+  const normalized = String(channel || 'ONLINE').trim().toUpperCase();
+  if (normalized === 'TAI_QUAY' || normalized === 'COUNTER') {
+    return {
+      label: normalized,
+      className: 'bg-[#f1f5f9] border-[#cbd5e1] text-[#475569]',
+    };
+  }
+  return {
+    label: normalized,
+    className: 'bg-[#eff6ff] border-[#bfdbfe] text-[#1d4ed8]',
+  };
+}
+
+/** Tạo danh sách số trang hiển thị gọn (ví dụ [1, '...', 4, 5, 6, '...', 10]). */
+export function getPaginationItems(currentPage, totalPages) {
+  if (totalPages <= 5) {
+    return Array.from({ length: Math.max(1, totalPages) }, (_, i) => i + 1);
+  }
+  const pages = new Set([1, totalPages, currentPage - 1, currentPage, currentPage + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= totalPages).sort((a, b) => a - b);
+  const result = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
+      result.push('...');
+    }
+    result.push(sorted[i]);
+  }
+  return result;
+}
+
+/** Chuẩn hóa nội dung đọc từ QR (chuỗi mã thuần, JSON chứa bookingCode, hoặc URL kết thúc bằng mã đơn). */
+export function parseQrBookingCode(rawText) {
+  const trimmed = String(rawText ?? '').trim();
+  if (!trimmed) return '';
+
+  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      const fromJson = parsed?.bookingCode || parsed?.maDatVe || parsed?.code;
+      if (typeof fromJson === 'string' && fromJson.trim()) {
+        return fromJson.trim();
+      }
+    } catch {
+      return trimmed;
+    }
+  }
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const url = new URL(trimmed);
+      const paramCode = url.searchParams.get('bookingCode') || url.searchParams.get('code');
+      if (paramCode?.trim()) return paramCode.trim();
+      const segments = url.pathname.split('/').filter(Boolean);
+      const last = segments.at(-1);
+      if (last && last.toLowerCase() !== 'pdf' && last.toLowerCase() !== 'collect') {
+        return decodeURIComponent(last).trim();
+      }
+    } catch {
+      return trimmed;
+    }
+  }
+
+  return trimmed;
+}

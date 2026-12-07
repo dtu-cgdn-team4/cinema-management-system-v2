@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,8 @@ public class StaffBookingService {
     private static final Duration IDEMPOTENCY_TTL = Duration.ofMinutes(5);
     private static final int MAX_IDEMPOTENCY_ENTRIES = 2000;
     private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 100;
+    private static final int MAX_BOOKING_CODE_LENGTH = 50;
+    private static final int MAX_QR_CODE_LENGTH = 64;
 
     private final StaffBookingRepository repository;
     private final ThermalTicketPdfExporter pdfExporter;
@@ -89,12 +92,16 @@ public class StaffBookingService {
         boolean isQrSource = QR_SOURCE.equalsIgnoreCase(source);
         ErrorCode notFoundCode = isQrSource ? ErrorCode.QR_CODE_INVALID : ErrorCode.BOOKING_NOT_FOUND;
 
-        if (bookingCode == null || bookingCode.isBlank() || bookingCode.trim().length() > 50) {
+        int maxCodeLength = isQrSource ? MAX_QR_CODE_LENGTH : MAX_BOOKING_CODE_LENGTH;
+        if (bookingCode == null || bookingCode.isBlank() || bookingCode.trim().length() > maxCodeLength) {
             throw new BusinessException(notFoundCode);
         }
 
-        Detail detail = repository.findDetailByCode(bookingCode.trim(), cinemaScope)
-                .orElseThrow(() -> new BusinessException(notFoundCode));
+        String normalizedCode = bookingCode.trim();
+        Optional<Detail> matchingDetail = isQrSource
+                ? findDetailByQrCode(normalizedCode, cinemaScope)
+                : repository.findDetailByCode(normalizedCode, cinemaScope);
+        Detail detail = matchingDetail.orElseThrow(() -> new BusinessException(notFoundCode));
 
         LocalDateTime now = nowVietnam();
         Summary summary = detail.summary();
@@ -261,11 +268,30 @@ public class StaffBookingService {
     }
 
     private Detail loadDetailOrThrow(String bookingCode, Long cinemaScope) {
-        if (bookingCode == null || bookingCode.isBlank() || bookingCode.trim().length() > 50) {
+        if (bookingCode == null || bookingCode.isBlank()
+                || bookingCode.trim().length() > MAX_BOOKING_CODE_LENGTH) {
             throw new BusinessException(ErrorCode.BOOKING_NOT_FOUND);
         }
         return repository.findDetailByCode(bookingCode.trim(), cinemaScope)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOOKING_NOT_FOUND));
+    }
+
+    private Optional<Detail> findDetailByQrCode(String qrCode, Long cinemaScope) {
+        Optional<Detail> bookingCodeMatch = repository.findDetailByCode(qrCode, cinemaScope);
+        if (bookingCodeMatch.isPresent()) {
+            return bookingCodeMatch;
+        }
+
+        int seatSeparator = qrCode.lastIndexOf('-');
+        if (seatSeparator <= 0 || seatSeparator == qrCode.length() - 1) {
+            return Optional.empty();
+        }
+
+        String bookingCode = qrCode.substring(0, seatSeparator);
+        String seatCode = qrCode.substring(seatSeparator + 1);
+        return repository.findDetailByCode(bookingCode, cinemaScope)
+                .filter(detail -> detail.seats().stream()
+                        .anyMatch(seat -> seat.seatCode().equalsIgnoreCase(seatCode)));
     }
 
     private Long resolveCinemaScope(CustomUserDetails principal, Long requestedCinemaId) {

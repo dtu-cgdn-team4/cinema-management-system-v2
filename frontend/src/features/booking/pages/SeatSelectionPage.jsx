@@ -13,15 +13,8 @@ import MovieBanner from '../components/MovieBanner';
 import SeatBox from '../components/SeatBox';
 import SeatMap from '../components/SeatMap';
 import { clearHold, loadHold, saveHold } from '../utils/heldSeats';
+import { AGE_NOTE } from '../utils/ageNote';
 import { SEAT_TYPE_NAME } from '../utils/seatTypes';
-
-const AGE_NOTE = {
-  P: 'Phim dành cho mọi lứa tuổi.',
-  K: 'Phim dành cho khán giả dưới 13 tuổi, có người bảo hộ đi kèm.',
-  T13: 'Phim dành cho khán giả từ đủ 13 tuổi trở lên.',
-  T16: 'Phim dành cho khán giả từ đủ 16 tuổi trở lên.',
-  T18: 'Phim dành cho khán giả từ đủ 18 tuổi trở lên.',
-};
 
 const LEGEND = [
   ['Ghế trống', 'border-muted bg-card'],

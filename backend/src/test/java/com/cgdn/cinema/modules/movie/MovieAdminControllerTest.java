@@ -1,5 +1,6 @@
 package com.cgdn.cinema.modules.movie;
 
+import com.cgdn.cinema.common.constants.AppConstants;
 import com.cgdn.cinema.common.enums.AgeRating;
 import com.cgdn.cinema.common.enums.RecordStatus;
 import com.cgdn.cinema.infrastructure.storage.PosterStorageService;
@@ -127,8 +128,8 @@ class MovieAdminControllerTest {
         testMovie.setTitle("Dune: Hành Tinh Cát — Phần 2");
         testMovie.setDuration(166);
         testMovie.setAgeRating(AgeRating.T16);
-        testMovie.setReleaseDate(LocalDate.now().minusDays(5));
-        testMovie.setEndDate(LocalDate.now().plusDays(30));
+        testMovie.setReleaseDate(LocalDate.now(AppConstants.ZONE).minusDays(5));
+        testMovie.setEndDate(LocalDate.now(AppConstants.ZONE).plusDays(30));
         testMovie.setDirector("Denis Villeneuve");
         testMovie.setActors("Timothée Chalamet, Zendaya");
         testMovie.setProductionCompany("Legendary Pictures");
@@ -338,8 +339,8 @@ class MovieAdminControllerTest {
     void testCreateMovieValidationErrors() throws Exception {
         MovieCreateRequest invalidDateRequest = MovieCreateRequest.builder()
                 .tenPhim("Phim Lỗi Ngày")
-                .ngayKhoiChieu(LocalDate.now().plusDays(10))
-                .ngayKetThuc(LocalDate.now().plusDays(5))
+                .ngayKhoiChieu(LocalDate.now(AppConstants.ZONE).plusDays(10))
+                .ngayKetThuc(LocalDate.now(AppConstants.ZONE).plusDays(5))
                 .dienVien("Diễn viên A")
                 .hangSanXuat("Hãng A")
                 .daoDien("Đạo diễn A")
@@ -373,8 +374,8 @@ class MovieAdminControllerTest {
     void testCreateMovieGenreNotFound() throws Exception {
         MovieCreateRequest request = MovieCreateRequest.builder()
                 .tenPhim("Phim Lỗi Thể Loại")
-                .ngayKhoiChieu(LocalDate.now())
-                .ngayKetThuc(LocalDate.now().plusDays(10))
+                .ngayKhoiChieu(LocalDate.now(AppConstants.ZONE))
+                .ngayKetThuc(LocalDate.now(AppConstants.ZONE).plusDays(10))
                 .dienVien("Diễn viên A")
                 .hangSanXuat("Hãng A")
                 .daoDien("Đạo diễn A")
@@ -401,8 +402,8 @@ class MovieAdminControllerTest {
     void testCreateMovieForbiddenForNonAdmin() throws Exception {
         MovieCreateRequest request = MovieCreateRequest.builder()
                 .tenPhim("Phim kiểm tra quyền")
-                .ngayKhoiChieu(LocalDate.now())
-                .ngayKetThuc(LocalDate.now().plusDays(10))
+                .ngayKhoiChieu(LocalDate.now(AppConstants.ZONE))
+                .ngayKetThuc(LocalDate.now(AppConstants.ZONE).plusDays(10))
                 .dienVien("Diễn viên A")
                 .hangSanXuat("Hãng A")
                 .daoDien("Đạo diễn A")
