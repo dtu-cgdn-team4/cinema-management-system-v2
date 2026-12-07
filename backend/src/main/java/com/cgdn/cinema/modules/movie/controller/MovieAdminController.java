@@ -75,16 +75,29 @@ public class MovieAdminController {
                 movieService.createMovie(request, null));
     }
 
-    /** Cập nhật thông tin phim theo ID. */
-    @PutMapping("/{id}")
-    @Operation(summary = "Chỉnh sửa thông tin phim")
-    public ApiResponse<MovieAdminDetailResponse> updateMovie(
+    /** Cập nhật thông tin phim (multipart/form-data, hỗ trợ đổi ảnh poster qua Cloudinary). */
+    @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Chỉnh sửa thông tin phim (multipart/form-data với tệp ảnh poster)")
+    public ApiResponse<MovieAdminDetailResponse> updateMovieMultipart(
+            @PathVariable Long id,
+            @Valid @ModelAttribute MovieUpdateRequest request,
+            @RequestPart(value = "poster", required = false) MultipartFile poster
+    ) {
+        return ApiResponse.success(
+                "Cập nhật thông tin phim thành công",
+                movieService.updateMovie(id, request, poster));
+    }
+
+    /** Cập nhật thông tin phim bằng JSON payload. */
+    @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Chỉnh sửa thông tin phim (JSON)")
+    public ApiResponse<MovieAdminDetailResponse> updateMovieJson(
             @PathVariable Long id,
             @Valid @RequestBody MovieUpdateRequest request
     ) {
         return ApiResponse.success(
                 "Cập nhật thông tin phim thành công",
-                movieService.updateMovie(id, request));
+                movieService.updateMovie(id, request, null));
     }
 
     /** Chuyển phim sang trạng thái ngừng chiếu mà không xóa dữ liệu lịch sử. */

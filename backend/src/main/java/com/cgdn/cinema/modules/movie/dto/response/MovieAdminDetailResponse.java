@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /** DTO chi tiết phim dùng cho Admin xem và đổ dữ liệu vào form chỉnh sửa. */
@@ -29,6 +30,8 @@ public class MovieAdminDetailResponse {
     private LocalDate ngayKhoiChieu;
     private LocalDate ngayKetThuc;
     private String dinhDang;
+    private Long phongChieuId;
+    private List<LocalDateTime> lichChieu;
     private Long tongSuatChieu;
     private String trangThaiHienThi;
     private Integer trangThai;

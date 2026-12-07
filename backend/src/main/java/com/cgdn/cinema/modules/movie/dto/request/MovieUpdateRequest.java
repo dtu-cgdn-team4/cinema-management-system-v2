@@ -6,16 +6,18 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
 import java.util.List;
 
-/** Dữ liệu đầu vào khi Admin cập nhật thông tin phim. */
+/** Dữ liệu đầu vào khi Admin cập nhật thông tin phim (hỗ trợ cả multipart/form-data và JSON). */
 @Data
 @Builder
 @NoArgsConstructor
@@ -27,9 +29,11 @@ public class MovieUpdateRequest implements MovieAdminPayload {
     private String tenPhim;
 
     @NotNull(message = "Vui lòng chọn ngày khởi chiếu")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate ngayKhoiChieu;
 
     @NotNull(message = "Vui lòng chọn ngày kết thúc")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate ngayKetThuc;
 
     @NotBlank(message = "Vui lòng nhập danh sách diễn viên")
@@ -49,14 +53,18 @@ public class MovieUpdateRequest implements MovieAdminPayload {
     @Max(value = 600, message = "Thời lượng phim không được vượt quá 600 phút")
     private Integer thoiLuong;
 
-    @NotNull(message = "Vui lòng chọn nhãn độ tuổi")
+    @Pattern(regexp = "2D|3D", message = "Phiên bản phim chỉ chấp nhận 2D hoặc 3D")
+    @Builder.Default
+    private String phienBan = "2D";
+
+    /** Nhãn độ tuổi (P, K, T13, T16, T18); giữ nguyên giá trị cũ nếu không gửi. */
     private AgeRating nhanTuoi;
 
     @NotBlank(message = "Vui lòng nhập đường dẫn trailer")
     @Size(max = 500, message = "Đường dẫn trailer không được vượt quá 500 ký tự")
     private String trailerUrl;
 
-    @NotBlank(message = "Vui lòng chọn hoặc nhập đường dẫn poster")
+    /** Đường dẫn poster (tùy chọn khi cập nhật: nếu không gửi và không upload file sẽ giữ nguyên ảnh cũ). */
     @Size(max = 500, message = "Đường dẫn poster không được vượt quá 500 ký tự")
     private String posterUrl;
 
@@ -65,6 +73,11 @@ public class MovieUpdateRequest implements MovieAdminPayload {
 
     @NotEmpty(message = "Vui lòng chọn ít nhất một thể loại")
     private List<Long> theLoaiIds;
+
+    /** Tùy chọn cập nhật phòng chiếu và danh sách giờ chiếu mới (nếu muốn thay đổi lịch chiếu). */
+    private Long phongChieuId;
+
+    private List<String> lichChieu;
 
     /** Tùy chọn cập nhật trạng thái lưu (1: hoạt động, 2: ngừng chiếu). */
     private Integer trangThai;

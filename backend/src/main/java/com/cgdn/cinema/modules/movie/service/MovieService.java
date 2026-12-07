@@ -260,24 +260,112 @@ public class MovieService {
         }
     }
 
-    /** Cập nhật thông tin phim theo ID. */
+    /** Cập nhật thông tin phim theo ID (JSON). */
     @Transactional
     public MovieAdminDetailResponse updateMovie(Long id, MovieUpdateRequest request) {
+        return updateMovie(id, request, null);
+    }
+
+    /** Cập nhật thông tin phim theo ID (hỗ trợ đổi poster qua Cloudinary và cập nhật lịch chiếu có kiểm tra trùng phòng). */
+    @Transactional
+    public MovieAdminDetailResponse updateMovie(Long id, MovieUpdateRequest request, MultipartFile posterFile) {
         Movie movie = movieRepository.findAdminById(id)
                 .orElseThrow(() -> new BusinessException(
                         ErrorCode.MOVIE_NOT_FOUND, "Không tìm thấy phim với ID: " + id));
 
         validateScheduleDates(request.getNgayKhoiChieu(), request.getNgayKetThuc());
         Set<Genre> genres = resolveGenres(request.getTheLoaiIds());
-
-        applyPayload(movie, request, genres, request.getPosterUrl().trim());
         if (request.getTrangThai() != null) {
             validateRecordStatus(request.getTrangThai());
-            movie.setStatus(request.getTrangThai());
         }
 
-        Movie saved = movieRepository.save(movie);
-        return mapToAdminDetailResponse(saved);
+        boolean hasRoom = request.getPhongChieuId() != null;
+        boolean hasSchedule = request.getLichChieu() != null
+                && request.getLichChieu().stream().anyMatch(StringUtils::hasText);
+        if (hasRoom != hasSchedule) {
+            throw new BusinessException(
+                    ErrorCode.VALIDATION_ERROR,
+                    hasRoom ? "lichChieu" : "phongChieuId",
+                    "Vui lòng chọn đầy đủ cả phòng chiếu và lịch chiếu khi cập nhật suất chiếu");
+        }
+
+        Room targetRoom = null;
+        List<LocalDateTime> newStarts = List.of();
+        int totalSlotMinutes = request.getThoiLuong() + AppConstants.CLEANING_BUFFER_MINUTES;
+        if (hasRoom) {
+            targetRoom = roomRepository.findById(request.getPhongChieuId())
+                    .orElseThrow(() -> new BusinessException(
+                            ErrorCode.ROOM_NOT_FOUND,
+                            "Không tìm thấy phòng chiếu với ID: " + request.getPhongChieuId()));
+            if (!Integer.valueOf(AppConstants.STATUS_ACTIVE).equals(targetRoom.getStatus())) {
+                throw new BusinessException(ErrorCode.ROOM_INACTIVE);
+            }
+
+            newStarts = parseShowtimeStarts(
+                    request.getLichChieu(), request.getNgayKhoiChieu(), request.getNgayKetThuc());
+
+            // Ngừng chiếu (xóa mềm) các suất cũ chưa có vé/ghế giữ của phim trước khi kiểm tra trùng phòng.
+            List<Showtime> existingActive = showtimeRepository
+                    .findByMovieIdAndStatusOrderByStartTimeAsc(movie.getId(), AppConstants.STATUS_ACTIVE);
+            if (!existingActive.isEmpty()) {
+                Set<Long> referencedIds = Set.copyOf(
+                        showtimeRepository.findReferencedShowtimeIdsByMovieId(movie.getId()));
+                List<Showtime> replaceable = existingActive.stream()
+                        .filter(s -> !referencedIds.contains(s.getId()))
+                        .toList();
+                if (!replaceable.isEmpty()) {
+                    replaceable.forEach(s -> s.setStatus(RecordStatus.DELETED.getCode()));
+                    showtimeRepository.saveAll(replaceable);
+                    showtimeRepository.flush();
+                }
+            }
+
+            validateNoShowtimeOverlap(targetRoom, newStarts, totalSlotMinutes);
+        }
+
+        PosterUploadResult uploadedPoster = null;
+        String resolvedPosterUrl;
+        if (posterFile != null && !posterFile.isEmpty()) {
+            byte[] posterBytes = moviePosterValidator.readAndValidate(posterFile);
+            uploadedPoster = posterStorageService.uploadMoviePoster(posterBytes, posterFile.getOriginalFilename());
+            resolvedPosterUrl = uploadedPoster.url();
+        } else if (StringUtils.hasText(request.getPosterUrl())) {
+            resolvedPosterUrl = request.getPosterUrl().trim();
+        } else {
+            resolvedPosterUrl = movie.getPosterUrl();
+        }
+
+        try {
+            applyPayload(movie, request, genres, resolvedPosterUrl);
+            if (request.getTrangThai() != null) {
+                movie.setStatus(request.getTrangThai());
+            }
+
+            Movie saved = movieRepository.save(movie);
+
+            if (hasRoom) {
+                Room finalRoom = targetRoom;
+                List<Showtime> showtimesToSave = newStarts.stream()
+                        .map(start -> {
+                            Showtime showtime = new Showtime();
+                            showtime.setMovieId(saved.getId());
+                            showtime.setRoom(finalRoom);
+                            showtime.setStartTime(start);
+                            showtime.setEndTime(start.plusMinutes(totalSlotMinutes));
+                            showtime.setStatus(AppConstants.STATUS_ACTIVE);
+                            return showtime;
+                        })
+                        .toList();
+                showtimeRepository.saveAll(showtimesToSave);
+            }
+
+            return mapToAdminDetailResponse(saved);
+        } catch (RuntimeException ex) {
+            if (uploadedPoster != null) {
+                posterStorageService.deletePosterQuietly(uploadedPoster.publicId());
+            }
+            throw ex;
+        }
     }
 
     /** Ngừng chiếu phim bằng cách cập nhật trạng thái, không xóa bản ghi khỏi cơ sở dữ liệu. */
@@ -429,7 +517,9 @@ public class MovieService {
         movie.setProductionCompany(payload.getHangSanXuat().trim());
         movie.setDirector(payload.getDaoDien().trim());
         movie.setDuration(payload.getThoiLuong());
-        movie.setAgeRating(payload.getNhanTuoi() != null ? payload.getNhanTuoi() : AgeRating.P);
+        movie.setAgeRating(payload.getNhanTuoi() != null
+                ? payload.getNhanTuoi()
+                : (movie.getAgeRating() != null ? movie.getAgeRating() : AgeRating.P));
         movie.setTrailerUrl(payload.getTrailerUrl().trim());
         movie.setPosterUrl(posterUrl);
         movie.setDescription(payload.getNoiDung().trim());
@@ -471,7 +561,13 @@ public class MovieService {
     }
 
     private MovieAdminDetailResponse mapToAdminDetailResponse(Movie movie) {
-        long tongSuatChieu = movieRepository.countShowtimesByMovieId(movie.getId());
+        List<Showtime> activeShowtimes = showtimeRepository
+                .findByMovieIdAndStatusOrderByStartTimeAsc(movie.getId(), AppConstants.STATUS_ACTIVE);
+        Long phongChieuId = activeShowtimes.isEmpty() ? null : activeShowtimes.get(0).getRoom().getId();
+        List<LocalDateTime> lichChieu = activeShowtimes.stream()
+                .map(Showtime::getStartTime)
+                .toList();
+
         List<Long> theLoaiIds = movie.getGenres() != null
                 ? movie.getGenres().stream().map(Genre::getId).toList()
                 : List.of();
@@ -495,7 +591,9 @@ public class MovieService {
                 .ngayKhoiChieu(movie.getReleaseDate())
                 .ngayKetThuc(movie.getEndDate())
                 .dinhDang("2D")
-                .tongSuatChieu(tongSuatChieu)
+                .phongChieuId(phongChieuId)
+                .lichChieu(lichChieu)
+                .tongSuatChieu((long) activeShowtimes.size())
                 .trangThaiHienThi(resolveDisplayStatus(movie))
                 .trangThai(movie.getStatus())
                 .build();
