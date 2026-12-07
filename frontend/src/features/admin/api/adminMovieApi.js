@@ -306,39 +306,34 @@ const startOfIsoWeek = (date) => {
   return result;
 };
 
+const addDaysToDate = (date, days) => {
+  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  result.setDate(result.getDate() + days);
+  return result;
+};
+
 export function getDefaultReportPeriod(mode, today = new Date()) {
+  if (mode === 'ALL') {
+    const year = today.getFullYear();
+    return { from: `${year}-01-01`, to: `${year}-12-31` };
+  }
   if (mode === 'NGAY') {
     const day = toDateKey(today);
     return { from: day, to: day };
   }
   if (mode === 'TUAN') {
-    const monday = toDateKey(startOfIsoWeek(today));
-    return { from: monday, to: monday };
-  }
-  if (mode === 'NAM') {
-    const year = String(today.getFullYear());
-    return { from: year, to: year };
+    const start = startOfIsoWeek(today);
+    return { from: toDateKey(start), to: toDateKey(addDaysToDate(start, 6)) };
   }
   const month = toYearMonth(today);
   return { from: month, to: month };
 }
 
 export function resolveReportDateRange(mode, from, to) {
-  if (mode === 'NAM') {
-    if (!/^\d{4}$/.test(String(from ?? '')) || !/^\d{4}$/.test(String(to ?? ''))) {
-      return { error: 'Vui lòng nhập đầy đủ năm bắt đầu và năm kết thúc (YYYY).' };
-    }
-    const startYear = Number(from);
-    const endYear = Number(to);
-    if (startYear < 2000 || endYear > 2100) {
-      return { error: 'Năm thống kê phải nằm trong khoảng 2000 – 2100.' };
-    }
-    if (startYear > endYear) {
-      return { error: 'Năm bắt đầu không được sau năm kết thúc.' };
-    }
-    return { fromDate: `${startYear}-01-01`, toDate: `${endYear}-12-31` };
+  if (mode === 'ALL') {
+    const year = /^\d{4}/.test(from ?? '') ? from.slice(0, 4) : String(new Date().getFullYear());
+    return { fromDate: `${year}-01-01`, toDate: `${year}-12-31` };
   }
-
   if (mode === 'THANG') {
     if (!/^\d{4}-\d{2}$/.test(from ?? '') || !/^\d{4}-\d{2}$/.test(to ?? '')) {
       return { error: 'Vui lòng chọn đầy đủ tháng bắt đầu và tháng kết thúc.' };
@@ -354,6 +349,17 @@ export function resolveReportDateRange(mode, from, to) {
     return { fromDate: toDateKey(startDate), toDate: toDateKey(endDate) };
   }
 
+  if (mode === 'TUAN') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from ?? '')) {
+      return { error: 'Vui lòng chọn ngày bắt đầu của tuần.' };
+    }
+    const startDate = fromDateKey(from);
+    if (Number.isNaN(startDate.getTime())) {
+      return { error: 'Ngày bắt đầu tuần không hợp lệ.' };
+    }
+    return { fromDate: toDateKey(startDate), toDate: toDateKey(addDaysToDate(startDate, 6)) };
+  }
+
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(to ?? '')) {
     return { error: 'Vui lòng chọn đầy đủ ngày bắt đầu và ngày kết thúc.' };
   }
@@ -364,23 +370,16 @@ export function resolveReportDateRange(mode, from, to) {
   }
   if (startDate > endDate) return { error: 'Ngày bắt đầu không được sau ngày kết thúc.' };
 
-  if (mode === 'TUAN') {
-    const weekStart = startOfIsoWeek(startDate);
-    const weekEnd = startOfIsoWeek(endDate);
-    weekEnd.setDate(weekEnd.getDate() + 6);
-    return { fromDate: toDateKey(weekStart), toDate: toDateKey(weekEnd) };
-  }
   return { fromDate: toDateKey(startDate), toDate: toDateKey(endDate) };
 }
 
 export function formatReportPeriodLabel(mode, from, to) {
+  if (mode === 'ALL') {
+    const year = /^\d{4}/.test(from ?? '') ? from.slice(0, 4) : String(new Date().getFullYear());
+    return `Năm ${year}`;
+  }
   const range = resolveReportDateRange(mode, from, to);
   if (range.error) return 'Chọn khoảng thời gian';
-  if (mode === 'NAM') {
-    const startYear = range.fromDate.slice(0, 4);
-    const endYear = range.toDate.slice(0, 4);
-    return startYear === endYear ? `Năm ${startYear}` : `${startYear} – ${endYear}`;
-  }
   if (mode === 'THANG') {
     const startLabel = `${range.fromDate.slice(5, 7)}/${range.fromDate.slice(0, 4)}`;
     const endLabel = `${range.toDate.slice(5, 7)}/${range.toDate.slice(0, 4)}`;
