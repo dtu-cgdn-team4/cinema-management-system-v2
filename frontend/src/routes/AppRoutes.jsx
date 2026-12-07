@@ -16,6 +16,7 @@ import StaffBookingListPage from "@/features/staff/pages/StaffBookingListPage";
 import AdminEmployeeCreatePage from "@/features/employees/pages/AdminEmployeeCreatePage";
 import AdminCustomerPromotePage from "@/features/employees/pages/AdminCustomerPromotePage";
 import AdminMovieReportPage from "@/features/admin/pages/AdminMovieReportPage";
+import AdminEmployeeEditPage from "@/features/employees/pages/AdminEmployeeEditPage";
 import { useAuth } from "@/context/AuthContext";
 import MovieListPage from "@/features/movies/pages/MovieListPage";
 import MemberTicketsPage from "@/features/tickets/pages/MemberTicketsPage";
@@ -177,6 +178,15 @@ export default function AppRoutes() {
       />
 
       <Route
+        path="/admin/employees/:id/edit"
+        element={
+          <AdminRoute>
+            <AdminEmployeeEditPage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
         path="/admin/reports"
         element={<Navigate to="/admin/reports/movies" replace />}
       />
@@ -199,7 +209,6 @@ export default function AppRoutes() {
           </StaffRoute>
         }
       />
-
       {/* Các trang chính thuộc luồng khách hàng với Header & Footer chung */}
       <Route element={<CustomerLayout />}>
         <Route path="/" element={<Navigate to="/trang-chu" replace />} />

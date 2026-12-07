@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { LoaderCircle, UserRoundCog } from 'lucide-react';
+import { LoaderCircle, Pencil, UserRoundCog } from 'lucide-react';
 import EmployeeAvatar from './EmployeeAvatar';
 import EmployeeModalFrame from './EmployeeModalFrame';
 import EmployeeStatusBadge from './EmployeeStatusBadge';
@@ -9,7 +9,7 @@ function DetailField({ label, value }) {
   return <div><dt className="text-[10px] text-slate-500">{label}</dt><dd className="mt-1 break-words text-xs font-medium text-slate-800">{value || '—'}</dd></div>;
 }
 
-export default function EmployeeDetailModal({ employee, isLoading, error, onClose, onRequestTransition }) {
+export default function EmployeeDetailModal({ employee, isLoading, error, onClose, onEdit, onRequestTransition }) {
   const close = useCallback(() => onClose(), [onClose]);
   if (!employee) return null;
   const canTransition = getEmployeeDisplayStatus(employee) === 'WORKING';
@@ -34,6 +34,16 @@ export default function EmployeeDetailModal({ employee, isLoading, error, onClos
       </div>
       <footer className="flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
         <button type="button" onClick={close} className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Đóng</button>
+        {canTransition && onEdit && (
+          <button
+            type="button"
+            onClick={() => onEdit(employee)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Chỉnh sửa
+          </button>
+        )}
         {canTransition && <button type="button" onClick={() => onRequestTransition?.(employee)} className="inline-flex items-center gap-1.5 rounded-lg bg-[#E11D48] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-300 focus:ring-offset-1"><UserRoundCog className="h-3.5 w-3.5" />Chuyển sang khách hàng</button>}
       </footer>
     </EmployeeModalFrame>
