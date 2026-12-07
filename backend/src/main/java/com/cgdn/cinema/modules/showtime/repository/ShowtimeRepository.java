@@ -39,4 +39,16 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
                                             @Param("startTime") LocalDateTime startTime,
                                             @Param("endTime") LocalDateTime endTime,
                                             @Param("status") int status);
+
+    /** Lấy danh sách suất chiếu đang hoạt động của một phim, sắp xếp theo giờ bắt đầu. */
+    List<Showtime> findByMovieIdAndStatusOrderByStartTimeAsc(Long movieId, Integer status);
+
+    /** Lấy ID các suất chiếu của phim đã có đơn đặt vé hoặc đang có ghế được giữ/đã bán. */
+    @Query(value = """
+            SELECT DISTINCT s.id FROM suat_chieu s
+            WHERE s.phim_id = :movieId
+              AND (EXISTS (SELECT 1 FROM dat_ve d WHERE d.suat_chieu_id = s.id)
+                   OR EXISTS (SELECT 1 FROM ghe_suat_chieu g WHERE g.suat_chieu_id = s.id))""",
+            nativeQuery = true)
+    List<Long> findReferencedShowtimeIdsByMovieId(@Param("movieId") Long movieId);
 }

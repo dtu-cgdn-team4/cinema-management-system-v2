@@ -8,6 +8,7 @@ import com.cgdn.cinema.infrastructure.storage.PosterUploadResult;
 import com.cgdn.cinema.modules.cinema.entity.Cinema;
 import com.cgdn.cinema.modules.cinema.repository.CinemaRepository;
 import com.cgdn.cinema.modules.movie.dto.request.MovieCreateRequest;
+import com.cgdn.cinema.modules.movie.dto.request.MovieUpdateRequest;
 import com.cgdn.cinema.modules.movie.entity.Genre;
 import com.cgdn.cinema.modules.movie.entity.Movie;
 import com.cgdn.cinema.modules.movie.repository.GenreRepository;
@@ -47,6 +48,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -423,6 +425,149 @@ class MovieAdminControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("PUT /api/admin/movies/{id} - Cập nhật thông tin phim bằng JSON (giữ nguyên poster cũ nếu không gửi)")
+    void testUpdateMovieJsonKeepExistingPosterAndUpdateShowtimes() throws Exception {
+        LocalDate start = LocalDate.now(AppConstants.ZONE).plusDays(2);
+        MovieUpdateRequest request = MovieUpdateRequest.builder()
+                .tenPhim("Dune 2 — Bản Cập Nhật")
+                .ngayKhoiChieu(start)
+                .ngayKetThuc(start)
+                .dienVien("Timothée Chalamet, Zendaya, Rebecca Ferguson")
+                .hangSanXuat("Warner Bros.")
+                .daoDien("Denis Villeneuve")
+                .thoiLuong(170)
+                .phienBan("2D")
+                .nhanTuoi(AgeRating.T18)
+                .trailerUrl("https://youtube.com/updated-trailer")
+                .noiDung("Nội dung đã cập nhật")
+                .theLoaiIds(List.of(sciFiGenre.getId()))
+                .phongChieuId(testRoom.getId())
+                .lichChieu(List.of("10:00", "16:00"))
+                .trangThai(RecordStatus.ACTIVE.getCode())
+                .build();
+
+        mockMvc.perform(put("/api/admin/movies/" + testMovie.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.message").value("Cập nhật thông tin phim thành công"))
+                .andExpect(jsonPath("$.data.tenPhim").value("Dune 2 — Bản Cập Nhật"))
+                .andExpect(jsonPath("$.data.posterUrl").value("https://image.com/poster.jpg"))
+                .andExpect(jsonPath("$.data.thoiLuong").value(170))
+                .andExpect(jsonPath("$.data.nhanTuoi").value("T18"))
+                .andExpect(jsonPath("$.data.tongSuatChieu").value(2));
+    }
+
+    @Test
+    @DisplayName("PUT /api/admin/movies/{id} (multipart) - Đổi poster qua Cloudinary thành công")
+    void testUpdateMovieMultipartWithCloudinary() throws Exception {
+        when(posterStorageService.uploadMoviePoster(any(), any()))
+                .thenReturn(new PosterUploadResult("https://res.cloudinary.com/demo/image/upload/new-poster.png", "cinema/movies/posters/new"));
+
+        byte[] pngHeader = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x01};
+        MockMultipartFile newPoster = new MockMultipartFile(
+                "poster", "new-poster.png", MediaType.IMAGE_PNG_VALUE, pngHeader);
+
+        mockMvc.perform(multipart("/api/admin/movies/" + testMovie.getId())
+                        .file(newPoster)
+                        .with(req -> {
+                            req.setMethod("PUT");
+                            return req;
+                        })
+                        .param("tenPhim", "Dune 2 — Poster Mới")
+                        .param("ngayKhoiChieu", testMovie.getReleaseDate().toString())
+                        .param("ngayKetThuc", testMovie.getEndDate().toString())
+                        .param("dienVien", "Timothée Chalamet")
+                        .param("hangSanXuat", "Warner Bros.")
+                        .param("daoDien", "Denis Villeneuve")
+                        .param("thoiLuong", "166")
+                        .param("phienBan", "2D")
+                        .param("nhanTuoi", "T16")
+                        .param("trailerUrl", "https://youtube.com/trailer")
+                        .param("noiDung", "Nội dung cập nhật")
+                        .param("theLoaiIds", actionGenre.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tenPhim").value("Dune 2 — Poster Mới"))
+                .andExpect(jsonPath("$.data.posterUrl").value("https://res.cloudinary.com/demo/image/upload/new-poster.png"));
+
+        verify(posterStorageService).uploadMoviePoster(any(), any());
+    }
+
+    @Test
+    @DisplayName("PUT /api/admin/movies/{id} - Lỗi 409 khi giờ chiếu cập nhật trùng với suất chiếu phim khác trong phòng")
+    void testUpdateMovieShowtimeConflict() throws Exception {
+        LocalDate targetDate = LocalDate.now(AppConstants.ZONE).plusDays(7);
+        Movie otherMovie = new Movie();
+        otherMovie.setTitle("Phim Khác");
+        otherMovie.setDuration(120);
+        otherMovie.setAgeRating(AgeRating.P);
+        otherMovie.setReleaseDate(targetDate);
+        otherMovie.setEndDate(targetDate);
+        otherMovie.setDirector("Đạo diễn");
+        otherMovie.setActors("Diễn viên");
+        otherMovie.setProductionCompany("Hãng");
+        otherMovie.setTrailerUrl("https://youtube.com/t");
+        otherMovie.setPosterUrl("https://image.com/p.jpg");
+        otherMovie.setDescription("Nội dung");
+        otherMovie.setStatus(RecordStatus.ACTIVE.getCode());
+        otherMovie = movieRepository.save(otherMovie);
+
+        Showtime otherShowtime = new Showtime();
+        otherShowtime.setMovieId(otherMovie.getId());
+        otherShowtime.setRoom(testRoom);
+        otherShowtime.setStartTime(LocalDateTime.of(targetDate, LocalTime.of(14, 0)));
+        otherShowtime.setEndTime(LocalDateTime.of(targetDate, LocalTime.of(16, 15)));
+        otherShowtime.setStatus(RecordStatus.ACTIVE.getCode());
+        showtimeRepository.save(otherShowtime);
+
+        MovieUpdateRequest request = MovieUpdateRequest.builder()
+                .tenPhim("Dune 2 — Trùng Lịch")
+                .ngayKhoiChieu(targetDate)
+                .ngayKetThuc(targetDate)
+                .dienVien("Timothée Chalamet")
+                .hangSanXuat("Warner Bros.")
+                .daoDien("Denis Villeneuve")
+                .thoiLuong(120)
+                .trailerUrl("https://youtube.com/t")
+                .noiDung("Nội dung")
+                .theLoaiIds(List.of(actionGenre.getId()))
+                .phongChieuId(testRoom.getId())
+                .lichChieu(List.of("15:00"))
+                .build();
+
+        mockMvc.perform(put("/api/admin/movies/" + testMovie.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("SHOWTIME_CONFLICT"));
+    }
+
+    @Test
+    @DisplayName("PUT /api/admin/movies/{id} - Lỗi 404 khi không tìm thấy phim")
+    void testUpdateMovieNotFound() throws Exception {
+        MovieUpdateRequest request = MovieUpdateRequest.builder()
+                .tenPhim("Không tồn tại")
+                .ngayKhoiChieu(LocalDate.now(AppConstants.ZONE))
+                .ngayKetThuc(LocalDate.now(AppConstants.ZONE).plusDays(10))
+                .dienVien("A")
+                .hangSanXuat("B")
+                .daoDien("C")
+                .thoiLuong(100)
+                .nhanTuoi(AgeRating.P)
+                .trailerUrl("https://youtube.com/t")
+                .posterUrl("https://image.com/p.jpg")
+                .noiDung("Nội dung")
+                .theLoaiIds(List.of(actionGenre.getId()))
+                .build();
+
+        mockMvc.perform(put("/api/admin/movies/999999")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound());
     }
 }
 
