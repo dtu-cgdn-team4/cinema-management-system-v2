@@ -206,8 +206,8 @@ class MovieAdminControllerTest {
     @Test
     @DisplayName("POST /api/admin/movies - Thêm phim mới thành công bằng JSON kèm tạo suất chiếu (201)")
     void testCreateMovieSuccess() throws Exception {
-        LocalDate start = LocalDate.now().plusDays(1);
-        LocalDate end = LocalDate.now().plusDays(2);
+        LocalDate start = LocalDate.now(AppConstants.ZONE).plusDays(1);
+        LocalDate end = LocalDate.now(AppConstants.ZONE).plusDays(2);
         MovieCreateRequest request = MovieCreateRequest.builder()
                 .tenPhim("The Clone Wars")
                 .ngayKhoiChieu(start)
@@ -249,7 +249,7 @@ class MovieAdminControllerTest {
         MockMultipartFile posterFile = new MockMultipartFile(
                 "poster", "poster.png", MediaType.IMAGE_PNG_VALUE, pngHeader);
 
-        LocalDate start = LocalDate.now().plusDays(3);
+        LocalDate start = LocalDate.now(AppConstants.ZONE).plusDays(3);
         mockMvc.perform(multipart("/api/admin/movies")
                         .file(posterFile)
                         .param("tenPhim", "Phim Upload Cloudinary")
@@ -277,7 +277,7 @@ class MovieAdminControllerTest {
     @Test
     @DisplayName("POST /api/admin/movies - Lỗi 409 khi giờ chiếu trùng với suất chiếu đã có trong phòng")
     void testCreateMovieShowtimeConflictWithExistingShowtime() throws Exception {
-        LocalDate targetDate = LocalDate.now().plusDays(5);
+        LocalDate targetDate = LocalDate.now(AppConstants.ZONE).plusDays(5);
         Showtime existing = new Showtime();
         existing.setMovieId(testMovie.getId());
         existing.setRoom(testRoom);
@@ -313,7 +313,7 @@ class MovieAdminControllerTest {
     @Test
     @DisplayName("POST /api/admin/movies - Lỗi 409 khi các giờ chiếu trong cùng request tự trùng nhau")
     void testCreateMovieInternalShowtimeConflict() throws Exception {
-        LocalDate targetDate = LocalDate.now().plusDays(6);
+        LocalDate targetDate = LocalDate.now(AppConstants.ZONE).plusDays(6);
         MovieCreateRequest request = MovieCreateRequest.builder()
                 .tenPhim("Phim Tự Trùng Giờ")
                 .ngayKhoiChieu(targetDate)

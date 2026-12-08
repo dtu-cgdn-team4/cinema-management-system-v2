@@ -11,6 +11,7 @@ import ShowtimeSelectionPage from "@/features/booking/pages/ShowtimeSelectionPag
 import CinemaSelectionPage from "@/features/cinemas/pages/CinemaSelectionPage";
 import AccountPage from "@/features/account/pages/AccountPage";
 import AdminMovieListPage from "@/features/admin/pages/AdminMovieListPage";
+import AdminMovieCreatePage from "@/features/admin/pages/AdminMovieCreatePage";
 import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListPage";
 import StaffBookingListPage from "@/features/staff/pages/StaffBookingListPage";
 import AdminEmployeeCreatePage from "@/features/employees/pages/AdminEmployeeCreatePage";
@@ -146,6 +147,15 @@ export default function AppRoutes() {
         element={
           <AdminRoute>
             <AdminMovieListPage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/movies/new"
+        element={
+          <AdminRoute>
+            <AdminMovieCreatePage />
           </AdminRoute>
         }
       />

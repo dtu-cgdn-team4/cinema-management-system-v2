@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, UserRound, LogOut, Menu, X } from 'lucide-react';
+import { Search, UserRound, LogOut, Menu, X, ShieldCheck } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import BrandLogo from '../components/common/BrandLogo';
 import { useAuth } from '@/context/AuthContext';
@@ -13,6 +13,7 @@ const NAV = [
 
 export default function SiteHeader() {
   const { user, isAuthenticated, logout } = useAuth();
+  const isAdmin = Boolean(isAuthenticated && (user?.role === 'ADMIN' || user?.roleCode === 'ADMIN'));
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef(null);
   const location = useLocation();
@@ -58,7 +59,17 @@ export default function SiteHeader() {
           </Link>
           
           {isAuthenticated ? (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
+              {isAdmin && (
+                <Link
+                  to="/admin/movies"
+                  aria-label="Trang quản trị"
+                  className="hidden h-11 items-center gap-2 rounded-xl bg-[#ca3538] px-3 text-sm font-semibold text-white transition hover:bg-[#b02e31] sm:flex lg:h-12 lg:px-4"
+                >
+                  <ShieldCheck size={17} strokeWidth={1.8} absoluteStrokeWidth />
+                  <span>Quản trị</span>
+                </Link>
+              )}
               <Link
                 to="/tai-khoan"
                 aria-label="Tài khoản của tôi"
@@ -120,6 +131,15 @@ export default function SiteHeader() {
               {label}
             </NavLink>
           ))}
+          {isAdmin && (
+            <NavLink
+              to="/admin/movies"
+              onClick={() => setMenuOpen(false)}
+              className="mt-1 flex min-h-11 items-center gap-2 rounded-lg bg-[#ca3538]/15 px-3 text-sm font-semibold text-[#ca3538] hover:bg-[#ca3538]/25"
+            >
+              <ShieldCheck size={18} /> Trang quản trị
+            </NavLink>
+          )}
           {isAuthenticated && (
             <button type="button" onClick={() => { setMenuOpen(false); logout(); }}
               className="mt-2 flex min-h-11 w-full items-center gap-2 border-t border-line px-3 text-sm text-muted">
