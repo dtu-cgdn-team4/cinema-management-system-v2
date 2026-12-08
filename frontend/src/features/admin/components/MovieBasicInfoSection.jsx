@@ -137,23 +137,21 @@ export default function MovieBasicInfoSection({
 
         <div>
           <FieldLabel label="Phiên bản" required />
-          <div className="flex items-center gap-6 pt-1.5">
-            {['2D', '3D'].map((version) => (
-              <label
-                key={version}
-                className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700"
-              >
-                <input
-                  type="radio"
-                  name="phienBan"
-                  value={version}
-                  checked={form.phienBan === version}
-                  onChange={(e) => onChange('phienBan', e.target.value)}
-                  className="h-4 w-4 accent-[#E11D48]"
-                />
-                <span>{version}</span>
-              </label>
-            ))}
+          <div className="flex items-center gap-3 pt-1.5">
+            <label className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700">
+              <input
+                type="radio"
+                name="phienBan"
+                value="2D"
+                checked
+                readOnly
+                className="h-3.5 w-3.5 accent-[#E11D48]"
+              />
+              <span>2D</span>
+            </label>
+            <span className="text-[11px] text-slate-400">
+              Hệ thống hiện chỉ hỗ trợ định dạng 2D
+            </span>
           </div>
           <FieldError message={fieldErrors.phienBan} />
         </div>
