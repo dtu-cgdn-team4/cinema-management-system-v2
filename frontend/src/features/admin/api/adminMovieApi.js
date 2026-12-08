@@ -475,6 +475,22 @@ export async function fetchAdminRooms() {
 }
 
 /**
+ * Lấy danh sách suất chiếu đã có của một phòng trong khoảng ngày:
+ * GET /api/admin/movies/rooms/{roomId}/showtimes?fromDate=&toDate=.
+ */
+export async function fetchRoomShowtimes(roomId, { fromDate, toDate } = {}) {
+  if (!roomId || isMockEnabled()) {
+    return [];
+  }
+  const adminClient = await getAdminHttpClient();
+  const params = {};
+  if (fromDate) params.fromDate = fromDate;
+  if (toDate) params.toDate = toDate;
+  const list = await adminClient.get(`/api/admin/movies/rooms/${roomId}/showtimes`, { params });
+  return Array.isArray(list) ? list : [];
+}
+
+/**
  * Thêm phim mới kèm upload ảnh poster lên Cloudinary và tạo lịch chiếu:
  * POST /api/admin/movies (multipart/form-data).
  */

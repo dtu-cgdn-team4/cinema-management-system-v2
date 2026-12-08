@@ -40,6 +40,19 @@ public interface ShowtimeRepository extends JpaRepository<Showtime, Long> {
                                             @Param("endTime") LocalDateTime endTime,
                                             @Param("status") int status);
 
+    /** Lấy danh sách suất chiếu đang hoạt động của một phòng trong khoảng thời gian [from, to). */
+    @Query("""
+            SELECT s FROM Showtime s
+            WHERE s.room.id = :roomId
+              AND s.status = :status
+              AND s.startTime >= :from
+              AND s.startTime < :to
+            ORDER BY s.startTime ASC""")
+    List<Showtime> findActiveByRoomAndRange(@Param("roomId") Long roomId,
+                                            @Param("from") LocalDateTime from,
+                                            @Param("to") LocalDateTime to,
+                                            @Param("status") int status);
+
     /** Lấy danh sách suất chiếu đang hoạt động của một phim, sắp xếp theo giờ bắt đầu. */
     List<Showtime> findByMovieIdAndStatusOrderByStartTimeAsc(Long movieId, Integer status);
 

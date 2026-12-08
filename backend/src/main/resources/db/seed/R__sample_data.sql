@@ -142,6 +142,47 @@ INSERT IGNORE INTO ghe (phong_chieu_id, ten_hang, so_ghe, vi_tri_cot, loai_ghe, 
     (1, 'E', 1, 1, 'VIP', 1), (1, 'E', 2, 2, 'VIP', 1), (1, 'E', 3, 3, 'VIP', 1), (1, 'E', 4, 4, 'VIP', 1),
     (1, 'E', 5, 5, 'VIP', 1), (1, 'E', 6, 6, 'VIP', 1), (1, 'E', 7, 7, 'VIP', 1), (1, 'E', 8, 8, 'VIP', 1);
 
+-- Phòng 2: Cinema 02 (VIP Premiere) - Landmark 81 (6 hàng x 10 cột = 60 ghế)
+INSERT IGNORE INTO ghe (phong_chieu_id, ten_hang, so_ghe, vi_tri_cot, loai_ghe, trang_thai) VALUES
+    (2, 'A', 1, 1, 'THUONG', 1), (2, 'A', 2, 2, 'THUONG', 1), (2, 'A', 3, 3, 'THUONG', 1), (2, 'A', 4, 4, 'THUONG', 1), (2, 'A', 5, 5, 'THUONG', 1),
+    (2, 'A', 6, 6, 'THUONG', 1), (2, 'A', 7, 7, 'THUONG', 1), (2, 'A', 8, 8, 'THUONG', 1), (2, 'A', 9, 9, 'THUONG', 1), (2, 'A', 10, 10, 'THUONG', 1),
+    (2, 'B', 1, 1, 'THUONG', 1), (2, 'B', 2, 2, 'THUONG', 1), (2, 'B', 3, 3, 'THUONG', 1), (2, 'B', 4, 4, 'THUONG', 1), (2, 'B', 5, 5, 'THUONG', 1),
+    (2, 'B', 6, 6, 'THUONG', 1), (2, 'B', 7, 7, 'THUONG', 1), (2, 'B', 8, 8, 'THUONG', 1), (2, 'B', 9, 9, 'THUONG', 1), (2, 'B', 10, 10, 'THUONG', 1),
+    (2, 'C', 1, 1, 'THUONG', 1), (2, 'C', 2, 2, 'THUONG', 1), (2, 'C', 3, 3, 'THUONG', 1), (2, 'C', 4, 4, 'THUONG', 1), (2, 'C', 5, 5, 'THUONG', 1),
+    (2, 'C', 6, 6, 'THUONG', 1), (2, 'C', 7, 7, 'THUONG', 1), (2, 'C', 8, 8, 'THUONG', 1), (2, 'C', 9, 9, 'THUONG', 1), (2, 'C', 10, 10, 'THUONG', 1),
+    (2, 'D', 1, 1, 'VIP', 1), (2, 'D', 2, 2, 'VIP', 1), (2, 'D', 3, 3, 'VIP', 1), (2, 'D', 4, 4, 'VIP', 1), (2, 'D', 5, 5, 'VIP', 1),
+    (2, 'D', 6, 6, 'VIP', 1), (2, 'D', 7, 7, 'VIP', 1), (2, 'D', 8, 8, 'VIP', 1), (2, 'D', 9, 9, 'VIP', 1), (2, 'D', 10, 10, 'VIP', 1),
+    (2, 'E', 1, 1, 'VIP', 1), (2, 'E', 2, 2, 'VIP', 1), (2, 'E', 3, 3, 'VIP', 1), (2, 'E', 4, 4, 'VIP', 1), (2, 'E', 5, 5, 'VIP', 1),
+    (2, 'E', 6, 6, 'VIP', 1), (2, 'E', 7, 7, 'VIP', 1), (2, 'E', 8, 8, 'VIP', 1), (2, 'E', 9, 9, 'VIP', 1), (2, 'E', 10, 10, 'VIP', 1),
+    (2, 'F', 1, 1, 'VIP', 1), (2, 'F', 2, 2, 'VIP', 1), (2, 'F', 3, 3, 'VIP', 1), (2, 'F', 4, 4, 'VIP', 1), (2, 'F', 5, 5, 'VIP', 1),
+    (2, 'F', 6, 6, 'VIP', 1), (2, 'F', 7, 7, 'VIP', 1), (2, 'F', 8, 8, 'VIP', 1), (2, 'F', 9, 9, 'VIP', 1), (2, 'F', 10, 10, 'VIP', 1);
+
+-- Phòng 3: Cinema 01 - Galaxy Nguyễn Du (5 hàng x 8 cột = 40 ghế)
+INSERT IGNORE INTO ghe (phong_chieu_id, ten_hang, so_ghe, vi_tri_cot, loai_ghe, trang_thai) VALUES
+    (3, 'A', 1, 1, 'THUONG', 1), (3, 'A', 2, 2, 'THUONG', 1), (3, 'A', 3, 3, 'THUONG', 1), (3, 'A', 4, 4, 'THUONG', 1),
+    (3, 'A', 5, 5, 'THUONG', 1), (3, 'A', 6, 6, 'THUONG', 1), (3, 'A', 7, 7, 'THUONG', 1), (3, 'A', 8, 8, 'THUONG', 1),
+    (3, 'B', 1, 1, 'THUONG', 1), (3, 'B', 2, 2, 'THUONG', 1), (3, 'B', 3, 3, 'THUONG', 1), (3, 'B', 4, 4, 'THUONG', 1),
+    (3, 'B', 5, 5, 'THUONG', 1), (3, 'B', 6, 6, 'THUONG', 1), (3, 'B', 7, 7, 'THUONG', 1), (3, 'B', 8, 8, 'THUONG', 1),
+    (3, 'C', 1, 1, 'THUONG', 1), (3, 'C', 2, 2, 'THUONG', 1), (3, 'C', 3, 3, 'THUONG', 1), (3, 'C', 4, 4, 'THUONG', 1),
+    (3, 'C', 5, 5, 'THUONG', 1), (3, 'C', 6, 6, 'THUONG', 1), (3, 'C', 7, 7, 'THUONG', 1), (3, 'C', 8, 8, 'THUONG', 1),
+    (3, 'D', 1, 1, 'VIP', 1), (3, 'D', 2, 2, 'VIP', 1), (3, 'D', 3, 3, 'VIP', 1), (3, 'D', 4, 4, 'VIP', 1),
+    (3, 'D', 5, 5, 'VIP', 1), (3, 'D', 6, 6, 'VIP', 1), (3, 'D', 7, 7, 'VIP', 1), (3, 'D', 8, 8, 'VIP', 1),
+    (3, 'E', 1, 1, 'VIP', 1), (3, 'E', 2, 2, 'VIP', 1), (3, 'E', 3, 3, 'VIP', 1), (3, 'E', 4, 4, 'VIP', 1),
+    (3, 'E', 5, 5, 'VIP', 1), (3, 'E', 6, 6, 'VIP', 1), (3, 'E', 7, 7, 'VIP', 1), (3, 'E', 8, 8, 'VIP', 1);
+
+-- Phòng 4: Cinema 01 (2D Dragon) - Galaxy Đà Nẵng Center (5 hàng x 8 cột = 40 ghế)
+INSERT IGNORE INTO ghe (phong_chieu_id, ten_hang, so_ghe, vi_tri_cot, loai_ghe, trang_thai) VALUES
+    (4, 'A', 1, 1, 'THUONG', 1), (4, 'A', 2, 2, 'THUONG', 1), (4, 'A', 3, 3, 'THUONG', 1), (4, 'A', 4, 4, 'THUONG', 1),
+    (4, 'A', 5, 5, 'THUONG', 1), (4, 'A', 6, 6, 'THUONG', 1), (4, 'A', 7, 7, 'THUONG', 1), (4, 'A', 8, 8, 'THUONG', 1),
+    (4, 'B', 1, 1, 'THUONG', 1), (4, 'B', 2, 2, 'THUONG', 1), (4, 'B', 3, 3, 'THUONG', 1), (4, 'B', 4, 4, 'THUONG', 1),
+    (4, 'B', 5, 5, 'THUONG', 1), (4, 'B', 6, 6, 'THUONG', 1), (4, 'B', 7, 7, 'THUONG', 1), (4, 'B', 8, 8, 'THUONG', 1),
+    (4, 'C', 1, 1, 'THUONG', 1), (4, 'C', 2, 2, 'THUONG', 1), (4, 'C', 3, 3, 'THUONG', 1), (4, 'C', 4, 4, 'THUONG', 1),
+    (4, 'C', 5, 5, 'THUONG', 1), (4, 'C', 6, 6, 'THUONG', 1), (4, 'C', 7, 7, 'THUONG', 1), (4, 'C', 8, 8, 'THUONG', 1),
+    (4, 'D', 1, 1, 'VIP', 1), (4, 'D', 2, 2, 'VIP', 1), (4, 'D', 3, 3, 'VIP', 1), (4, 'D', 4, 4, 'VIP', 1),
+    (4, 'D', 5, 5, 'VIP', 1), (4, 'D', 6, 6, 'VIP', 1), (4, 'D', 7, 7, 'VIP', 1), (4, 'D', 8, 8, 'VIP', 1),
+    (4, 'E', 1, 1, 'VIP', 1), (4, 'E', 2, 2, 'VIP', 1), (4, 'E', 3, 3, 'VIP', 1), (4, 'E', 4, 4, 'VIP', 1),
+    (4, 'E', 5, 5, 'VIP', 1), (4, 'E', 6, 6, 'VIP', 1), (4, 'E', 7, 7, 'VIP', 1), (4, 'E', 8, 8, 'VIP', 1);
+
 -- ------------------------------------------------------------------------------
 -- 10. SUẤT CHIẾU MẪU (suat_chieu) - Các khung giờ chiếu sáng, chiều, tối
 -- Dùng hàm DATE_ADD để luôn có lịch chiếu từ hôm nay đến 2 ngày tới

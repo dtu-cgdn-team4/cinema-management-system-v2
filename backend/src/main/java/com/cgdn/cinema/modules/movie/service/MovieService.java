@@ -33,6 +33,7 @@ import com.cgdn.cinema.modules.movie.dto.response.MovieAdminDetailResponse;
 import com.cgdn.cinema.modules.movie.dto.response.MovieAdminResponse;
 import com.cgdn.cinema.modules.movie.dto.response.MovieResponse;
 import com.cgdn.cinema.modules.movie.dto.response.RoomOptionResponse;
+import com.cgdn.cinema.modules.movie.dto.response.RoomShowtimeSlotResponse;
 import com.cgdn.cinema.modules.movie.entity.Genre;
 import com.cgdn.cinema.modules.movie.entity.Movie;
 import com.cgdn.cinema.modules.movie.mapper.MovieMapper;
@@ -195,6 +196,36 @@ public class MovieService {
                         .rapId(room.getCinema() != null ? room.getCinema().getId() : null)
                         .tenRap(room.getCinema() != null ? room.getCinema().getName() : "")
                         .thanhPho(room.getCinema() != null ? room.getCinema().getCity() : "")
+                        .build())
+                .toList();
+    }
+
+    /** Lấy các suất chiếu đã có của một phòng trong khoảng ngày để Admin xem khung giờ bận. */
+    public List<RoomShowtimeSlotResponse> getRoomShowtimes(Long roomId, LocalDate fromDate, LocalDate toDate) {
+        requireActiveRoom(roomId);
+        LocalDate startDay = fromDate != null ? fromDate : LocalDate.now(clock);
+        LocalDate endDay = (toDate != null && !toDate.isBefore(startDay)) ? toDate : startDay.plusDays(7);
+
+        List<Showtime> showtimes = showtimeRepository.findActiveByRoomAndRange(
+                roomId,
+                startDay.atStartOfDay(),
+                endDay.plusDays(1).atStartOfDay(),
+                AppConstants.STATUS_ACTIVE);
+        if (showtimes.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> movieIds = showtimes.stream().map(Showtime::getMovieId).distinct().toList();
+        Map<Long, String> titleByMovieId = movieRepository.findAllById(movieIds).stream()
+                .collect(Collectors.toMap(Movie::getId, Movie::getTitle));
+
+        return showtimes.stream()
+                .map(s -> RoomShowtimeSlotResponse.builder()
+                        .id(s.getId())
+                        .phimId(s.getMovieId())
+                        .tenPhim(titleByMovieId.getOrDefault(s.getMovieId(), "Phim #" + s.getMovieId()))
+                        .batDau(s.getStartTime())
+                        .ketThuc(s.getEndTime())
                         .build())
                 .toList();
     }
