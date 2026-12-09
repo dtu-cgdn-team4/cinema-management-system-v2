@@ -33,8 +33,8 @@ export default function AdminMovieShell({ breadcrumbLabel, children }) {
   const avatarInitial = displayName.trim().charAt(0).toUpperCase() || 'A';
 
   return (
-    <div className="flex min-h-screen bg-[#F5F6F8] font-sans text-slate-900">
-      <aside className="flex w-52 shrink-0 flex-col justify-between bg-[#14151A] text-slate-300 lg:w-56">
+    <div className="min-h-screen bg-[#F5F6F8] font-sans text-slate-900">
+      <aside className="fixed inset-y-0 left-0 z-30 flex w-52 flex-col justify-between overflow-y-auto bg-[#14151A] text-slate-300 lg:w-56">
         <div>
           <div className="flex items-center gap-3 border-b border-white/10 px-4 py-4">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E11D48] text-white shadow-sm">
@@ -87,7 +87,7 @@ export default function AdminMovieShell({ breadcrumbLabel, children }) {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col pl-52 lg:pl-56">
         <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 lg:px-8">
           <nav className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
             <button
