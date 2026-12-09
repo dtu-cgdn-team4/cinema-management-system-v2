@@ -1,24 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { BarElement, CategoryScale, Chart as ChartJS, LinearScale, Tooltip } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import {
   AlertTriangle,
-  Bell,
   Calendar,
   CheckCircle2,
   ChevronDown,
-  ChevronRight,
   Info,
-  LogOut,
-  Menu,
   Search,
   X,
   XCircle,
 } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
+import AdminLayout from '@/layouts/AdminLayout';
 import { formatVnd } from '@/utils/format';
-import AdminSidebar from '../components/AdminSidebar';
 import {
   buildMovieReportParams,
   downloadMovieReportExcel,
@@ -233,8 +227,6 @@ function RankChartCard({
 }
 
 export default function AdminMovieReportPage() {
-  const navigate = useNavigate();
-  const { user, logout } = useAuth();
   const initialPeriod = useMemo(() => getDefaultReportPeriod('ALL'), []);
 
   const [draft, setDraft] = useState(() => ({ mode: 'ALL', ...initialPeriod, cinemaId: 'ALL', movieId: 'ALL' }));
@@ -246,21 +238,13 @@ export default function AdminMovieReportPage() {
   const [reportState, setReportState] = useState({ key: '', data: null, error: '' });
   const [rangeError, setRangeError] = useState('');
   const [isPeriodOpen, setIsPeriodOpen] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
-  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [isExporting, setIsExporting] = useState(false);
   const [toast, setToast] = useState(null);
 
   const popoverRef = useRef(null);
-  const userMenuRef = useRef(null);
-  const desktopSearchRef = useRef(null);
-  const mobileSearchRef = useRef(null);
+  const searchInputRef = useRef(null);
   const toastTimerRef = useRef(null);
-
-  const displayName = user?.fullName || user?.username || 'Quản trị viên';
-  const avatarInitial = displayName.trim().charAt(0).toUpperCase() || 'A';
 
   useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
 
@@ -276,21 +260,13 @@ export default function AdminMovieReportPage() {
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        if (window.innerWidth < 768) {
-          setIsMobileSearchOpen(true);
-          window.setTimeout(() => mobileSearchRef.current?.focus(), 0);
-        } else {
-          desktopSearchRef.current?.focus();
-        }
+        searchInputRef.current?.focus();
       } else if (e.key === 'Escape') {
         setIsPeriodOpen(false);
-        setIsMobileMenuOpen(false);
-        setIsUserMenuOpen(false);
       }
     };
     const onDown = (e) => {
       if (popoverRef.current && !popoverRef.current.contains(e.target)) setIsPeriodOpen(false);
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) setIsUserMenuOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
     document.addEventListener('mousedown', onDown);
@@ -430,178 +406,46 @@ export default function AdminMovieReportPage() {
   const ToastIcon = toast?.type === 'error' ? XCircle : toast?.type === 'success' ? CheckCircle2 : Info;
 
   return (
-    <div className="flex min-h-screen w-full overflow-x-hidden bg-[#f5f6f8] font-sans text-[#202632] lg:h-screen lg:overflow-hidden">
-      {/* Sidebar cố định trên Desktop (lg+), dùng chung với trang Quản lý phim */}
-      <aside className="hidden h-full w-52 shrink-0 lg:block lg:w-56">
-        <AdminSidebar
-          activeKey="stats"
-          movieCount={filterOptions.movies.length}
-          onToast={showToast}
-        />
-      </aside>
-
-      {/* Drawer menu trượt trên Điện thoại & Tablet (< lg) */}
-      {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Menu quản trị">
-          <div className="fixed inset-0 bg-black/55 backdrop-blur-[1px]" onClick={() => setIsMobileMenuOpen(false)} />
-          <div className="relative z-10 h-full w-64 max-w-[82vw] shadow-2xl">
-            <AdminSidebar
-              activeKey="stats"
-              movieCount={filterOptions.movies.length}
-              onToast={showToast}
-              onClose={() => setIsMobileMenuOpen(false)}
-            />
+    <AdminLayout
+      activeNavKey="reports"
+      breadcrumbs={[{ label: 'Thống kê' }, { label: 'Thống kê phim' }]}
+      onNotificationClick={() => showToast('info', 'Hiện chưa có thông báo hệ thống mới.')}
+    >
+      <main className="flex-1 space-y-3.5 overflow-y-auto px-3.5 py-4 sm:space-y-4 sm:px-6 sm:py-6 lg:px-8">
+        {/* Tiêu đề + Tìm kiếm nhanh + Nút Xuất Excel */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight text-[#202632] sm:text-2xl">Thống kê phim</h1>
+            <p className="mt-1 text-xs text-[#687385] sm:mt-1.5 sm:text-[13px]">
+              Chỉ tính giao dịch thanh toán thành công · Doanh thu
+            </p>
           </div>
-        </div>
-      )}
 
-      <div className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-hidden">
-        {/* Thanh đầu trang responsive cho mọi kích thước điện thoại (320px+) */}
-        <header className="sticky top-0 z-30 shrink-0 border-b border-[#e7e9ed] bg-white">
-          <div className="flex h-14 items-center justify-between gap-2 px-3.5 sm:h-16 sm:px-6 lg:px-8">
-            <div className="flex min-w-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsMobileMenuOpen(true)}
-                aria-label="Mở menu quản trị"
-                className="-ml-1 rounded-lg p-1.5 text-[#202631] hover:bg-slate-100 lg:hidden"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <nav className="flex min-w-0 items-center gap-1.5 text-xs sm:text-[13px]" aria-label="Breadcrumb">
-                <span className="hidden text-[#667080] min-[380px]:inline">Thống kê</span>
-                <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-[#667080] min-[380px]:inline" />
-                <span className="truncate font-semibold text-[#202631]">Thống kê phim</span>
-              </nav>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-              {/* Ô tìm kiếm trên Tablet/Desktop */}
-              <div className="relative hidden md:block">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#667080]" />
-                <input
-                  ref={desktopSearchRef}
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="Tìm kiếm toàn hệ thống..."
-                  aria-label="Tìm kiếm phim"
-                  className="h-9 w-56 rounded-lg border border-[#d9d9d9] bg-white pr-10 pl-8 text-xs text-[#202631] outline-none placeholder:text-[#667080] focus:border-[#dc2626] lg:w-64"
-                />
-                {keyword ? (
-                  <button
-                    type="button"
-                    onClick={() => setKeyword('')}
-                    aria-label="Xóa tìm kiếm"
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-[#667080] hover:text-[#202631]"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                ) : (
-                  <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[10px] text-[#667080]">
-                    ⌘ K
-                  </span>
-                )}
-              </div>
-
-              {/* Nút bật ô tìm kiếm trên Điện thoại (< md) */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileSearchOpen((open) => {
-                    const next = !open;
-                    if (next) window.setTimeout(() => mobileSearchRef.current?.focus(), 0);
-                    return next;
-                  });
-                }}
-                aria-label="Tìm kiếm phim"
-                className={`rounded-lg p-2 transition md:hidden ${
-                  isMobileSearchOpen || keyword ? 'bg-rose-50 text-[#dc2626]' : 'text-[#202631] hover:bg-slate-100'
-                }`}
-              >
-                <Search className="h-4 w-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => showToast('info', 'Hiện chưa có thông báo hệ thống mới.')}
-                aria-label="Thông báo"
-                className="relative rounded-lg p-2 text-[#202631] transition hover:bg-slate-100"
-              >
-                <Bell className="h-4 w-4" />
-                <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[#dc2626]" />
-              </button>
-
-              <div className="relative border-l border-[#e7e9ed] pl-2 sm:pl-3" ref={userMenuRef}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative w-full sm:w-56 lg:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#667080]" />
+              <input
+                ref={searchInputRef}
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder="Tìm nhanh theo tên phim..."
+                aria-label="Tìm nhanh theo tên phim"
+                className="h-10 w-full rounded-lg border border-[#e3e7ec] bg-white pr-10 pl-8 text-xs text-[#202631] outline-none placeholder:text-[#667080] focus:border-[#dc2626]"
+              />
+              {keyword ? (
                 <button
                   type="button"
-                  aria-expanded={isUserMenuOpen}
-                  onClick={() => setIsUserMenuOpen((o) => !o)}
-                  className="flex items-center gap-2 rounded-lg py-1 text-left hover:bg-slate-50"
+                  onClick={() => setKeyword('')}
+                  aria-label="Xóa tìm kiếm"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-[#667080] hover:text-[#202631]"
                 >
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#2c2c2c] text-xs font-semibold text-white">
-                    {avatarInitial}
-                  </span>
-                  <span className="hidden leading-tight sm:block">
-                    <span className="block max-w-[120px] truncate text-xs font-semibold text-[#202631]">{displayName}</span>
-                    <span className="text-[10px] text-[#667080]">Quản trị viên</span>
-                  </span>
-                  <ChevronDown className="hidden h-3.5 w-3.5 text-[#667080] sm:block" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
-                {isUserMenuOpen && (
-                  <div className="absolute right-0 z-40 mt-2 w-40 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        logout();
-                        navigate('/login', { replace: true });
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50"
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                      <span>Đăng xuất</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Thanh tìm kiếm mở rộng trên Điện thoại */}
-          {(isMobileSearchOpen || keyword) && (
-            <div className="border-t border-slate-100 px-3.5 py-2 md:hidden">
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#667080]" />
-                <input
-                  ref={mobileSearchRef}
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="Tìm nhanh theo tên phim..."
-                  aria-label="Tìm nhanh theo tên phim"
-                  className="h-9 w-full rounded-lg border border-[#d9d9d9] bg-slate-50 pr-8 pl-8 text-xs text-[#202631] outline-none focus:border-[#dc2626] focus:bg-white"
-                />
-                {keyword && (
-                  <button
-                    type="button"
-                    onClick={() => setKeyword('')}
-                    aria-label="Xóa từ khóa"
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-[#667080]"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-        </header>
-
-        <main className="flex-1 space-y-3.5 px-3.5 py-4 sm:space-y-4 sm:px-6 sm:py-6 lg:min-h-0 lg:overflow-y-auto lg:px-8">
-          {/* Tiêu đề + Nút Xuất Excel */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <h1 className="text-xl font-semibold tracking-tight text-[#202632] sm:text-2xl">Thống kê phim</h1>
-              <p className="mt-1 text-xs text-[#687385] sm:mt-1.5 sm:text-[13px]">
-                Chỉ tính giao dịch thanh toán thành công · Doanh thu
-              </p>
+              ) : (
+                <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[10px] text-[#667080]">
+                  ⌘ K
+                </span>
+              )}
             </div>
 
             <button
@@ -613,6 +457,7 @@ export default function AdminMovieReportPage() {
               {isExporting ? 'Đang xuất Excel...' : 'Xuất Excel'}
             </button>
           </div>
+        </div>
 
           {/* Bộ lọc responsive: xếp gọn trên mọi điện thoại 320px–430px, dàn ngang trên Desktop */}
           <section
@@ -1022,7 +867,6 @@ export default function AdminMovieReportPage() {
             </>
           )}
         </main>
-      </div>
 
       {toast && (
         <div
@@ -1039,6 +883,6 @@ export default function AdminMovieReportPage() {
           <span className="min-w-0 flex-1">{toast.message}</span>
         </div>
       )}
-    </div>
+    </AdminLayout>
   );
 }
