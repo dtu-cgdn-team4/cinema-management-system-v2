@@ -708,12 +708,7 @@ export default function AdminMovieListPage() {
                             <div className="inline-flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  showToast(
-                                    'info',
-                                    'Chức năng Chỉnh sửa phim thuộc phạm vi Task 4 (6.14.1.3).',
-                                  )
-                                }
+                                onClick={() => navigate(`/admin/movies/${movie.id}/edit`)}
                                 title="Chỉnh sửa phim"
                                 aria-label={`Chỉnh sửa phim ${movie.title}`}
                                 className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"

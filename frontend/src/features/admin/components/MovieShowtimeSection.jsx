@@ -634,7 +634,6 @@ export default function MovieShowtimeSection({
           <FieldError message={localError || fieldErrors.phongChieuId || fieldErrors.lichChieu} />
         </div>
 
-        {/* Danh sách các phòng & giờ chiếu đã thêm */}
         <div className="space-y-2.5">
           <p className="text-xs font-semibold text-slate-700">
             Danh sách lịch chiếu đã thêm ({roomSchedules.length} phòng)
