@@ -6,7 +6,7 @@ import { handleMovieImageError } from '@/utils/imageFallback';
 
 export default function MovieCard({ movie }) {
   return (
-    <div className="group min-w-0 bg-[#131B2A] rounded-xl overflow-hidden border border-[#222E42] hover:border-brand/50 transition-all duration-300 hover:shadow-xl hover:shadow-brand/10 flex flex-col">
+    <div className="group h-full min-w-0 bg-[#131B2A] rounded-xl overflow-hidden border border-[#222E42] hover:border-brand/50 transition-all duration-300 hover:shadow-xl hover:shadow-brand/10 flex flex-col">
       {/* Poster Image Container */}
       <Link to={`/phim/${movie.id}`} className="relative aspect-[2/3] w-full overflow-hidden bg-slate-900">
         <img

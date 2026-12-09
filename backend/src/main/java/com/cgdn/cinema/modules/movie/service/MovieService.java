@@ -62,6 +62,8 @@ public class MovieService {
 
     private static final DateTimeFormatter TIME_DISPLAY_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DATE_DISPLAY_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final int DEFAULT_FEATURED_LIMIT = 6;
+    private static final int MAX_FEATURED_LIMIT = 12;
 
     private final MovieRepository movieRepository;
     private final GenreRepository genreRepository;
@@ -76,6 +78,26 @@ public class MovieService {
         return movieRepository.findShowing(LocalDate.now(clock), AppConstants.STATUS_ACTIVE).stream()
                 .map(MovieMapper::toResponse)
                 .toList();
+    }
+
+    /** Phim nổi bật đang chiếu xếp theo tổng doanh thu vé đã thanh toán giảm dần. */
+    public List<MovieResponse> getFeaturedMovies(int limit) {
+        int safeLimit = limit < 1 ? DEFAULT_FEATURED_LIMIT : Math.min(limit, MAX_FEATURED_LIMIT);
+        List<Long> orderedIds = movieRepository.findTopRevenueShowingMovieIds(
+                LocalDate.now(clock), AppConstants.STATUS_ACTIVE, safeLimit);
+        if (orderedIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Movie> byId = movieRepository.findByIdIn(orderedIds).stream()
+                .collect(Collectors.toMap(Movie::getId, Function.identity()));
+        List<MovieResponse> result = new ArrayList<>(orderedIds.size());
+        for (Long id : orderedIds) {
+            Movie movie = byId.get(id);
+            if (movie != null) {
+                result.add(MovieMapper.toResponse(movie));
+            }
+        }
+        return result;
     }
 
     /** Phim đang chiếu theo id, không có thì ném MOVIE_NOT_FOUND. */

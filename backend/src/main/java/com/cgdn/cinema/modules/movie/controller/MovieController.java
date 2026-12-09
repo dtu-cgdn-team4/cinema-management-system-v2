@@ -38,6 +38,13 @@ public class MovieController {
                 movieService.getNowShowingMovies(page, size, genreId, keyword));
     }
 
+    @GetMapping("/featured")
+    public ApiResponse<List<MovieResponse>> getFeatured(
+            @RequestParam(defaultValue = "6") int limit) {
+        return ApiResponse.success("Lấy danh sách phim nổi bật thành công",
+                movieService.getFeaturedMovies(limit));
+    }
+
     @GetMapping("/coming-soon")
     public ApiResponse<PageResponse<MovieResponse>> getComingSoon(
             @RequestParam(defaultValue = "0") int page,

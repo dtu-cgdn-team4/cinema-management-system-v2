@@ -64,4 +64,25 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
     @EntityGraph(attributePaths = "genres")
     @Query("SELECT m FROM Movie m WHERE m.id = :id")
     Optional<Movie> findAdminById(@Param("id") Long id);
+
+    /** Lấy danh sách ID phim đang chiếu xếp theo tổng doanh thu vé đã thanh toán giảm dần. */
+    @Query(value = """
+            SELECT p.id
+            FROM phim p
+            LEFT JOIN suat_chieu sc ON sc.phim_id = p.id
+            LEFT JOIN dat_ve dv ON dv.suat_chieu_id = sc.id AND dv.trang_thai_dat_ve = 'DA_THANH_TOAN'
+            WHERE p.trang_thai = :status
+              AND p.ngay_khoi_chieu <= :today
+              AND p.ngay_ket_thuc >= :today
+            GROUP BY p.id, p.ngay_khoi_chieu
+            ORDER BY COALESCE(SUM(dv.thanh_tien), 0) DESC, p.ngay_khoi_chieu DESC, p.id ASC
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<Long> findTopRevenueShowingMovieIds(
+            @Param("today") LocalDate today,
+            @Param("status") int status,
+            @Param("limit") int limit);
+
+    @EntityGraph(attributePaths = "genres")
+    List<Movie> findByIdIn(List<Long> ids);
 }
