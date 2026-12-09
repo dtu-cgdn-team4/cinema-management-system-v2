@@ -1,6 +1,7 @@
 package com.cgdn.cinema.modules.movie.dto.request;
 
 import com.cgdn.cinema.common.enums.AgeRating;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -74,10 +75,14 @@ public class MovieUpdateRequest implements MovieAdminPayload {
     @NotEmpty(message = "Vui lòng chọn ít nhất một thể loại")
     private List<Long> theLoaiIds;
 
-    /** Tùy chọn cập nhật phòng chiếu và danh sách giờ chiếu mới (nếu muốn thay đổi lịch chiếu). */
+    /** Tùy chọn cập nhật phòng chiếu và danh sách giờ chiếu mới (1 phòng đơn lẻ - tương thích ngược). */
     private Long phongChieuId;
 
     private List<String> lichChieu;
+
+    /** Tùy chọn cập nhật lịch chiếu cho nhiều phòng ở nhiều khu vực/rạp. */
+    @Valid
+    private List<RoomScheduleItem> lichChieuTheoPhong;
 
     /** Tùy chọn cập nhật trạng thái lưu (1: hoạt động, 2: ngừng chiếu). */
     private Integer trangThai;

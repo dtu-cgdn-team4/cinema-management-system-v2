@@ -1,5 +1,6 @@
 package com.cgdn.cinema.modules.movie.controller;
 
+import java.time.LocalDate;
 import java.util.List;
 import com.cgdn.cinema.common.response.ApiResponse;
 import com.cgdn.cinema.common.response.PageResponse;
@@ -8,6 +9,7 @@ import com.cgdn.cinema.modules.movie.dto.request.MovieUpdateRequest;
 import com.cgdn.cinema.modules.movie.dto.response.MovieAdminDetailResponse;
 import com.cgdn.cinema.modules.movie.dto.response.MovieAdminResponse;
 import com.cgdn.cinema.modules.movie.dto.response.RoomOptionResponse;
+import com.cgdn.cinema.modules.movie.dto.response.RoomShowtimeSlotResponse;
 import com.cgdn.cinema.modules.movie.service.MovieService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -16,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -48,6 +51,17 @@ public class MovieAdminController {
     @Operation(summary = "Lấy danh sách phòng chiếu đang hoạt động cho Admin")
     public ApiResponse<List<RoomOptionResponse>> getActiveRooms() {
         return ApiResponse.success(movieService.getActiveRoomOptions());
+    }
+
+    /** Lấy các suất chiếu đã có của một phòng trong khoảng ngày để Admin tránh xếp trùng giờ. */
+    @GetMapping("/rooms/{roomId}/showtimes")
+    @Operation(summary = "Lấy lịch chiếu đã có của một phòng chiếu theo khoảng ngày")
+    public ApiResponse<List<RoomShowtimeSlotResponse>> getRoomShowtimes(
+            @PathVariable Long roomId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate
+    ) {
+        return ApiResponse.success(movieService.getRoomShowtimes(roomId, fromDate, toDate));
     }
 
     /** Lấy chi tiết phim cho Admin để xem hoặc chỉnh sửa. */
