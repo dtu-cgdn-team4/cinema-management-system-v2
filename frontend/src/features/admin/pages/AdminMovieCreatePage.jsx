@@ -170,6 +170,29 @@ export default function AdminMovieCreatePage() {
     return null;
   };
 
+  const handleAddScheduleTimeToAllRooms = (allRoomIds, time) => {
+    if (!allRoomIds || allRoomIds.length === 0) {
+      return 'Chưa có phòng chiếu nào khả dụng.';
+    }
+    setRoomSchedules((prev) => {
+      const map = new Map(prev.map((item) => [String(item.phongChieuId), [...item.lichChieu]]));
+      allRoomIds.forEach((id) => {
+        const key = String(id);
+        const list = map.get(key) || [];
+        if (!list.includes(time)) {
+          list.push(time);
+          list.sort();
+        }
+        map.set(key, list);
+      });
+      return [...map.entries()].map(([phongChieuId, lichChieu]) => ({ phongChieuId, lichChieu }));
+    });
+    setGeneralError('');
+    clearFieldError('lichChieu');
+    clearFieldError('phongChieuId');
+    return null;
+  };
+
   const handleRemoveScheduleTime = (roomId, timeToRemove) => {
     const roomKey = String(roomId);
     setRoomSchedules((prev) =>
@@ -341,11 +364,15 @@ export default function AdminMovieCreatePage() {
             roomSchedules={roomSchedules}
             cinemas={cinemas}
             rooms={rooms}
+            ngayKhoiChieu={form.ngayKhoiChieu}
+            ngayKetThuc={form.ngayKetThuc}
+            thoiLuong={form.thoiLuong}
             isLoadingRooms={isLoadingMeta}
             roomsLoadError={roomsLoadError}
             required
             fieldErrors={fieldErrors}
             onAddScheduleTime={handleAddScheduleTime}
+            onAddScheduleTimeToAllRooms={handleAddScheduleTimeToAllRooms}
             onRemoveScheduleTime={handleRemoveScheduleTime}
             onRemoveRoomSchedule={handleRemoveRoomSchedule}
           />
