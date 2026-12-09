@@ -363,23 +363,23 @@ public class MovieService {
             validateRecordStatus(request.getTrangThai());
         }
 
-        boolean hasRoom = request.getPhongChieuId() != null;
-        boolean hasSchedule = request.getLichChieu() != null
+        boolean hasMultiSchedule = request.getLichChieuTheoPhong() != null && !request.getLichChieuTheoPhong().isEmpty();
+        boolean hasSingleRoom = request.getPhongChieuId() != null;
+        boolean hasSingleSchedule = request.getLichChieu() != null
                 && request.getLichChieu().stream().anyMatch(StringUtils::hasText);
-        if (hasRoom != hasSchedule) {
+        if (!hasMultiSchedule && hasSingleRoom != hasSingleSchedule) {
             throw new BusinessException(
                     ErrorCode.VALIDATION_ERROR,
-                    hasRoom ? "lichChieu" : "phongChieuId",
+                    hasSingleRoom ? "lichChieu" : "phongChieuId",
                     "Vui lòng chọn đầy đủ cả phòng chiếu và lịch chiếu khi cập nhật suất chiếu");
         }
 
-        Room targetRoom = null;
-        List<LocalDateTime> newStarts = List.of();
+        boolean shouldUpdateSchedules = hasMultiSchedule || hasSingleRoom;
+        Map<Room, List<LocalDateTime>> validatedSchedules = new LinkedHashMap<>();
         int totalSlotMinutes = request.getThoiLuong() + AppConstants.CLEANING_BUFFER_MINUTES;
-        if (hasRoom) {
-            targetRoom = requireActiveRoom(request.getPhongChieuId());
-            newStarts = parseShowtimeStarts(
-                    request.getLichChieu(), request.getNgayKhoiChieu(), request.getNgayKetThuc());
+        if (shouldUpdateSchedules) {
+            Map<Long, List<String>> requestedByRoom = resolveRequestedRoomSchedules(
+                    request.getPhongChieuId(), request.getLichChieu(), request.getLichChieuTheoPhong());
 
             // Ngừng chiếu (xóa mềm) các suất cũ chưa có vé/ghế giữ của phim trước khi kiểm tra trùng phòng.
             List<Showtime> existingActive = showtimeRepository
@@ -397,7 +397,13 @@ public class MovieService {
                 }
             }
 
-            validateNoShowtimeOverlap(targetRoom, newStarts, totalSlotMinutes);
+            for (Map.Entry<Long, List<String>> entry : requestedByRoom.entrySet()) {
+                Room room = requireActiveRoom(entry.getKey());
+                List<LocalDateTime> starts = parseShowtimeStarts(
+                        entry.getValue(), request.getNgayKhoiChieu(), request.getNgayKetThuc());
+                validateNoShowtimeOverlap(room, starts, totalSlotMinutes);
+                validatedSchedules.put(room, starts);
+            }
         }
 
         PosterUploadResult uploadedPoster = null;
@@ -420,11 +426,14 @@ public class MovieService {
 
             Movie saved = movieRepository.save(movie);
 
-            if (hasRoom) {
-                Room finalRoom = targetRoom;
-                List<Showtime> showtimesToSave = newStarts.stream()
-                        .map(start -> buildShowtime(saved.getId(), finalRoom, start, totalSlotMinutes))
-                        .toList();
+            if (shouldUpdateSchedules) {
+                List<Showtime> showtimesToSave = new ArrayList<>();
+                for (Map.Entry<Room, List<LocalDateTime>> entry : validatedSchedules.entrySet()) {
+                    Room room = entry.getKey();
+                    for (LocalDateTime start : entry.getValue()) {
+                        showtimesToSave.add(buildShowtime(saved.getId(), room, start, totalSlotMinutes));
+                    }
+                }
                 showtimeRepository.saveAll(showtimesToSave);
             }
 
@@ -657,6 +666,17 @@ public class MovieService {
         List<LocalDateTime> lichChieu = activeShowtimes.stream()
                 .map(Showtime::getStartTime)
                 .toList();
+        Map<Long, List<LocalDateTime>> groupedByRoom = new LinkedHashMap<>();
+        for (Showtime showtime : activeShowtimes) {
+            groupedByRoom.computeIfAbsent(showtime.getRoom().getId(), k -> new ArrayList<>())
+                    .add(showtime.getStartTime());
+        }
+        List<MovieAdminDetailResponse.RoomScheduleResponse> lichChieuTheoPhong = groupedByRoom.entrySet().stream()
+                .map(entry -> MovieAdminDetailResponse.RoomScheduleResponse.builder()
+                        .phongChieuId(entry.getKey())
+                        .lichChieu(entry.getValue())
+                        .build())
+                .toList();
 
         List<Long> theLoaiIds = movie.getGenres() != null
                 ? movie.getGenres().stream().map(Genre::getId).toList()
@@ -683,6 +703,7 @@ public class MovieService {
                 .dinhDang("2D")
                 .phongChieuId(phongChieuId)
                 .lichChieu(lichChieu)
+                .lichChieuTheoPhong(lichChieuTheoPhong)
                 .tongSuatChieu((long) activeShowtimes.size())
                 .trangThaiHienThi(resolveDisplayStatus(movie))
                 .trangThai(movie.getStatus())

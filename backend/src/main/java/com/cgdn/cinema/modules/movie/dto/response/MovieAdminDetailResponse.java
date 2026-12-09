@@ -32,7 +32,17 @@ public class MovieAdminDetailResponse {
     private String dinhDang;
     private Long phongChieuId;
     private List<LocalDateTime> lichChieu;
+    private List<RoomScheduleResponse> lichChieuTheoPhong;
     private Long tongSuatChieu;
     private String trangThaiHienThi;
     private Integer trangThai;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class RoomScheduleResponse {
+        private Long phongChieuId;
+        private List<LocalDateTime> lichChieu;
+    }
 }
