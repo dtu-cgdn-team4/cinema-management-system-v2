@@ -73,9 +73,9 @@ function formatScheduleBadge(value, durationMinutes, ngayKhoiChieu, ngayKetThuc)
 }
 
 /**
- * Khối thiết lập lịch chiếu (dùng chung cho cả Thêm mới phim & Chỉnh sửa phim):
- * - Chế độ phạm vi: Chọn theo Khu vực -> Rạp -> Phòng HOẶC Áp dụng toàn quốc (tất cả phòng).
- * - Chế độ ngày: Tất cả các ngày (Từ ngày -> Đến ngày) HOẶC Chọn ngày cụ thể.
+ * Khối thiết lập lịch chiếu:
+ * - Chế độ phạm vi: Chọn theo Khu vực -> Rạp -> Phòng HOẶC Áp dụng toàn quốc (tất cả phòng chiếu).
+ * - Chế độ ngày: Áp dụng tất cả các ngày (Từ ngày -> Đến ngày) HOẶC Chọn ngày cụ thể.
  * - Xem trước suất chiếu hiện có của phòng, cảnh báo trùng giờ ngay khi thêm, hiển thị giờ kết thúc dự kiến.
  */
 export default function MovieShowtimeSection({
@@ -85,7 +85,6 @@ export default function MovieShowtimeSection({
   ngayKhoiChieu = '',
   ngayKetThuc = '',
   thoiLuong = '',
-  excludeMovieId = null,
   isLoadingRooms,
   roomsLoadError = '',
   required = true,
@@ -95,8 +94,8 @@ export default function MovieShowtimeSection({
   onRemoveScheduleTime,
   onRemoveRoomSchedule,
 }) {
-  const [scopeMode, setScopeMode] = useState('SPECIFIC_ROOM');
-  const [dateMode, setDateMode] = useState('ALL_DAYS');
+  const [scopeMode, setScopeMode] = useState('SPECIFIC_ROOM'); // 'SPECIFIC_ROOM' | 'NATIONWIDE'
+  const [dateMode, setDateMode] = useState('ALL_DAYS'); // 'ALL_DAYS' | 'SPECIFIC_DATE'
   const [specificDate, setSpecificDate] = useState('');
 
   const [selectedCity, setSelectedCity] = useState('');
@@ -234,14 +233,11 @@ export default function MovieShowtimeSection({
     const startHhmm = isSpecific ? formatIsoTime(candidateValue) : candidateValue;
     if (targetDates.length === 0) return null;
 
-    // 1. Kiểm tra trùng với các suất hiện có trong DB của phòng đang chọn (bỏ qua suất của chính phim đang sửa)
+    // 1. Kiểm tra trùng với các suất hiện có trong DB của phòng đang chọn
     for (const dateStr of targetDates) {
       const cStart = toTimestamp(dateStr, startHhmm);
       const cEnd = cStart + slotMs;
       for (const slot of existingShowtimes) {
-        if (excludeMovieId != null && Number(slot.phimId) === Number(excludeMovieId)) {
-          continue;
-        }
         const eStart = new Date(slot.batDau).getTime();
         const eEnd = new Date(slot.ketThuc).getTime();
         if (cStart < eEnd && cEnd > eStart) {
@@ -359,6 +355,7 @@ export default function MovieShowtimeSection({
       </div>
 
       <div className="mt-4 space-y-4">
+        {/* Chế độ phạm vi: Chọn theo khu vực/rạp/phòng HOẶC Áp dụng toàn quốc */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -393,6 +390,7 @@ export default function MovieShowtimeSection({
           </button>
         </div>
 
+        {/* Chọn 3 cấp khi ở chế độ SPECIFIC_ROOM */}
         {scopeMode === 'SPECIFIC_ROOM' ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
@@ -472,6 +470,7 @@ export default function MovieShowtimeSection({
           </p>
         )}
 
+        {/* Khung xem lịch chiếu hiện có của phòng đang chọn */}
         {scopeMode === 'SPECIFIC_ROOM' && selectedRoomId && (
           <div className="rounded-lg border border-amber-200/80 bg-amber-50/60 p-3.5">
             <div className="flex items-center justify-between gap-2">
@@ -524,6 +523,7 @@ export default function MovieShowtimeSection({
           </div>
         )}
 
+        {/* Chọn ngày áp dụng (Tất cả các ngày / Ngày cụ thể) + Giờ chiếu */}
         <div className="space-y-3 rounded-lg border border-slate-200/80 bg-slate-50/50 p-4">
           <div className="flex flex-wrap items-center gap-4">
             <span className="text-xs font-semibold text-slate-700">Áp dụng cho ngày:</span>
