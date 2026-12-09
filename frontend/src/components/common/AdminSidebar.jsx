@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import BrandLogo from './BrandLogo';
 
 const ADMIN_NAV_ITEMS = [
   { key: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
@@ -34,17 +35,7 @@ export default function AdminSidebar({ activeKey, employeeCount, isMobile = fals
     <>
       <div>
         <div className="flex h-16 items-center justify-between gap-2 border-b border-white/10 px-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E11D48] text-white shadow-sm">
-              <Clapperboard className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-display text-sm font-bold tracking-wider text-white">GALAXY</p>
-              <p className="truncate text-[9px] font-medium tracking-wider text-slate-400 uppercase">
-                Cinema Management
-              </p>
-            </div>
-          </div>
+          <BrandLogo className="min-w-0 shrink-0 text-white" />
           {isMobile && (
             <button
               type="button"
