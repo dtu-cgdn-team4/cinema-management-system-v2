@@ -4,28 +4,21 @@ import { BarElement, CategoryScale, Chart as ChartJS, LinearScale, Tooltip } fro
 import { Bar } from 'react-chartjs-2';
 import {
   AlertTriangle,
-  Armchair,
   Bell,
   Calendar,
-  ChartNoAxesCombined,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Clapperboard,
-  ContactRound,
-  HelpCircle,
   Info,
-  LayoutDashboard,
   LogOut,
   Menu,
   Search,
-  Ticket,
-  Users,
   X,
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { formatVnd } from '@/utils/format';
+import AdminSidebar from '../components/AdminSidebar';
 import {
   buildMovieReportParams,
   downloadMovieReportExcel,
@@ -36,16 +29,6 @@ import {
   getDefaultReportPeriod,
   normalizeText,
 } from '../api/adminMovieApi';
-
-const NAV_ITEMS = [
-  { label: 'Tổng quan', icon: LayoutDashboard },
-  { label: 'Phim', icon: Clapperboard, path: '/admin/movies' },
-  { label: 'Đặt vé', icon: Ticket },
-  { label: 'Phòng chiếu', icon: Armchair },
-  { label: 'Thành viên', icon: Users },
-  { label: 'Nhân viên', icon: ContactRound, path: '/admin/employees' },
-  { label: 'Thống kê', icon: ChartNoAxesCombined, active: true },
-];
 
 const REPORT_MODES = [
   { key: 'NGAY', label: 'Ngày' },
@@ -126,84 +109,6 @@ function formatGrowth(rate) {
   if (n > 0) return { text: `▲ ${formatPct(n)} so với kỳ trước`, cls: 'text-[#15965f]' };
   if (n < 0) return { text: `▼ ${formatPct(Math.abs(n))} so với kỳ trước`, cls: 'text-[#dc2626]' };
   return { text: 'Không đổi so với kỳ trước', cls: 'text-[#687385]' };
-}
-
-function SidebarContent({ movieCount, onNavigate, onClose }) {
-  return (
-    <div className="flex h-full flex-col justify-between bg-[#14151a] text-slate-300">
-      <div>
-        <div className="flex h-16 items-center justify-between gap-2.5 border-b border-white/10 px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#dc2626] text-white">
-              <Clapperboard className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-display text-sm font-bold tracking-wider text-white">GALAXY</p>
-              <p className="truncate text-[9px] font-medium tracking-[0.12em] text-slate-400 uppercase">
-                Cinema Management
-              </p>
-            </div>
-          </div>
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Đóng menu"
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          )}
-        </div>
-
-        <div className="px-3 py-5">
-          <p className="px-3 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-            Không gian quản trị
-          </p>
-          <nav className="mt-3 space-y-1" aria-label="Menu quản trị">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.label}
-                  type="button"
-                  onClick={() => onNavigate(item)}
-                  aria-current={item.active ? 'page' : undefined}
-                  className={`flex h-11 w-full items-center justify-between rounded-lg px-3 text-left text-[13px] transition ${
-                    item.active
-                      ? 'bg-[#dc2626] font-semibold text-white'
-                      : 'font-medium text-slate-400 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.label === 'Phim' && movieCount > 0 && (
-                    <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold text-slate-300">
-                      {movieCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-      </div>
-
-      <div className="border-t border-white/10 p-4 text-[11px] text-slate-400">
-        <div className="flex items-center gap-2 text-slate-300">
-          <HelpCircle className="h-4 w-4 shrink-0" />
-          <span>Trung tâm hỗ trợ</span>
-        </div>
-        <div className="mt-3 flex items-center gap-2">
-          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
-          <span>Hệ thống hoạt động ổn định</span>
-        </div>
-        <p className="mt-1 pl-4 text-[10px] text-slate-500">Galaxy Admin</p>
-      </div>
-    </div>
-  );
 }
 
 function RankChartCard({
@@ -422,13 +327,6 @@ export default function AdminMovieReportPage() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 4000);
   }, []);
 
-  const handleNavigate = (item) => {
-    setIsMobileMenuOpen(false);
-    if (item.active) return;
-    if (item.path) navigate(item.path);
-    else showToast('info', `Phân hệ "${item.label}" thuộc phạm vi task khác.`);
-  };
-
   const applyFilter = useCallback((nextDraft) => {
     const res = buildMovieReportParams(nextDraft);
     if (res.error) return setRangeError(res.error);
@@ -533,9 +431,13 @@ export default function AdminMovieReportPage() {
 
   return (
     <div className="flex min-h-screen w-full overflow-x-hidden bg-[#f5f6f8] font-sans text-[#202632] lg:h-screen lg:overflow-hidden">
-      {/* Sidebar cố định trên Desktop (lg+) */}
-      <aside className="hidden h-full w-52 shrink-0 lg:block xl:w-[208px]">
-        <SidebarContent movieCount={filterOptions.movies.length} onNavigate={handleNavigate} />
+      {/* Sidebar cố định trên Desktop (lg+), dùng chung với trang Quản lý phim */}
+      <aside className="hidden h-full w-52 shrink-0 lg:block lg:w-56">
+        <AdminSidebar
+          activeKey="stats"
+          movieCount={filterOptions.movies.length}
+          onToast={showToast}
+        />
       </aside>
 
       {/* Drawer menu trượt trên Điện thoại & Tablet (< lg) */}
@@ -543,9 +445,10 @@ export default function AdminMovieReportPage() {
         <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Menu quản trị">
           <div className="fixed inset-0 bg-black/55 backdrop-blur-[1px]" onClick={() => setIsMobileMenuOpen(false)} />
           <div className="relative z-10 h-full w-64 max-w-[82vw] shadow-2xl">
-            <SidebarContent
+            <AdminSidebar
+              activeKey="stats"
               movieCount={filterOptions.movies.length}
-              onNavigate={handleNavigate}
+              onToast={showToast}
               onClose={() => setIsMobileMenuOpen(false)}
             />
           </div>
