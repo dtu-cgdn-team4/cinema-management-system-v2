@@ -475,6 +475,22 @@ export async function fetchAdminRooms() {
 }
 
 /**
+ * Lấy danh sách suất chiếu đã có của một phòng trong khoảng ngày:
+ * GET /api/admin/movies/rooms/{roomId}/showtimes?fromDate=&toDate=.
+ */
+export async function fetchRoomShowtimes(roomId, { fromDate, toDate } = {}) {
+  if (!roomId || isMockEnabled()) {
+    return [];
+  }
+  const adminClient = await getAdminHttpClient();
+  const params = {};
+  if (fromDate) params.fromDate = fromDate;
+  if (toDate) params.toDate = toDate;
+  const list = await adminClient.get(`/api/admin/movies/rooms/${roomId}/showtimes`, { params });
+  return Array.isArray(list) ? list : [];
+}
+
+/**
  * Thêm phim mới kèm upload ảnh poster lên Cloudinary và tạo lịch chiếu:
  * POST /api/admin/movies (multipart/form-data).
  */
@@ -505,6 +521,69 @@ export async function createAdminMovie(formData) {
 
   const adminClient = await getAdminHttpClient();
   return adminClient.post('/api/admin/movies', formData);
+}
+
+/**
+ * Lấy chi tiết một bộ phim cho Admin để đổ dữ liệu vào form chỉnh sửa:
+ * GET /api/admin/movies/{id}.
+ */
+export async function fetchAdminMovieDetail(movieId) {
+  if (isMockEnabled()) {
+    const allMovies = loadMoviesFromStorage();
+    const found = allMovies.find((m) => String(m.id) === String(movieId));
+    if (!found) {
+      throw new Error('Không tìm thấy bộ phim cần chỉnh sửa.');
+    }
+    return {
+      id: found.id,
+      tenPhim: found.title,
+      posterUrl: found.posterUrl,
+      trailerUrl: found.trailerUrl || '',
+      daoDien: found.director || '',
+      dienVien: found.actors || '',
+      hangSanXuat: found.studio || '',
+      noiDung: found.noi_dung || '',
+      theLoaiIds: [],
+      theLoai: found.genres || [],
+      thoiLuong: found.duration || 120,
+      nhanTuoi: found.ageRating || 'P',
+      ngayKhoiChieu: found.releaseDate || '',
+      ngayKetThuc: found.endDate || '',
+      dinhDang: '2D',
+      lichChieuTheoPhong: [],
+      trangThai: found.rawStatus ?? 1,
+    };
+  }
+  const adminClient = await getAdminHttpClient();
+  return adminClient.get(`/api/admin/movies/${movieId}`);
+}
+
+/**
+ * Cập nhật thông tin phim (hỗ trợ upload ảnh poster mới lên Cloudinary và cập nhật lịch chiếu):
+ * PUT /api/admin/movies/{id} (multipart/form-data).
+ */
+export async function updateAdminMovie(movieId, formData) {
+  if (isMockEnabled()) {
+    const allMovies = loadMoviesFromStorage();
+    const idx = allMovies.findIndex((m) => String(m.id) === String(movieId));
+    if (idx === -1) {
+      throw new Error('Không tìm thấy bộ phim cần cập nhật.');
+    }
+    const updated = {
+      ...allMovies[idx],
+      title: String(formData.get('tenPhim') || allMovies[idx].title),
+      duration: Number(formData.get('thoiLuong') || allMovies[idx].duration),
+      ageRating: String(formData.get('nhanTuoi') || allMovies[idx].ageRating),
+      releaseDate: String(formData.get('ngayKhoiChieu') || allMovies[idx].releaseDate),
+      endDate: String(formData.get('ngayKetThuc') || allMovies[idx].endDate),
+    };
+    allMovies[idx] = updated;
+    saveMoviesToStorage(allMovies);
+    return updated;
+  }
+
+  const adminClient = await getAdminHttpClient();
+  return adminClient.put(`/api/admin/movies/${movieId}`, formData);
 }
 
 /**
