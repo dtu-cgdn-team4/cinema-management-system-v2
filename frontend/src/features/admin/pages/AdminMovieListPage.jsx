@@ -285,9 +285,9 @@ export default function AdminMovieListPage() {
   const avatarInitial = displayName.trim().charAt(0).toUpperCase() || 'A';
 
   return (
-    <div className="flex min-h-screen bg-[#F5F6F8] font-sans text-slate-900">
+    <div className="flex h-screen overflow-hidden bg-[#F5F6F8] font-sans text-slate-900">
       {/* Sidebar trái dùng chung giữa Quản lý phim và Thống kê phim */}
-      <aside className="w-52 shrink-0 lg:w-56">
+      <aside className="h-screen w-52 shrink-0 overflow-y-auto lg:w-56">
         <AdminSidebar
           activeKey="movies"
           movieCount={sidebarMovieTotal}
@@ -297,9 +297,9 @@ export default function AdminMovieListPage() {
       </aside>
 
       {/* Vùng nội dung chính */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex h-screen min-w-0 flex-1 flex-col overflow-hidden">
         {/* Topbar */}
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 lg:px-8">
+        <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 lg:px-8">
           <nav className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
             <span>Quản lý phim</span>
             <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
@@ -369,9 +369,9 @@ export default function AdminMovieListPage() {
         </header>
 
         {/* Nội dung chính */}
-        <main className="flex-1 px-6 py-6 lg:px-8">
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-5 lg:px-8">
           {/* Tiêu đề trang + nút Thêm mới phim */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-3">
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900">Quản lý phim</h1>
@@ -412,9 +412,9 @@ export default function AdminMovieListPage() {
           </div>
 
           {/* Thẻ bảng dữ liệu */}
-          <section className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+          <section className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
             {/* 4 Tab trạng thái */}
-            <div className="flex flex-wrap items-center gap-6 border-b border-slate-200 px-6 pt-3">
+            <div className="flex shrink-0 flex-wrap items-center gap-6 border-b border-slate-200 px-6 pt-3">
               {STATUS_TABS.map((tab) => {
                 const isSelected = selectedStatus === tab.key;
                 const count = summaryCounts[tab.key] ?? 0;
@@ -448,7 +448,7 @@ export default function AdminMovieListPage() {
             </div>
 
             {/* Thanh tìm kiếm & bộ lọc */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-3.5">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-3.5">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="relative">
                   <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -544,11 +544,11 @@ export default function AdminMovieListPage() {
               </div>
             </div>
 
-            {/* Bảng dữ liệu 10 cột */}
-            <div className="overflow-x-auto">
+            {/* Bảng dữ liệu 10 cột — chỉ cuộn bên trong khung danh sách */}
+            <div className="min-h-0 flex-1 overflow-auto">
               <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold tracking-wider text-slate-500">
+                <thead className="sticky top-0 z-10 bg-slate-50">
+                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wider text-slate-500">
                     <th className="py-3 pr-2 pl-6">Poster</th>
                     <th className="px-3 py-3">Tên phim</th>
                     <th className="px-3 py-3">Thể loại</th>
@@ -745,7 +745,7 @@ export default function AdminMovieListPage() {
             </div>
 
             {/* Phân trang */}
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 bg-white px-6 py-3.5 text-xs text-slate-600">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-t border-slate-200 bg-white px-6 py-3.5 text-xs text-slate-600">
               <p>
                 Hiển thị <span className="font-semibold text-slate-900">{startItemIndex}</span> -{' '}
                 <span className="font-semibold text-slate-900">{endItemIndex}</span> trên tổng số{' '}
