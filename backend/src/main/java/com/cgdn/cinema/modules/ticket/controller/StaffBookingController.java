@@ -66,6 +66,7 @@ public class StaffBookingController {
     }
 
     @PostMapping("/{bookingCode}/collect")
+    @PreAuthorize("hasRole('STAFF')")
     @Operation(summary = "Xác nhận khách đã nhận vé tại quầy (hỗ trợ Idempotency-Key, chặn nhận trùng và vé quá hạn)")
     public ApiResponse<CollectBookingResponse> collectBooking(
             @AuthenticationPrincipal CustomUserDetails principal,
@@ -77,6 +78,7 @@ public class StaffBookingController {
     }
 
     @GetMapping("/{bookingCode}/pdf")
+    @PreAuthorize("hasRole('STAFF')")
     @Operation(summary = "Xuất file PDF vé xem phim khổ nhiệt 80mm (tách mỗi ghế 1 trang)")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200",
