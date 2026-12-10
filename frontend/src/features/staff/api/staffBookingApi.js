@@ -1,13 +1,9 @@
 import apiClient, { errorMessage } from '@/services/apiClient';
+import { buildStaffBookingsQueryParams } from '../utils/staffBookingFormat';
 
 /** Lấy danh sách đặt vé theo phạm vi rạp của nhân viên (hoặc theo cinemaId với ADMIN). */
-export function fetchStaffBookings({ keyword = '', status = 'ALL', cinemaId, page = 0, size = 6 } = {}) {
-  const params = { status, page, size };
-  const trimmed = keyword.trim();
-  if (trimmed) params.keyword = trimmed;
-  if (cinemaId !== undefined && cinemaId !== null && cinemaId !== '') {
-    params.cinemaId = cinemaId;
-  }
+export function fetchStaffBookings(options = {}) {
+  const params = buildStaffBookingsQueryParams(options);
   return apiClient.get('/staff/bookings', { params });
 }
 

@@ -8,11 +8,11 @@ import {
 } from '../utils/staffBookingFormat';
 import { BookingChannelBadge, StaffBookingStatusBadge } from './StaffBookingStatusBadge';
 
-function TableSkeletonRows({ count }) {
+function TableSkeletonRows({ count, isReadOnly }) {
   return Array.from({ length: count }, (_, idx) => (
     <tr key={idx} className="border-b border-[#f1f5f9]">
-      <td className="px-4 py-5" colSpan={9}>
-        <div className="grid grid-cols-9 items-center gap-4">
+      <td className="px-4 py-5" colSpan={isReadOnly ? 8 : 9}>
+        <div className={`grid items-center gap-4 ${isReadOnly ? 'grid-cols-8' : 'grid-cols-9'}`}>
           <div className="h-4 w-24 animate-pulse rounded bg-slate-200" />
           <div className="h-4 w-28 animate-pulse rounded bg-slate-200" />
           <div className="h-4 w-24 animate-pulse rounded bg-slate-200" />
@@ -21,7 +21,7 @@ function TableSkeletonRows({ count }) {
           <div className="h-4 w-12 animate-pulse rounded bg-slate-200" />
           <div className="h-4 w-16 animate-pulse rounded bg-slate-200" />
           <div className="h-6 w-24 animate-pulse rounded-full bg-slate-200" />
-          <div className="ml-auto h-8 w-24 animate-pulse rounded-md bg-slate-200" />
+          {!isReadOnly && <div className="ml-auto h-8 w-24 animate-pulse rounded-md bg-slate-200" />}
         </div>
       </td>
     </tr>
@@ -38,6 +38,7 @@ export default function StaffBookingTable({
   totalElements,
   totalPages,
   exportingCode,
+  isReadOnly = false,
   onPageChange,
   onPageSizeChange,
   onResetFilters,
@@ -105,12 +106,12 @@ export default function StaffBookingTable({
               <th className="px-3 py-3">Ghế</th>
               <th className="px-3 py-3">Tổng tiền</th>
               <th className="px-3 py-3">Trạng thái vé</th>
-              <th className="py-3 pl-3 pr-5 text-right">Thao tác</th>
+              {!isReadOnly && <th className="py-3 pl-3 pr-5 text-right">Thao tác</th>}
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
-              <TableSkeletonRows count={Math.min(pageSize, 6)} />
+              <TableSkeletonRows count={Math.min(pageSize, 6)} isReadOnly={isReadOnly} />
             ) : (
               items.map((item) => {
                 const meta = getPickupStatusMeta(item.pickupStatus);
@@ -145,7 +146,12 @@ export default function StaffBookingTable({
                       {item.movie?.title || '--'}
                     </td>
                     <td className="px-3 py-4 align-middle text-[12px] text-[#475569] whitespace-nowrap">
-                      {formatShowtimeLine(item.showtime?.startsAt, item.showtime?.roomName)}
+                      <div>{formatShowtimeLine(item.showtime?.startsAt, item.showtime?.roomName)}</div>
+                      {isReadOnly && item.showtime?.cinemaName && (
+                        <div className="mt-0.5 text-[11px] font-medium text-[#64748b]">
+                          {item.showtime.cinemaName}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-4 align-middle text-[13px] font-semibold text-[#202631]">
                       {Array.isArray(item.seats) && item.seats.length > 0
@@ -161,42 +167,44 @@ export default function StaffBookingTable({
                         collectedAt={item.collectedAt}
                       />
                     </td>
-                    <td className="py-4 pl-3 pr-5 align-middle">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          disabled={!meta.canCollect}
-                          onClick={() => onOpenPreview(item.bookingCode)}
-                          className={`h-8 min-w-[82px] rounded-[6px] px-2.5 text-[12px] font-semibold whitespace-nowrap transition ${
-                            meta.canCollect
-                              ? 'cursor-pointer bg-[#dc2626] text-white hover:bg-red-700'
-                              : 'cursor-not-allowed border border-[#e2e8f0] bg-[#f1f5f9] font-medium text-[#94a3b8]'
-                          }`}
-                        >
-                          {actionLabel}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!meta.canExportPdf || isExporting}
-                          title={
-                            meta.canExportPdf
-                              ? 'Xuất / in lại vé PDF 80mm'
-                              : item.pickupStatus === 'PENDING'
-                                ? 'Vui lòng bấm Nhận vé để xem trước và xuất PDF'
-                                : 'Vé quá hạn không thể xuất PDF'
-                          }
-                          aria-label={`Xuất PDF vé ${item.bookingCode}`}
-                          onClick={() => onReprintPdf(item.bookingCode)}
-                          className={`inline-flex h-8 w-8 items-center justify-center rounded-[6px] border transition ${
-                            meta.canExportPdf && !isExporting
-                              ? 'cursor-pointer border-[#d1d5db] bg-white text-[#dc2626] hover:border-red-300 hover:bg-red-50'
-                              : 'cursor-not-allowed border-[#e2e8f0] bg-[#f8fafc] text-[#cbd5e1]'
-                          }`}
-                        >
-                          <FileText className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
+                    {!isReadOnly && (
+                      <td className="py-4 pl-3 pr-5 align-middle">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            disabled={!meta.canCollect}
+                            onClick={() => onOpenPreview(item.bookingCode)}
+                            className={`h-8 min-w-[82px] rounded-[6px] px-2.5 text-[12px] font-semibold whitespace-nowrap transition ${
+                              meta.canCollect
+                                ? 'cursor-pointer bg-[#dc2626] text-white hover:bg-red-700'
+                                : 'cursor-not-allowed border border-[#e2e8f0] bg-[#f1f5f9] font-medium text-[#94a3b8]'
+                            }`}
+                          >
+                            {actionLabel}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!meta.canExportPdf || isExporting}
+                            title={
+                              meta.canExportPdf
+                                ? 'Xuất / in lại vé PDF 80mm'
+                                : item.pickupStatus === 'PENDING'
+                                  ? 'Vui lòng bấm Nhận vé để xem trước và xuất PDF'
+                                  : 'Vé quá hạn không thể xuất PDF'
+                            }
+                            aria-label={`Xuất PDF vé ${item.bookingCode}`}
+                            onClick={() => onReprintPdf(item.bookingCode)}
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-[6px] border transition ${
+                              meta.canExportPdf && !isExporting
+                                ? 'cursor-pointer border-[#d1d5db] bg-white text-[#dc2626] hover:border-red-300 hover:bg-red-50'
+                                : 'cursor-not-allowed border-[#e2e8f0] bg-[#f8fafc] text-[#cbd5e1]'
+                            }`}
+                          >
+                            <FileText className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 );
               })
@@ -282,9 +290,11 @@ export default function StaffBookingTable({
       </div>
 
       {/* Ghi chú quầy vé */}
-      <div className="bg-[#f8fafc] px-5 py-3 text-[12px] text-[#667080]">
-        Lưu ý: Vé ở trạng thái &quot;Đã nhận vé&quot; hoặc &quot;Quá hạn&quot; sẽ tự động khóa thao tác nhận vé để tránh xuất trùng hoặc in vé đã hết hạn.
-      </div>
+      {!isReadOnly && (
+        <div className="bg-[#f8fafc] px-5 py-3 text-[12px] text-[#667080]">
+          Lưu ý: Vé ở trạng thái &quot;Đã nhận vé&quot; hoặc &quot;Quá hạn&quot; sẽ tự động khóa thao tác nhận vé để tránh xuất trùng hoặc in vé đã hết hạn.
+        </div>
+      )}
     </>
   );
 }
