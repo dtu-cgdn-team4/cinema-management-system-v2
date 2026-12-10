@@ -9,7 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 const NAV_ITEMS = [
   { label: 'Tổng quan', icon: LayoutDashboard },
   { label: 'Phim', icon: Clapperboard, path: '/admin/movies' },
-  { label: 'Đặt vé', icon: Ticket },
+  { label: 'Đặt vé', icon: Ticket, path: '/admin/bookings' },
   { label: 'Phòng chiếu', icon: Armchair },
   { label: 'Thành viên', icon: Users },
   { label: 'Nhân viên', icon: ContactRound, path: '/admin/employees' },

@@ -14,7 +14,9 @@ import AdminMovieListPage from "@/features/admin/pages/AdminMovieListPage";
 import AdminMovieCreatePage from "@/features/admin/pages/AdminMovieCreatePage";
 import AdminMovieEditPage from "@/features/admin/pages/AdminMovieEditPage";
 import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListPage";
+import AdminBookingListPage from "@/features/admin/pages/AdminBookingListPage";
 import StaffBookingListPage from "@/features/staff/pages/StaffBookingListPage";
+import { canPerformCounterActions, isAdminRole } from "@/features/staff/utils/staffBookingFormat";
 import AdminEmployeeCreatePage from "@/features/employees/pages/AdminEmployeeCreatePage";
 import AdminCustomerPromotePage from "@/features/employees/pages/AdminCustomerPromotePage";
 import AdminMovieReportPage from "@/features/admin/pages/AdminMovieReportPage";
@@ -64,7 +66,7 @@ const AdminRoute = ({ children }) => {
   return children;
 };
 
-/** Bảo vệ phân hệ quầy vé: chỉ cho phép NHAN_VIEN (STAFF) hoặc ADMIN. */
+/** Bảo vệ phân hệ quầy vé: chỉ cho phép NHAN_VIEN (STAFF); chuyển hướng ADMIN sang /admin/bookings. */
 const StaffRoute = ({ children }) => {
   const { user, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
@@ -81,14 +83,16 @@ const StaffRoute = ({ children }) => {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  const role = user?.roleCode || user?.role;
-  const hasAccess = role === "STAFF" || role === "NHAN_VIEN" || role === "ADMIN";
-  if (!hasAccess) {
+  if (isAdminRole(user)) {
+    return <Navigate to="/admin/bookings" replace />;
+  }
+
+  if (!canPerformCounterActions(user)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0d0e10] px-6 text-center text-[#f5f2ed]">
         <h1 className="text-xl font-bold">Không có quyền truy cập</h1>
         <p className="text-sm text-[#9d9ea5]">
-          Khu vực quản lý đặt vé chỉ dành cho Nhân viên quầy vé hoặc Quản trị viên.
+          Khu vực quầy vé chỉ dành cho Nhân viên quầy vé.
         </p>
         <Link
           to="/trang-chu"
@@ -220,7 +224,17 @@ export default function AppRoutes() {
         }
       />
 
-      {/* Tuyến đường phân hệ Quản lý đặt vé dành cho Nhân viên & Quản trị viên */}
+      {/* Tuyến đường phân hệ Quản lý đặt vé dành cho Quản trị viên */}
+      <Route
+        path="/admin/bookings"
+        element={
+          <AdminRoute>
+            <AdminBookingListPage />
+          </AdminRoute>
+        }
+      />
+
+      {/* Tuyến đường phân hệ Quản lý đặt vé dành cho Nhân viên quầy vé */}
       <Route
         path="/staff/bookings"
         element={
