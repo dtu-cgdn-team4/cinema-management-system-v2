@@ -130,3 +130,45 @@ export function parseQrBookingCode(rawText) {
 
   return trimmed;
 }
+
+function getUserRoleCode(user) {
+  return String(user?.roleCode || user?.role || '').trim().toUpperCase();
+}
+
+/** Chỉ trả về true khi tài khoản có vai trò ADMIN. */
+export function isAdminRole(user) {
+  return getUserRoleCode(user) === 'ADMIN';
+}
+
+/** Chỉ cho phép nhân viên quầy vé (STAFF / NHAN_VIEN) thực hiện quét QR, nhận vé và xuất PDF. */
+export function canPerformCounterActions(user) {
+  const role = getUserRoleCode(user);
+  return role === 'STAFF' || role === 'NHAN_VIEN';
+}
+
+/** Chuẩn hóa tham số query cho GET /api/v1/staff/bookings; chỉ gửi cinemaId khi isAdmin là true. */
+export function buildStaffBookingsQueryParams({
+  keyword = '',
+  status = 'ALL',
+  cinemaId,
+  isAdmin = false,
+  page = 0,
+  size = 6,
+} = {}) {
+  const params = {
+    status: status || 'ALL',
+    page: Math.max(0, Number(page) || 0),
+    size: Number(size) > 0 ? Number(size) : 6,
+  };
+  const trimmedKeyword = String(keyword ?? '').trim();
+  if (trimmedKeyword) {
+    params.keyword = trimmedKeyword;
+  }
+  if (isAdmin && cinemaId !== undefined && cinemaId !== null && cinemaId !== '') {
+    const parsedCinemaId = Number(cinemaId);
+    if (Number.isInteger(parsedCinemaId) && parsedCinemaId > 0) {
+      params.cinemaId = parsedCinemaId;
+    }
+  }
+  return params;
+}

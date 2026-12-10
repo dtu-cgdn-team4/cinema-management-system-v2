@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getCinemas } from '@/features/cinemas/api/cinemaApi';
 import {
   collectStaffBooking,
   extractStaffErrorMessage,
@@ -32,10 +33,12 @@ function openOrDownloadPdf(blob, bookingCode) {
 }
 
 /** Quản lý state tra cứu, lọc trạng thái, quét QR và xác nhận nhận vé / xuất PDF 80mm. */
-export default function useStaffBookings() {
+export default function useStaffBookings({ isAdmin = false } = {}) {
   const [keywordInput, setKeywordInput] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [cinemaId, setCinemaId] = useState('');
+  const [cinemas, setCinemas] = useState([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(6);
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -77,6 +80,21 @@ export default function useStaffBookings() {
   }, [keywordInput]);
 
   useEffect(() => {
+    if (!isAdmin) return undefined;
+    let active = true;
+    getCinemas()
+      .then((data) => {
+        if (active) setCinemas(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (active) setCinemas([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin]);
+
+  useEffect(() => {
     let active = true;
     const load = async () => {
       setIsLoading(true);
@@ -85,6 +103,8 @@ export default function useStaffBookings() {
         const data = await fetchStaffBookings({
           keyword: debouncedKeyword,
           status: statusFilter,
+          cinemaId,
+          isAdmin,
           page: Math.max(0, page - 1),
           size: pageSize,
         });
@@ -108,7 +128,7 @@ export default function useStaffBookings() {
     return () => {
       active = false;
     };
-  }, [debouncedKeyword, statusFilter, page, pageSize, reloadNonce]);
+  }, [debouncedKeyword, statusFilter, cinemaId, isAdmin, page, pageSize, reloadNonce]);
 
   const handleKeywordChange = useCallback((nextValue) => {
     setKeywordInput(nextValue);
@@ -117,6 +137,11 @@ export default function useStaffBookings() {
 
   const handleStatusChange = useCallback((nextStatus) => {
     setStatusFilter(nextStatus);
+    setPage(1);
+  }, []);
+
+  const handleCinemaChange = useCallback((nextCinemaId) => {
+    setCinemaId(nextCinemaId);
     setPage(1);
   }, []);
 
@@ -129,11 +154,13 @@ export default function useStaffBookings() {
     setKeywordInput('');
     setDebouncedKeyword('');
     setStatusFilter('ALL');
+    setCinemaId('');
     setPage(1);
   }, []);
 
   const openPreviewForBooking = useCallback(
     async (bookingCode) => {
+      if (isAdmin) return;
       setIsLoadingDetail(true);
       try {
         const detail = await fetchStaffBookingDetail(bookingCode);
@@ -145,7 +172,7 @@ export default function useStaffBookings() {
         setIsLoadingDetail(false);
       }
     },
-    [showToast],
+    [isAdmin, showToast],
   );
 
   const closePreview = useCallback(() => {
@@ -154,20 +181,24 @@ export default function useStaffBookings() {
     setPreviewDetail(null);
   }, [isConfirmingCollect]);
 
-  const handleQrScanCode = useCallback(async (rawText) => {
-    const code = parseQrBookingCode(rawText);
-    if (!code) {
-      throw new Error('Mã QR không hợp lệ hoặc không tồn tại');
-    }
-    const detail = await fetchStaffBookingDetail(code, 'QR');
-    idempotencyKeyRef.current = createIdempotencyKey();
-    setIsQrModalOpen(false);
-    setPreviewDetail(detail);
-    return detail;
-  }, []);
+  const handleQrScanCode = useCallback(
+    async (rawText) => {
+      if (isAdmin) return null;
+      const code = parseQrBookingCode(rawText);
+      if (!code) {
+        throw new Error('Mã QR không hợp lệ hoặc không tồn tại');
+      }
+      const detail = await fetchStaffBookingDetail(code, 'QR');
+      idempotencyKeyRef.current = createIdempotencyKey();
+      setIsQrModalOpen(false);
+      setPreviewDetail(detail);
+      return detail;
+    },
+    [isAdmin],
+  );
 
   const confirmCollectAndExport = useCallback(async () => {
-    if (!previewDetail?.bookingCode || isConfirmingCollect) return;
+    if (isAdmin || !previewDetail?.bookingCode || isConfirmingCollect) return;
     const code = previewDetail.bookingCode;
     let collectionConfirmed = false;
     setIsConfirmingCollect(true);
@@ -213,11 +244,11 @@ export default function useStaffBookings() {
     } finally {
       setIsConfirmingCollect(false);
     }
-  }, [previewDetail, isConfirmingCollect, reloadBookings, showToast]);
+  }, [isAdmin, previewDetail, isConfirmingCollect, reloadBookings, showToast]);
 
   const reprintBookingPdf = useCallback(
     async (bookingCode) => {
-      if (!bookingCode || exportingCode) return;
+      if (isAdmin || !bookingCode || exportingCode) return;
       setExportingCode(bookingCode);
       try {
         const pdfBlob = await fetchStaffBookingPdfBlob(bookingCode);
@@ -229,13 +260,15 @@ export default function useStaffBookings() {
         setExportingCode('');
       }
     },
-    [exportingCode, showToast],
+    [isAdmin, exportingCode, showToast],
   );
 
   return {
     keywordInput,
     debouncedKeyword,
     statusFilter,
+    cinemaId,
+    cinemas: isAdmin ? cinemas : [],
     page,
     pageSize,
     items,
@@ -255,6 +288,7 @@ export default function useStaffBookings() {
     showToast,
     handleKeywordChange,
     handleStatusChange,
+    handleCinemaChange,
     handlePageSizeChange,
     resetFilters,
     reloadBookings,
