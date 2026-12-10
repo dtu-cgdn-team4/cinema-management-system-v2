@@ -1,6 +1,10 @@
 package com.cgdn.cinema.modules.ticket;
 
+import com.cgdn.cinema.common.enums.RecordStatus;
+import com.cgdn.cinema.common.enums.Role;
+import com.cgdn.cinema.modules.user.entity.User;
 import com.cgdn.cinema.modules.user.repository.UserRepository;
+import com.cgdn.cinema.security.CustomUserDetails;
 import com.cgdn.cinema.security.JwtTokenProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.lowagie.text.pdf.PdfReader;
@@ -29,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -418,6 +423,129 @@ class StaffBookingIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+    }
+
+    @Test
+    void adminCanViewDetailAcrossCinemasWithoutQrSource() throws Exception {
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookingCode").value("VE-20261125-01"));
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-HCM-01")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookingCode").value("VE-HCM-01"));
+    }
+
+    @Test
+    void adminIsForbiddenFromQrLookup() throws Exception {
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .param("source", "QR"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .param("source", "qr"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+    }
+
+    @Test
+    void adminIsForbiddenFromCollectBookingAndDoesNotMutateDatabase() throws Exception {
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+
+        LocalDateTime collectedAfterAdminCollectAttempt = jdbc.queryForObject(
+                "select nhan_ve_luc from dat_ve where id = 6001", LocalDateTime.class);
+        assertThat(collectedAfterAdminCollectAttempt).isNull();
+    }
+
+    @Test
+    void adminIsForbiddenFromExportBookingPdf() throws Exception {
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+    }
+
+    @Test
+    void customerIsForbiddenFromDetailQrCollectAndPdf() throws Exception {
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken)
+                        .param("source", "QR"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+
+        LocalDateTime collectedAfterCustomerCollectAttempt = jdbc.queryForObject(
+                "select nhan_ve_luc from dat_ve where id = 6001", LocalDateTime.class);
+        assertThat(collectedAfterCustomerCollectAttempt).isNull();
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+    }
+
+    @Test
+    void staffWithoutAssignedCinemaIsForbiddenFromCounterEndpoints() throws Exception {
+        User unassignedUser = new User();
+        unassignedUser.setId(105L);
+        unassignedUser.setUsername("staff_no_rap");
+        unassignedUser.setPassword("hashed");
+        unassignedUser.setFullName("Nhân Viên Chưa Gán Rạp");
+        unassignedUser.setEmail("staff-norap@example.test");
+        unassignedUser.setRole(Role.NHAN_VIEN);
+        unassignedUser.setCinemaId(null);
+        unassignedUser.setStatus(RecordStatus.ACTIVE.getCode());
+        CustomUserDetails unassignedStaff = new CustomUserDetails(unassignedUser);
+
+        mvc.perform(get("/api/v1/staff/bookings").with(user(unassignedStaff)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01").with(user(unassignedStaff)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/collect").with(user(unassignedStaff)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01/pdf").with(user(unassignedStaff)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+    }
+
+    @Test
+    void staffCannotCollectOrExportPdfForOtherCinema() throws Exception {
+        mvc.perform(post("/api/v1/staff/bookings/VE-HCM-01/collect")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_NOT_FOUND"));
+
+        LocalDateTime collectedHcmAfterCrossCinemaAttempt = jdbc.queryForObject(
+                "select nhan_ve_luc from dat_ve where id = 6006", LocalDateTime.class);
+        assertThat(collectedHcmAfterCrossCinemaAttempt).isNull();
+
+        mvc.perform(get("/api/v1/staff/bookings/VE-HCM-01/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_NOT_FOUND"));
     }
 
     private String tokenFor(long userId) {

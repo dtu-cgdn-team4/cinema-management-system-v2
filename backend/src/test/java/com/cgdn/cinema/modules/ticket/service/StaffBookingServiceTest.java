@@ -79,6 +79,103 @@ class StaffBookingServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.getBookingDetail(customer, "VE-01", null))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.getBookingDetail(customer, "VE-01", "QR"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.collectBooking(customer, "VE-01"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.exportBookingPdf(customer, "VE-01"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        verifyNoInteractions(repository, exporter);
+    }
+
+    @Test
+    void staffWithoutCinemaIdIsRejectedWithForbiddenBeforeDatabaseAccess() {
+        CustomUserDetails unassignedStaff = principal(5L, Role.NHAN_VIEN, null);
+
+        assertThatThrownBy(() -> service.getBookings(unassignedStaff, null, PickupStatusFilter.ALL, 1L, 0, 10))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.getBookingDetail(unassignedStaff, "VE-01", null))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.getBookingDetail(unassignedStaff, "VE-01", "QR"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.collectBooking(unassignedStaff, "VE-01"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.exportBookingPdf(unassignedStaff, "VE-01"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        verifyNoInteractions(repository, exporter);
+    }
+
+    @Test
+    void adminCanViewBookingDetailWithoutQrSourceAcrossAllCinemas() {
+        CustomUserDetails admin = principal(1L, Role.ADMIN, null);
+        Detail detail = sampleDetail(NOW_VN.plusHours(2), null);
+        when(repository.findDetailByCode("VE-01", null)).thenReturn(Optional.of(detail));
+
+        var response = service.getBookingDetail(admin, "VE-01", null);
+
+        assertThat(response.bookingCode()).isEqualTo("VE-01");
+        assertThat(response.pickupStatus()).isEqualTo(PickupStatus.PENDING);
+        verify(repository).findDetailByCode("VE-01", null);
+    }
+
+    @Test
+    void adminIsRejectedFromQrLookupWithForbiddenBeforeDatabaseAccess() {
+        CustomUserDetails admin = principal(1L, Role.ADMIN, null);
+
+        assertThatThrownBy(() -> service.getBookingDetail(admin, "VE-01", "QR"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.getBookingDetail(admin, "VE-01", "qr"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        verifyNoInteractions(repository, exporter);
+    }
+
+    @Test
+    void adminIsRejectedFromCollectBookingWithForbiddenBeforeDatabaseAccess() {
+        CustomUserDetails admin = principal(1L, Role.ADMIN, null);
+
+        assertThatThrownBy(() -> service.collectBooking(admin, "VE-01"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.collectBooking(admin, "VE-01", "idem-admin-1"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        verifyNoInteractions(repository, exporter);
+    }
+
+    @Test
+    void adminIsRejectedFromExportBookingPdfWithForbiddenBeforeDatabaseAccess() {
+        CustomUserDetails admin = principal(1L, Role.ADMIN, null);
+
+        assertThatThrownBy(() -> service.exportBookingPdf(admin, "VE-01"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
         verifyNoInteractions(repository, exporter);
     }
 

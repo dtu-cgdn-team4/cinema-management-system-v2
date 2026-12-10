@@ -88,8 +88,10 @@ public class StaffBookingService {
     @Transactional(readOnly = true)
     public StaffBookingDetailResponse getBookingDetail(
             CustomUserDetails principal, String bookingCode, String source) {
-        Long cinemaScope = resolveCinemaScope(principal, null);
         boolean isQrSource = QR_SOURCE.equalsIgnoreCase(source);
+        Long cinemaScope = isQrSource
+                ? requireStaffCinemaScope(principal)
+                : resolveCinemaScope(principal, null);
         ErrorCode notFoundCode = isQrSource ? ErrorCode.QR_CODE_INVALID : ErrorCode.BOOKING_NOT_FOUND;
 
         int maxCodeLength = isQrSource ? MAX_QR_CODE_LENGTH : MAX_BOOKING_CODE_LENGTH;
@@ -153,7 +155,7 @@ public class StaffBookingService {
     @Transactional
     public CollectBookingResponse collectBooking(
             CustomUserDetails principal, String bookingCode, String idempotencyKey) {
-        Long cinemaScope = resolveCinemaScope(principal, null);
+        Long cinemaScope = requireStaffCinemaScope(principal);
         String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
         Instant nowInstant = clock.instant();
         LocalDateTime now = LocalDateTime.ofInstant(nowInstant, AppConstants.ZONE);
@@ -229,7 +231,7 @@ public class StaffBookingService {
 
     @Transactional(readOnly = true)
     public byte[] exportBookingPdf(CustomUserDetails principal, String bookingCode) {
-        Long cinemaScope = resolveCinemaScope(principal, null);
+        Long cinemaScope = requireStaffCinemaScope(principal);
         Detail detail = loadDetailOrThrow(bookingCode, cinemaScope);
         LocalDateTime now = nowVietnam();
         PickupStatus status = computePickupStatus(
@@ -298,15 +300,18 @@ public class StaffBookingService {
         if (principal == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
-        Role role = principal.getRole();
-        if (role == Role.NHAN_VIEN) {
-            if (principal.getCinemaId() == null) {
-                throw new BusinessException(ErrorCode.FORBIDDEN);
-            }
-            return principal.getCinemaId();
-        }
-        if (role == Role.ADMIN) {
+        if (principal.getRole() == Role.ADMIN) {
             return requestedCinemaId;
+        }
+        return requireStaffCinemaScope(principal);
+    }
+
+    private Long requireStaffCinemaScope(CustomUserDetails principal) {
+        if (principal == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        if (principal.getRole() == Role.NHAN_VIEN && principal.getCinemaId() != null) {
+            return principal.getCinemaId();
         }
         throw new BusinessException(ErrorCode.FORBIDDEN);
     }
