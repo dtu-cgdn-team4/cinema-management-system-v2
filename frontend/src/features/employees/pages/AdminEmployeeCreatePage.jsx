@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Calendar, ChevronDown, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import EmployeeAdminShell from '../components/EmployeeAdminShell';
+import AdminLayout from '@/layouts/AdminLayout';
 import EmployeeAvatarCard from '../components/EmployeeAvatarCard';
 import { createEmployee, fetchActiveCinemas, getEmployeeErrorMessage } from '../api/adminEmployeeApi';
 import {
@@ -239,14 +239,9 @@ export default function AdminEmployeeCreatePage() {
   const isoDateForPicker = parseDisplayDateToIso(values.dateOfBirth) || '';
 
   return (
-    <EmployeeAdminShell
-      breadcrumbCurrent="Thêm nhân viên"
-      breadcrumbParentTo="/admin/employees"
-      sidebarWidthClass="w-[208px]"
-      headerHeightClass="h-[72px]"
-      activeNavBgClass="bg-[#dc2626]"
-      bodyBgClass="bg-[#f6f7f9]"
-      onToast={(_, message) => setToastMessage(message)}
+    <AdminLayout
+      activeNavKey="employees"
+      breadcrumbs={[{ label: 'Quản lý nhân viên', to: '/admin/employees' }, { label: 'Thêm nhân viên' }]}
     >
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-white px-4 pb-[32px] pt-[28px] sm:px-6 lg:px-[32px]">
         <div className="flex w-full max-w-[1168px] flex-col gap-[24px]">
@@ -617,6 +612,6 @@ export default function AdminEmployeeCreatePage() {
           </form>
         </div>
       </main>
-    </EmployeeAdminShell>
+    </AdminLayout>
   );
 }

@@ -12,13 +12,18 @@ export default function EmployeeStatusTabs({ value, counts, onChange }) {
             role="tab"
             aria-selected={active}
             onClick={() => onChange(tab.key)}
-            className={`-mb-px shrink-0 border-b-2 px-3 py-3 text-left text-[11px] transition sm:px-4 ${
+            className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-left text-xs transition sm:px-4 ${
               active
-                ? 'border-[#E11D48] font-semibold text-slate-900'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
+                ? 'border-[#E11D48] font-semibold text-[#E11D48]'
+                : 'border-transparent text-slate-600 hover:text-[#E11D48]'
             }`}
           >
-            {tab.label}<span className="ml-1.5 text-slate-400">{counts?.[tab.countKey] ?? 0}</span>
+            {tab.label}
+            <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-[11px] font-semibold ${
+              active ? 'bg-rose-50 text-[#E11D48]' : 'bg-slate-100 text-slate-600'
+            }`}>
+              {counts?.[tab.countKey] ?? 0}
+            </span>
           </button>
         );
       })}
