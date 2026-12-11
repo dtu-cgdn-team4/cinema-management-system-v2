@@ -34,7 +34,8 @@ public class AdminEmployeeRepository {
     public Page<EmployeeListRow> findPage(String keyword, EmployeeTab tab, Pageable pageable) {
         EmployeeSpecification.Filter filter = EmployeeSpecification.forTab(tab, keyword);
         String sql = "SELECT " + USER_COLUMNS + USER_FROM + "WHERE " + filter.whereClause()
-                + " ORDER BY CASE WHEN u.vai_tro = 'KHACH_HANG' AND EXISTS"
+                + " ORDER BY CASE WHEN u.trang_thai = 2 THEN 2"
+                + " WHEN u.vai_tro = 'KHACH_HANG' AND EXISTS"
                 + " (SELECT 1 FROM dat_ve dv WHERE dv.nhan_vien_id = u.id) THEN 1 ELSE 0 END, u.id DESC"
                 + " LIMIT :limit OFFSET :offset";
         MapSqlParameterSource parameters = withPaging(filter.parameters(), pageable);

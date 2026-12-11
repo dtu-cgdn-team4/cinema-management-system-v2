@@ -11,7 +11,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import EmployeeAdminShell from '../components/EmployeeAdminShell';
+import AdminLayout from '@/layouts/AdminLayout';
 import EmployeeAvatarCard from '../components/EmployeeAvatarCard';
 import {
   fetchActiveCinemas,
@@ -432,14 +432,9 @@ export default function AdminEmployeeEditPage() {
     : '';
 
   return (
-    <EmployeeAdminShell
-      breadcrumbCurrent="Chỉnh sửa nhân viên"
-      breadcrumbParentTo="/admin/employees"
-      sidebarWidthClass="w-[208px]"
-      headerHeightClass="h-[72px]"
-      activeNavBgClass="bg-[#dc2626]"
-      bodyBgClass="bg-[#f6f7f9]"
-      onToast={(_, message) => setToastMessage(message)}
+    <AdminLayout
+      activeNavKey="employees"
+      breadcrumbs={[{ label: 'Quản lý nhân viên', to: '/admin/employees' }, { label: 'Chỉnh sửa nhân viên' }]}
     >
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-white px-4 pb-[32px] pt-[28px] sm:px-6 lg:px-[32px]">
         <div className="flex w-full max-w-[1168px] flex-col gap-[24px]">
@@ -972,6 +967,6 @@ export default function AdminEmployeeEditPage() {
           ) : null}
         </div>
       </main>
-    </EmployeeAdminShell>
+    </AdminLayout>
   );
 }

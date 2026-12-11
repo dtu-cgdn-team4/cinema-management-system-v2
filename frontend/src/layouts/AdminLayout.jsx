@@ -6,7 +6,6 @@ import AdminTopbar from '@/components/common/AdminTopbar';
 export default function AdminLayout({
   children,
   activeNavKey,
-  employeeCount,
   breadcrumbs,
   onNotificationClick,
 }) {
@@ -19,13 +18,12 @@ export default function AdminLayout({
   return (
     <div className="flex h-screen min-h-0 overflow-hidden bg-[#F5F6F8] font-sans text-slate-900">
       <aside className="hidden h-full w-52 shrink-0 flex-col justify-between overflow-hidden bg-[#14151A] text-slate-300 lg:w-56 md:flex">
-        <AdminSidebar activeKey={activeKey} employeeCount={employeeCount} />
+        <AdminSidebar activeKey={activeKey} />
       </aside>
 
       <AdminMobileSidebar
         isOpen={isMobileSidebarOpen}
         activeKey={activeKey}
-        employeeCount={employeeCount}
         onClose={() => setIsMobileSidebarOpen(false)}
       />
 

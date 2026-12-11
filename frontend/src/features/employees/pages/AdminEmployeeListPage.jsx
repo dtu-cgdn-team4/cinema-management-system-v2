@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, CheckCircle2, Info, XCircle } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import EmployeeAdminShell from '../components/EmployeeAdminShell';
+import AdminLayout from '@/layouts/AdminLayout';
 import EmployeeCreateMenu from '../components/EmployeeCreateMenu';
 import EmployeeCustomerTransitionModal from '../components/EmployeeCustomerTransitionModal';
 import EmployeeDisableModal from '../components/EmployeeDisableModal';
@@ -181,7 +181,10 @@ export default function AdminEmployeeListPage() {
   };
 
   return (
-    <EmployeeAdminShell keyword={keywordInput} onKeywordChange={handleKeywordChange} onToast={(type, message) => showToast(type, message)}>
+    <AdminLayout
+      activeNavKey="employees"
+      breadcrumbs={[{ label: 'Quản lý nhân viên' }, { label: 'Danh sách nhân viên' }]}
+    >
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
         {successBanner && (
           <div className="mb-4 flex justify-center">
@@ -269,6 +272,6 @@ export default function AdminEmployeeListPage() {
         onClose={() => setEmployeeToDisable(null)}
         onConfirm={handleConfirmDisable}
       />
-    </EmployeeAdminShell>
+    </AdminLayout>
   );
 }

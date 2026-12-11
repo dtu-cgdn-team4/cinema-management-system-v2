@@ -28,7 +28,7 @@ function getActiveNavKey(pathname) {
     .sort((left, right) => right.path.length - left.path.length)[0]?.key;
 }
 
-export default function AdminSidebar({ activeKey, employeeCount, isMobile = false, onClose }) {
+export default function AdminSidebar({ activeKey, isMobile = false, onClose }) {
   const navigate = useNavigate();
 
   return (
@@ -83,16 +83,6 @@ export default function AdminSidebar({ activeKey, employeeCount, isMobile = fals
                     <Icon className="h-4 w-4 shrink-0" />
                     <span>{item.label}</span>
                   </span>
-                  {item.key === 'employees' && employeeCount != null && (
-                    <span
-                      aria-label={`${employeeCount} nhân viên`}
-                      className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
-                        isActive ? 'bg-white/20 text-white' : 'bg-white/10 text-slate-300'
-                      }`}
-                    >
-                      {employeeCount}
-                    </span>
-                  )}
                 </button>
               );
             })}
@@ -118,7 +108,7 @@ export default function AdminSidebar({ activeKey, employeeCount, isMobile = fals
 AdminSidebar.navigationItems = ADMIN_NAV_ITEMS;
 AdminSidebar.getActiveNavKey = getActiveNavKey;
 
-export function AdminMobileSidebar({ isOpen, activeKey, employeeCount, onClose }) {
+export function AdminMobileSidebar({ isOpen, activeKey, onClose }) {
   if (!isOpen) return null;
 
   return (
@@ -132,7 +122,6 @@ export function AdminMobileSidebar({ isOpen, activeKey, employeeCount, onClose }
       <aside className="fixed inset-y-0 left-0 z-50 flex h-full w-52 flex-col justify-between overflow-y-auto bg-[#14151A] text-slate-300 shadow-xl md:hidden">
         <AdminSidebar
           activeKey={activeKey}
-          employeeCount={employeeCount}
           isMobile
           onClose={onClose}
         />
