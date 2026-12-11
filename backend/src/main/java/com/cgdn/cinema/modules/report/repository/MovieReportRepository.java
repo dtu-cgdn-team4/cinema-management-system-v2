@@ -250,7 +250,17 @@ public interface MovieReportRepository extends JpaRepository<Movie, Long> {
                 GROUP BY sc.phim_id
             ) showtime_stats ON showtime_stats.phim_id = p.id
             WHERE (:movieId IS NULL OR p.id = :movieId)
-              AND (revenue_stats.net_revenue > 0 OR ticket_stats.tickets_sold > 0 OR showtime_stats.showtime_count > 0)
+              AND (
+                    revenue_stats.net_revenue > 0
+                 OR ticket_stats.tickets_sold > 0
+                 OR showtime_stats.showtime_count > 0
+                 OR (
+                        :cinemaId IS NULL
+                    AND p.trang_thai = 1
+                    AND (p.ngay_khoi_chieu IS NULL OR p.ngay_khoi_chieu <= LEAST(DATE(:endTime), CURDATE()))
+                    AND (p.ngay_ket_thuc IS NULL OR p.ngay_ket_thuc >= DATE(:startTime))
+                 )
+              )
             ORDER BY netRevenue DESC, ticketsSold DESC, p.id ASC
             """, nativeQuery = true)
     List<MoviePerformanceProjection> getMoviePerformances(
