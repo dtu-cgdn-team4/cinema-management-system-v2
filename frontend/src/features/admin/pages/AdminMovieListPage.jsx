@@ -35,7 +35,7 @@ import {
   MOVIE_STATUS,
   MOVIE_STATUS_META,
 } from '../api/mockMoviesData';
-import AdminSidebar from '../components/AdminSidebar';
+import AdminSidebar from '../../../components/common/AdminSidebar';
 import MovieDetailModal from '../components/MovieDetailModal';
 import SoftDeleteMovieModal from '../components/SoftDeleteMovieModal';
 

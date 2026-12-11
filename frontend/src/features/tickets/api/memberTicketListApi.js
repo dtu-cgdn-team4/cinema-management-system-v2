@@ -2,7 +2,7 @@ import apiClient, { API_BASE_URL } from '@/services/apiClient';
 
 // Lấy origin (http://localhost:8080) — bỏ hoàn toàn path /api/v1
 // để tránh double /api/api/ khi ghép với path /api/me/bookings
-const BACKEND_ORIGIN = new URL(API_BASE_URL).origin;
+const BACKEND_ORIGIN = new URL(API_BASE_URL, window.location.origin).origin;
 
 /**
  * Lấy danh sách vé đã đặt của thành viên đang đăng nhập.

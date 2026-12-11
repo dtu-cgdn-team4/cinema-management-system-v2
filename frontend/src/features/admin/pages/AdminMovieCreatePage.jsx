@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
-import AdminMovieShell from '../components/AdminMovieShell';
+import AdminLayout from '@/layouts/AdminLayout';
 import MovieBasicInfoSection from '../components/MovieBasicInfoSection';
 import MoviePosterUploadCard from '../components/MoviePosterUploadCard';
 import MovieShowtimeSection from '../components/MovieShowtimeSection';
@@ -309,7 +309,14 @@ export default function AdminMovieCreatePage() {
   };
 
   return (
-    <AdminMovieShell breadcrumbLabel="Thêm mới phim">
+    <AdminLayout
+      activeNavKey="movies"
+      breadcrumbs={[
+        { label: 'Quản lý phim', to: '/admin/movies' },
+        { label: 'Thêm mới phim' },
+      ]}
+    >
+      <main className="flex-1 overflow-y-auto px-6 py-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Thêm mới phim</h1>
@@ -397,6 +404,7 @@ export default function AdminMovieCreatePage() {
           </div>
         </section>
       </form>
-    </AdminMovieShell>
+      </main>
+    </AdminLayout>
   );
 }
