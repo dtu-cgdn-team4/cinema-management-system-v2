@@ -1,0 +1,2 @@
+# Giữ LF cho file text để Windows/Linux/container đọc giống nhau
+* text=auto eol=lf

@@ -324,14 +324,31 @@ Hướng dẫn riêng: [backend/README.md](backend/README.md) · [frontend/READM
 | Maven | 3.8 trở lên |
 | Node.js | 20.19+ hoặc 22.12+ (Vite 8, Tailwind CSS 4) |
 | MySQL | 8.0 trở lên (không cần nếu chạy nhanh bằng H2) |
-| Docker | Tuỳ chọn, để chạy RabbitMQ |
+| Docker Desktop | Khuyến nghị để chạy toàn bộ frontend, backend, MySQL, RabbitMQ và Firebase bằng một lệnh (cần Docker Compose 2.24 trở lên) |
 
 ```bash
 git clone https://github.com/dtu-cgdn-team4/cinema-management-system-v2.git
 cd cinema-management-system-v2
 ```
 
-### ⚡ Cách 1: Chạy nhanh, không cần MySQL và RabbitMQ
+### 🐳 Cách 1: Chạy toàn bộ bằng Docker Compose (khuyến nghị cho thành viên)
+
+Cần Docker Desktop đang chạy (Docker Compose 2.24 trở lên). Ở thư mục gốc repo:
+
+```bash
+cp .env.example .env        # Windows: Copy-Item .env.example .env
+docker compose up --build -d --wait
+```
+
+Mở <http://localhost:5174>. `--wait` chỉ trả về khi MySQL, RabbitMQ, Firebase và backend đã healthy; lần chạy đầu cần Internet và có thể mất vài phút.
+
+- Đổi cổng khi bị chiếm: sửa `FRONTEND_PORT`, `BACKEND_PORT`, `DB_PORT`, ... trong `.env` rồi chạy lại lệnh trên. Nếu báo `additional property required`, cập nhật Docker Desktop.
+- Dừng nhưng giữ dữ liệu: `docker compose down`; xoá cả dữ liệu: `docker compose down -v`.
+- Mỗi laptop có database riêng. Muốn dùng chung dữ liệu phải deploy backend/database lên server.
+- Nếu từng chạy bản Docker cũ (`container_name: cinema-*`), chạy `docker rm -f cinema-mysql cinema-rabbitmq cinema-firebase-emulator cinema-backend cinema-frontend` trước.
+- Xem log: `docker compose ps`, `docker compose logs backend --tail 200`.
+
+### ⚡ Cách 2: Chạy nhanh, không cần MySQL và RabbitMQ
 
 Backend dùng H2 trong bộ nhớ, broker nhúng và dữ liệu `db/test-seed`. Suất chiếu được tạo tính từ ngày hôm nay, nên lúc nào cũng có suất để đặt thử.
 
@@ -344,7 +361,7 @@ FIREBASE_AUTH_EMULATOR_HOST=localhost:9099 \
 
 Dữ liệu mất khi tắt backend. Tài khoản `khach1` và `khach2`, mật khẩu `123456`.
 
-### 🐬 Cách 2: Chạy đầy đủ với MySQL và RabbitMQ
+### 🐬 Cách 3: Chạy đầy đủ thủ công với MySQL và RabbitMQ
 
 **Bước 1. Tạo database rỗng** (Flyway tự tạo bảng và nạp dữ liệu mẫu ở lần chạy đầu, không chạy tay file SQL nào):
 

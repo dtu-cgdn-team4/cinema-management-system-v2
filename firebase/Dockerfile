@@ -3,7 +3,7 @@
 FROM eclipse-temurin:17-jre-alpine
 
 RUN apk add --no-cache nodejs npm wget \
-    && npm install -g firebase-tools \
+    && npm install -g firebase-tools@15.39.0 \
     && npm cache clean --force
 
 WORKDIR /firebase
