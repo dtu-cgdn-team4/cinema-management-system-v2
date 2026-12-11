@@ -13,6 +13,9 @@ RUN mvn package -DskipTests -B
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 
+# The JDBC URL sets serverTimezone=Asia/Ho_Chi_Minh; a UTC JVM would shift DATETIME values by 7 hours
+ENV TZ=Asia/Ho_Chi_Minh
+
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=builder --chown=app:app /app/target/cinema-management-*.jar app.jar
 
