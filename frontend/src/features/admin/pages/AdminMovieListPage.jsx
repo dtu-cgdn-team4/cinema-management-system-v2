@@ -14,7 +14,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clapperboard,
-  Download,
   LogOut,
   Pencil,
   Plus,
@@ -222,53 +221,6 @@ export default function AdminMovieListPage() {
     setPage(1);
   };
 
-  /**
-   * Xuất danh sách phim đang xem ra tệp CSV (thêm ký tự UTF-8 BOM \uFEFF để mở tiếng Việt không bị lỗi font trên Excel).
-   */
-  const handleExportCsv = () => {
-    if (!movies.length) {
-      showToast('info', 'Không có dữ liệu phim trong trang hiện tại để xuất.');
-      return;
-    }
-
-    const headers = [
-      'Mã phim',
-      'Tên phim',
-      'Thể loại',
-      'Thời lượng (phút)',
-      'Độ tuổi',
-      'Ngày khởi chiếu',
-      'Định dạng',
-      'Tổng suất chiếu',
-      'Trạng thái',
-    ];
-
-    const rows = movies.map((m) => [
-      m.code,
-      `"${String(m.title).replace(/"/g, '""')}"`,
-      `"${m.genres.join(', ')}"`,
-      m.duration,
-      m.ageRating,
-      m.releaseDate ? formatDate(m.releaseDate) : '',
-      `"${m.formats.join(', ')}"`,
-      m.totalShowtimes,
-      MOVIE_STATUS_META[m.status]?.label ?? m.status,
-    ]);
-
-    const csvContent =
-      '\uFEFF' + [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', 'danh-sach-phim-galaxy.csv');
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    showToast('success', 'Đã xuất danh sách phim ra file CSV/Excel.');
-  };
-
   const handleLogout = () => {
     logout();
     navigate('/login', { replace: true });
@@ -307,25 +259,6 @@ export default function AdminMovieListPage() {
           </nav>
 
           <div className="flex items-center gap-3.5">
-            {/* Thanh tìm kiếm nhanh trên header (⌘ K) */}
-            <div className="relative hidden md:block">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={keywordInput}
-                onChange={(e) => {
-                  setKeywordInput(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Tìm kiếm toàn hệ thống..."
-                aria-label="Tìm kiếm toàn hệ thống"
-                className="w-60 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-11 pl-8 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#E11D48] focus:bg-white focus:outline-none"
-              />
-              <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
-                ⌘ K
-              </span>
-            </div>
-
             <button
               type="button"
               onClick={() => showToast('info', 'Hiện chưa có thông báo hệ thống mới.')}
@@ -521,16 +454,8 @@ export default function AdminMovieListPage() {
                 </select>
               </div>
 
-              {/* Xuất Excel & Làm mới */}
+              {/* Làm mới */}
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
-                >
-                  <Download className="h-3.5 w-3.5 text-slate-500" />
-                  <span>Xuất Excel</span>
-                </button>
                 <button
                   type="button"
                   onClick={loadMovies}
