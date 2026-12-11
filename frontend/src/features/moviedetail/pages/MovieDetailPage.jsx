@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ChevronLeft, Loader2, AlertCircle } from 'lucide-react';
 import { movieDetailApi } from '../api/movieDetailApi';
@@ -26,6 +26,10 @@ export default function MovieDetailPage() {
   const trailerRef   = useRef(null);
   const showtimesRef = useRef(null);
   const relatedRef   = useRef(null);
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [movieId]);
 
   useEffect(() => {
     if (!movieId) return;

@@ -23,7 +23,7 @@ export default function CinemaPicker({ data, cinemas, selectedCity, selectedCine
               }}
             >
               {data.cities.map((city) => {
-                const count = data.cinemas?.filter((cinema) => cinema.city === city).length || data.cinemas?.length || 0;
+                const count = data.cityCinemaCounts?.[city] ?? data.cinemas?.filter((cinema) => cinema.city === city).length ?? 0;
                 return <option key={city} value={city} className="bg-slate-900 text-white">{city} ({count} rạp)</option>;
               })}
             </select>

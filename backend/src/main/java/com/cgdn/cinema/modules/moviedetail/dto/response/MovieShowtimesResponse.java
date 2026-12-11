@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Value
 @Builder
@@ -19,6 +20,7 @@ public class MovieShowtimesResponse {
     String currency;
     List<LocalDate> availableDates;
     List<String> cities;
+    Map<String, Long> cityCinemaCounts;
     List<CinemaResponse> cinemas;
     List<RoomResponse> rooms;
 

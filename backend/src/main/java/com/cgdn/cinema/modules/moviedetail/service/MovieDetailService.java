@@ -75,6 +75,12 @@ public class MovieDetailService {
                         .distinct().sorted().toList())
                 .cities(upcoming.stream().map(MovieDetailShowtimeProjection::getCinemaCity)
                         .filter(Objects::nonNull).distinct().sorted().toList())
+                .cityCinemaCounts(upcoming.stream()
+                        .filter(showtime -> selectedDate.equals(showtime.getStartsAt().toLocalDate()))
+                        .filter(showtime -> showtime.getCinemaCity() != null)
+                        .collect(Collectors.groupingBy(MovieDetailShowtimeProjection::getCinemaCity,
+                                Collectors.mapping(MovieDetailShowtimeProjection::getCinemaId,
+                                        Collectors.collectingAndThen(Collectors.toSet(), ids -> (long) ids.size())))))
                 .cinemas(cinemas).rooms(movieDetailMapper.toRooms(movie, slots, prices))
                 .build();
     }
