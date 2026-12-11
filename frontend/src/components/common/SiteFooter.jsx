@@ -1,7 +1,7 @@
-import facebookIcon from '../assets/facebook.svg';
-import instagramIcon from '../assets/instagram.svg';
-import youtubeIcon from '../assets/youtube.svg';
-import BrandLogo from '../components/common/BrandLogo';
+import facebookIcon from '../../assets/facebook.svg';
+import instagramIcon from '../../assets/instagram.svg';
+import youtubeIcon from '../../assets/youtube.svg';
+import BrandLogo from './BrandLogo';
 
 const COLUMNS = [
   ['Khám phá', ['Phim đang chiếu', 'Phim sắp chiếu', 'Hệ thống rạp']],

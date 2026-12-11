@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Search, UserRound, LogOut, Menu, X, ShieldCheck } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import BrandLogo from '../components/common/BrandLogo';
+import BrandLogo from './BrandLogo';
 import { useAuth } from '@/context/AuthContext';
 
 const NAV = [

@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom';
-import SiteFooter from './SiteFooter';
-import SiteHeader from './SiteHeader';
+import SiteFooter from '../components/common/SiteFooter';
+import SiteHeader from '../components/common/SiteHeader';
 import { useAuth } from '@/context/AuthContext';
 
 /** Khung trang khách (Tailwind): header, nội dung, footer. */
