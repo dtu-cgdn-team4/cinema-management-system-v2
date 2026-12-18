@@ -4,6 +4,7 @@ import EmployeeAvatar from './EmployeeAvatar';
 import EmployeeModalFrame from './EmployeeModalFrame';
 import EmployeeStatusBadge from './EmployeeStatusBadge';
 import { getEmployeeDisplayStatus } from '../utils/employeePresentation';
+import { formatIsoDateToDisplay } from '../utils/employeeFormValidation';
 
 function DetailField({ label, value }) {
   return <div><dt className="text-[10px] text-slate-500">{label}</dt><dd className="mt-1 break-words text-xs font-medium text-slate-800">{value || '—'}</dd></div>;
@@ -24,7 +25,7 @@ export default function EmployeeDetailModal({ employee, isLoading, error, onClos
         {isLoading ? <div className="flex items-center gap-2 py-8 text-xs text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />Đang tải hồ sơ...</div> : error ? <p role="alert" className="mt-5 rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{error}</p> : (
           <dl className="mt-6 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-slate-100 pt-5 sm:grid-cols-2">
             <DetailField label="Email" value={employee.email} /><DetailField label="Số điện thoại" value={employee.soDienThoai} />
-            <DetailField label="Ngày sinh" value={employee.ngaySinh} /><DetailField label="Giới tính" value={employee.gioiTinh} />
+            <DetailField label="Ngày sinh" value={formatIsoDateToDisplay(employee.ngaySinh) || employee.ngaySinh} /><DetailField label="Giới tính" value={employee.gioiTinh} />
             <DetailField label="CCCD" value={employee.cccd} /><DetailField label="Rạp làm việc" value={employee.tenRap} />
             <DetailField label="Trạng thái tài khoản" value={employee.trangThaiTaiKhoan?.nhan} />
             <DetailField label="Vai trò hiện tại" value={employee.vaiTro} />
