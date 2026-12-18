@@ -363,6 +363,14 @@ export default function AdminMovieReportPage() {
     () => performanceRows.reduce((sum, item) => sum + (Number(item.showtimeCount) || 0), 0),
     [performanceRows],
   );
+  const totalTicketsInPeriod = useMemo(
+    () => performanceRows.reduce((sum, item) => sum + (Number(item.ticketsSold) || 0), 0),
+    [performanceRows],
+  );
+  const totalRevenueInPeriod = useMemo(
+    () => performanceRows.reduce((sum, item) => sum + (Number(item.netRevenue) || 0), 0),
+    [performanceRows],
+  );
   const zeroChartRows = useMemo(() => performanceRows.slice(0, 5), [performanceRows]);
 
   const kpiCards = isZeroSalesPeriod
@@ -811,13 +819,41 @@ export default function AdminMovieReportPage() {
                           </div>
                         </article>
                       ))}
+                      <div className="space-y-2 border-t border-[#dfe4ea] bg-[#f3f5f8] px-3.5 py-2.5">
+                        <div className="text-xs font-semibold text-[#202632]">
+                          Tổng cộng ({performanceRows.length} phim)
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-xs">
+                          <div className="min-w-0">
+                            <p className="text-[10px] text-[#687385]">Tổng vé</p>
+                            <p className="mt-0.5 truncate font-semibold text-[#202632] tabular-nums">
+                              {formatNum(totalTicketsInPeriod)}
+                            </p>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[10px] text-[#687385]">Suất chiếu</p>
+                            <p className="mt-0.5 truncate font-semibold text-[#202632] tabular-nums">
+                              {formatNum(totalShowtimesInPeriod)}
+                            </p>
+                          </div>
+                          <div className="min-w-0 text-right">
+                            <p className="text-[10px] text-[#687385]">Doanh thu</p>
+                            <p
+                              className="mt-0.5 truncate font-semibold text-[#202632] tabular-nums"
+                              title={formatVnd(totalRevenueInPeriod)}
+                            >
+                              {formatCompactVnd(totalRevenueInPeriod)}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
                     </div>
 
                     {/* Bảng 5 cột chuẩn Figma trên Tablet & Desktop (md+) */}
                     <div className="hidden overflow-x-auto md:block">
                       <table className="w-full border-collapse text-left">
                         <thead>
-                          <tr className="h-9 bg-[#f8f9fb] text-[11px] font-semibold text-[#687385]">
+                          <tr className="h-10 border-y border-[#e3e7ec] bg-[#f3f5f8] text-[11px] font-semibold text-[#4b5563]">
                             <th className="w-[32%] pr-3 pl-4 font-semibold">Tên phim</th>
                             <th className="w-[14%] px-3 font-semibold">Vé đã bán</th>
                             <th className="w-[18%] px-3 font-semibold">Doanh thu thuần</th>
@@ -851,18 +887,31 @@ export default function AdminMovieReportPage() {
                             </tr>
                           ))}
                         </tbody>
+                        <tfoot>
+                          <tr className="h-[44px] border-t border-[#dfe4ea] bg-[#f3f5f8] text-xs font-semibold text-[#202632]">
+                            <td className="pr-3 pl-4">Tổng cộng ({performanceRows.length} phim)</td>
+                            <td className="px-3 tabular-nums">
+                              {isZeroSalesPeriod ? `${formatNum(totalTicketsInPeriod)} vé` : formatNum(totalTicketsInPeriod)}
+                            </td>
+                            <td className="px-3 tabular-nums">{formatVnd(totalRevenueInPeriod)}</td>
+                            <td className="px-3 tabular-nums">
+                              {isZeroSalesPeriod ? `${formatNum(totalShowtimesInPeriod)} suất chiếu` : formatNum(totalShowtimesInPeriod)}
+                            </td>
+                            <td className="pr-4 pl-3 font-medium text-[#687385]">—</td>
+                          </tr>
+                        </tfoot>
                       </table>
                     </div>
                   </>
                 )}
 
-                <div className="border-t border-[#edf0f3] px-4 py-2">
-                  <p className="text-[10px] leading-relaxed text-[#687385]">
-                    {isZeroSalesPeriod
-                      ? `Hiển thị ${performanceRows.length}/${statistics?.moviePerformances?.length ?? performanceRows.length} phim có lịch chiếu trong kỳ (tất cả có số vé bán và doanh thu bằng 0)`
-                      : 'Chỉ giao dịch thành công · Doanh thu đã trừ mọi giảm giá, ưu đãi và điểm đổi.'}
-                  </p>
-                </div>
+                {isZeroSalesPeriod && (
+                  <div className="border-t border-[#edf0f3] px-4 py-2">
+                    <p className="text-[10px] leading-relaxed text-[#687385]">
+                      Hiển thị {performanceRows.length}/{statistics?.moviePerformances?.length ?? performanceRows.length} phim có lịch chiếu trong kỳ (tất cả có số vé bán và doanh thu bằng 0)
+                    </p>
+                  </div>
+                )}
               </section>
             </>
           )}
