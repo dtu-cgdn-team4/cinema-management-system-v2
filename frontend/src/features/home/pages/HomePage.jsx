@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { movieApi } from '@/features/movies/api/movieApi';
+import { promotionApi } from '@/features/promotions/api/promotionApi';
 import { errorMessage } from '@/services/apiClient';
 import MovieCard from '@/components/common/MovieCard';
 import auditorium from '@/assets/cinema-auditorium.jpg';
@@ -10,6 +11,7 @@ import HomeBanner from '../components/HomeBanner';
 import QuickBooking from '../components/QuickBooking';
 
 const FEATURED_LIMIT = 6;
+const NEWS_LIMIT = 3;
 
 function toMovieCardModel(movie) {
   return {
@@ -33,6 +35,7 @@ export default function HomePage() {
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [movieId, setMovieId] = useState('');
+  const [promotions, setPromotions] = useState();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,7 +46,8 @@ export default function HomePage() {
     Promise.allSettled([
       movieApi.getNowShowingMovies('', controller.signal),
       movieApi.getFeaturedMovies(FEATURED_LIMIT, controller.signal),
-    ]).then(([showingResult, featuredResult]) => {
+      promotionApi.getPromotions(controller.signal),
+    ]).then(([showingResult, featuredResult, promotionResult]) => {
       if (controller.signal.aborted) return;
 
       const showing = showingResult.status === 'fulfilled'
@@ -62,6 +66,11 @@ export default function HomePage() {
       } else {
         setFeaturedMovies(showing.slice(0, FEATURED_LIMIT).map(toMovieCardModel));
       }
+
+      // API khuyến mãi lỗi thì để undefined, HomeNews hiện bài giới thiệu mẫu như trước
+      setPromotions(promotionResult.status === 'fulfilled'
+        ? promotionResult.value.slice(0, NEWS_LIMIT).map(({ id, title, imageUrl }) => ({ id, title, image: imageUrl }))
+        : undefined);
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
@@ -118,7 +127,7 @@ export default function HomePage() {
           <div><p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-brand">Trải nghiệm Galaxy</p><h2 className="text-2xl font-extrabold uppercase leading-tight sm:text-4xl">Nâng tầm trải nghiệm điện ảnh</h2><p className="my-6 text-sm leading-7 text-muted">Tạm gác nhịp sống thường ngày, đắm mình trong những câu chuyện đầy cảm xúc. Một không gian dành cho bạn và những người cùng yêu điện ảnh.</p><Link to="/lich-chieu" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-bold">Khám phá lịch chiếu <ArrowRight size={16} /></Link></div>
         </div>
       </section>
-      <HomeNews />
+      {!loading && <HomeNews promotions={promotions} />}
     </div>
   );
 }
