@@ -27,7 +27,8 @@ public class AuthMapper {
                 user.getRole(),
                 user.getRole().getSecurityRole(),
                 user.getCinemaId(),
-                user.getLoyaltyPoints()
+                user.getLoyaltyPoints(),
+                Boolean.TRUE.equals(user.getRequirePasswordChange())
         );
     }
 }

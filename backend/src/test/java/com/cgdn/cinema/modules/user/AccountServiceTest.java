@@ -96,12 +96,14 @@ class AccountServiceTest {
     void changePasswordEncodesNewPasswordAfterValidatingCurrentPassword() {
         User user = createSampleUser(42L);
         user.setPassword(passwordEncoder.encode("OldPass123"));
+        user.setRequirePasswordChange(true);
         when(users.findById(42L)).thenReturn(Optional.of(user));
 
         accountService.changePassword(42L, passwordChange("OldPass123", "NewPass456", "NewPass456"));
 
         assertTrue(passwordEncoder.matches("NewPass456", user.getPassword()));
         assertNotEquals("NewPass456", user.getPassword());
+        assertFalse(user.getRequirePasswordChange());
         verify(users).save(user);
     }
 
