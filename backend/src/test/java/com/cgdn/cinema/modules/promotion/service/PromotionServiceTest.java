@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,7 +27,7 @@ class PromotionServiceTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 4, 10, 0);
 
     private final PromotionRepository repository = mock(PromotionRepository.class);
-    private final PromotionService service = new PromotionService(repository);
+    private final PromotionService service = new PromotionService(repository, Clock.systemUTC());
 
     @Test
     void percentageIsTakenFromTheOrderTotal() {

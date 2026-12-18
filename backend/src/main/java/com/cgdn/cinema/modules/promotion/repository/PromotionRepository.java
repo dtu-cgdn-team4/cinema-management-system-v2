@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import com.cgdn.cinema.modules.promotion.entity.Promotion;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -28,4 +29,18 @@ public interface PromotionRepository extends JpaRepository<Promotion, Long> {
     @Query(value = AVAILABLE + " and km.ma = :code", nativeQuery = true)
     Optional<Promotion> findAvailableByCode(@Param("code") String code, @Param("now") LocalDateTime now,
                                             @Param("day") int day);
+
+    /**
+     * Khuyến mãi khách xem được (SRS 6.6): còn hoạt động và {@code now} nằm trong [bat_dau, ket_thuc].
+     * Không lọc theo thứ: khuyến mãi theo thứ vẫn hiện mọi ngày, thứ áp dụng nằm trong daysOfWeek.
+     */
+    String ONGOING = "select p from Promotion p where p.status = 1 and p.startTime <= :now and p.endTime >= :now";
+
+    @EntityGraph(attributePaths = "daysOfWeek")
+    @Query(ONGOING + " order by p.startTime desc, p.id desc")
+    List<Promotion> findOngoing(@Param("now") LocalDateTime now);
+
+    @EntityGraph(attributePaths = "daysOfWeek")
+    @Query(ONGOING + " and p.id = :id")
+    Optional<Promotion> findOngoingById(@Param("id") Long id, @Param("now") LocalDateTime now);
 }
