@@ -50,9 +50,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String tokenRole = jwtTokenProvider.extractRole(token);
                 String currentRole = ((CustomUserDetails) userDetails).getRole().getSecurityRole();
                 Integer tokenVersion = jwtTokenProvider.extractTokenVersion(token);
+                int issuedTokenVersion = tokenVersion == null ? 0 : tokenVersion;
                 int currentTokenVersion = ((CustomUserDetails) userDetails).getTokenVersion();
                 if (tokenRole == null || !tokenRole.equals(currentRole)
-                        || tokenVersion == null || tokenVersion != currentTokenVersion) {
+                        || issuedTokenVersion != currentTokenVersion) {
                     writeUnauthorized(response);
                     return;
                 }
