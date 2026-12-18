@@ -27,6 +27,8 @@ import MemberTicketsPage from "@/features/tickets/pages/MemberTicketsPage";
 import MemberTicketDetailPage from "@/features/tickets/pages/MemberTicketDetailPage";
 import HomePage from "@/features/home/pages/HomePage";
 import MovieDetailPage from "@/features/moviedetail/pages/MovieDetailPage";
+import PromotionListPage from "@/features/promotions/pages/PromotionListPage";
+import PromotionDetailPage from "@/features/promotions/pages/PromotionDetailPage";
 
 /** Bảo vệ các route quản trị: yêu cầu đã đăng nhập và có quyền ADMIN. */
 const AdminRoute = ({ children }) => {
@@ -251,6 +253,8 @@ export default function AppRoutes() {
         <Route path="/phim/:movieId" element={<MovieDetailPage />} />
         <Route path="/lich-chieu" element={<ShowtimeSelectionPage />} />
         <Route path="/rap-chieu" element={<CinemaSelectionPage />} />
+        <Route path="/uu-dai" element={<PromotionListPage />} />
+        <Route path="/uu-dai/:promotionId" element={<PromotionDetailPage />} />
         <Route path="/tai-khoan" element={<AccountPage />} />
         <Route path="/tai-khoan/ve-da-dat" element={<MemberTicketsPage />} />
         <Route path="/tai-khoan/ve-da-dat/:bookingCode" element={<MemberTicketDetailPage />} />
