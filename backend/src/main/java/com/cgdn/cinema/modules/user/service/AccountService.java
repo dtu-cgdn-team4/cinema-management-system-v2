@@ -170,6 +170,7 @@ public class AccountService {
 
         // Chỉ lưu hash sau khi mọi kiểm tra qua; không ghi mật khẩu rõ hoặc hash ra log/response.
         user.setPassword(passwordEncoder.encode(newPassword));
+        user.setRequirePasswordChange(false);
         userRepository.save(user);
     }
 
