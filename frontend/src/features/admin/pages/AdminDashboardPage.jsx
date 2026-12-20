@@ -115,11 +115,20 @@ export default function AdminDashboardPage() {
                 </>
               ) : selectedMetric === 'showtimes' ? (
                 <>
-                  <div className="hidden grid-cols-[75px_minmax(0,1fr)_minmax(110px,0.8fr)_125px_110px] gap-3 bg-[#f9fafb] px-5 py-2.5 text-[10px] font-medium text-[#667085] sm:grid"><span>GIỜ</span><span>PHIM</span><span>RẠP</span><span>PHÒNG · LẤP ĐẦY</span><span>TRẠNG THÁI</span></div>
+                  <div className="hidden grid-cols-[75px_minmax(0,1fr)_minmax(110px,0.8fr)_130px_120px_100px] gap-3 bg-[#f9fafb] px-5 py-2.5 text-[10px] font-medium text-[#667085] lg:grid"><span>GIỜ</span><span>PHIM</span><span>RẠP</span><span>PHÒNG</span><span>LẤP ĐẦY</span><span>TRẠNG THÁI</span></div>
                   {loading ? <div className="space-y-4 p-5">{[0, 1, 2].map((item) => <div key={item} className="h-10 animate-pulse rounded-lg bg-slate-100" />)}</div> : todayShowtimes.length ? <div className="divide-y divide-[#edf0f3]">{todayShowtimes.map((showtime) => {
                     const totalSeats = safeNumber(showtime.room?.totalSeats);
                     const occupancy = totalSeats ? Math.round(((totalSeats - safeNumber(showtime.availableSeats)) / totalSeats) * 100) : 0;
-                    return <div key={showtime.id} className="grid gap-2 px-5 py-3.5 sm:grid-cols-[75px_minmax(0,1fr)_minmax(110px,0.8fr)_125px_110px] sm:items-center sm:gap-3"><span className="text-xs font-semibold text-[#344054]">{new Date(showtime.startTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false })}</span><div className="flex min-w-0 items-center gap-3">{showtime.posterUrl && <img src={showtime.posterUrl} alt="" className="h-9 w-7 shrink-0 rounded object-cover" />}<span className="truncate text-xs font-semibold text-[#202631]">{showtime.movieTitle ?? 'Phim'}</span></div><span className="truncate text-[11px] text-[#667085]">{showtime.cinemaName ?? 'Rạp'}</span><div className="text-[11px] text-[#667085]">{showtime.room?.name ?? 'Phòng'}<span className="ml-2 font-medium">{occupancy}%</span></div><span className="w-fit rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-700">Sắp chiếu</span></div>;
+                    return (
+                      <div key={showtime.id} className="grid gap-2 px-5 py-3.5 lg:grid-cols-[75px_minmax(0,1fr)_minmax(110px,0.8fr)_130px_120px_100px] lg:items-center lg:gap-3">
+                        <span className="text-xs font-semibold text-[#344054]">{new Date(showtime.startTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false })}</span>
+                        <div className="flex min-w-0 items-center gap-3">{showtime.posterUrl && <img src={showtime.posterUrl} alt="" className="h-9 w-7 shrink-0 rounded object-cover" />}<span className="truncate text-xs font-semibold text-[#202631]">{showtime.movieTitle ?? 'Phim'}</span></div>
+                        <span className="truncate text-[11px] text-[#667085]">{showtime.cinemaName ?? 'Rạp'}</span>
+                        <span className="text-[11px] text-[#667085]">{showtime.room?.name ?? 'Phòng'}</span>
+                        <div className="flex max-w-40 items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, Math.max(0, occupancy))}%` }} /></div><span className="w-8 text-right text-[10px] text-[#667085]">{numberFormat.format(occupancy)}%</span></div>
+                        <span className="w-fit rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-700">Sắp chiếu</span>
+                      </div>
+                    );
                   })}</div> : <div className="px-5 py-12 text-center"><p className="text-sm font-medium text-[#475467]">Hôm nay không có suất chiếu sắp tới</p><p className="mt-1 text-xs text-[#98a2b3]">Lịch chiếu hôm nay sẽ xuất hiện tại đây.</p></div>}
                 </>
               ) : selectedMetric === 'bookings' ? (
