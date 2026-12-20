@@ -50,6 +50,7 @@ public enum ErrorCode {
     SEAT_ALREADY_TAKEN(HttpStatus.CONFLICT, "Ghế bạn chọn đã có người giữ hoặc đã bán, vui lòng chọn ghế khác"),
     SEAT_HOLD_EXPIRED(HttpStatus.CONFLICT, "Hết thời gian giữ ghế, vui lòng chọn ghế lại"),
     PROMOTION_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, "Mã khuyến mãi không hợp lệ hoặc đã hết hạn"),
+    PROMOTION_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy chương trình khuyến mãi"),
     PHONE_REQUIRED(HttpStatus.BAD_REQUEST, "Vui lòng bổ sung số điện thoại trong tài khoản trước khi thanh toán"),
     PAYMENT_AMOUNT_TOO_LOW(HttpStatus.BAD_REQUEST, "Số tiền thanh toán online tối thiểu là %d đồng"),
     PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy giao dịch thanh toán"),

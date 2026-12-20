@@ -2,6 +2,7 @@ package com.cgdn.cinema.modules.promotion.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -9,7 +10,9 @@ import java.util.Comparator;
 import java.util.List;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
+import com.cgdn.cinema.modules.promotion.dto.response.PromotionResponse;
 import com.cgdn.cinema.modules.promotion.entity.Promotion;
+import com.cgdn.cinema.modules.promotion.mapper.PromotionMapper;
 import com.cgdn.cinema.modules.promotion.repository.PromotionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,6 +24,21 @@ import org.springframework.transaction.annotation.Transactional;
 public class PromotionService {
 
     private final PromotionRepository promotionRepository;
+    private final Clock clock;
+
+    /** Khuyến mãi đang diễn ra cho trang Khuyến mãi (SRS 6.6.1), mới bắt đầu xếp trước. */
+    public List<PromotionResponse> getOngoingPromotions() {
+        return promotionRepository.findOngoing(LocalDateTime.now(clock)).stream()
+                .map(PromotionMapper::toResponse)
+                .toList();
+    }
+
+    /** Chi tiết khuyến mãi (SRS 6.6.2); đã xóa, chưa bắt đầu hoặc đã kết thúc thì coi như không có. */
+    public PromotionResponse getOngoingPromotion(Long id) {
+        return promotionRepository.findOngoingById(id, LocalDateTime.now(clock))
+                .map(PromotionMapper::toResponse)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PROMOTION_NOT_FOUND));
+    }
 
     /**
      * Khuyến mãi cho một đơn có tổng tiền vé {@code totalAmount}, xét lúc {@code now} và thứ của ngày chiếu.
