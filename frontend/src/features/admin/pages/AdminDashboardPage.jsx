@@ -46,7 +46,7 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
-  const date = useMemo(today, [refreshKey]);
+  const date = useMemo(() => today(), [refreshKey]);
 
   useEffect(() => {
     const controller = new AbortController();
