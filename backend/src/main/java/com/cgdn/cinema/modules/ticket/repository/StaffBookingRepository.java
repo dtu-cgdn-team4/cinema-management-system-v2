@@ -8,6 +8,7 @@ import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.SeatItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Summary;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -116,6 +117,19 @@ public class StaffBookingRepository {
             LocalDateTime now,
             int pageNumber,
             int pageSize) {
+        return findBookings(cinemaId, keyword, status, now, null, null, pageNumber, pageSize);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Summary> findBookings(
+            Long cinemaId,
+            String keyword,
+            PickupStatusFilter status,
+            LocalDateTime now,
+            LocalDate paidDate,
+            LocalDate showtimeDate,
+            int pageNumber,
+            int pageSize) {
         Assert.notNull(status, "status must not be null");
         Assert.notNull(now, "now must not be null");
 
@@ -124,6 +138,7 @@ public class StaffBookingRepository {
         appendCinemaFilter(filterSql, cinemaId);
         appendKeywordFilter(filterSql, params, keyword);
         appendStatusFilter(filterSql, params, status, now);
+        appendDateFilters(filterSql, params, paidDate, showtimeDate);
 
         PageRequest pageable = PageRequest.of(pageNumber, pageSize,
                 Sort.by(Sort.Direction.DESC, "createdAt", "id"));
@@ -147,6 +162,23 @@ public class StaffBookingRepository {
                 .map(s -> s.withSeats(seatsByBooking.getOrDefault(s.id(), List.of())))
                 .toList();
         return new PageImpl<>(enriched, pageable, total);
+    }
+
+    private void appendDateFilters(
+            StringBuilder sql,
+            MapSqlParameterSource params,
+            LocalDate paidDate,
+            LocalDate showtimeDate) {
+        if (paidDate != null) {
+            params.addValue("paidDateStart", paidDate.atStartOfDay())
+                    .addValue("paidDateEnd", paidDate.plusDays(1).atStartOfDay());
+            sql.append(" and b.thanh_toan_luc >= :paidDateStart and b.thanh_toan_luc < :paidDateEnd\n");
+        }
+        if (showtimeDate != null) {
+            params.addValue("showtimeDateStart", showtimeDate.atStartOfDay())
+                    .addValue("showtimeDateEnd", showtimeDate.plusDays(1).atStartOfDay());
+            sql.append(" and showtime.bat_dau >= :showtimeDateStart and showtime.bat_dau < :showtimeDateEnd\n");
+        }
     }
 
     @Transactional(readOnly = true)

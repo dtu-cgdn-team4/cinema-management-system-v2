@@ -27,6 +27,19 @@ async function loadTodayShowtimes(date) {
     .sort((left, right) => String(left.startTime).localeCompare(String(right.startTime)));
 }
 
+async function loadAllBookingsForDate(dateFilter) {
+  const options = { isAdmin: true, size: 100, ...dateFilter };
+  const firstPage = await fetchStaffBookings({ ...options, page: 0 });
+  const pageCount = firstPage?.bookings?.totalPages ?? 0;
+  if (pageCount <= 1) return firstPage?.bookings?.content ?? [];
+
+  const remainingPages = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) =>
+      fetchStaffBookings({ ...options, page: index + 1 })),
+  );
+  return [firstPage, ...remainingPages].flatMap((page) => page?.bookings?.content ?? []);
+}
+
 function MetricCard({ title, value, detail, icon: Icon, tone, selected, onClick }) {
   return (
     <button type="button" aria-pressed={selected} onClick={onClick} className={`block w-full rounded-[14px] border p-5 text-left shadow-[0_2px_8px_-5px_#10182824] transition hover:-translate-y-0.5 hover:shadow-md ${selected ? 'border-[#dc2626] bg-gradient-to-b from-[#ef240d] to-[#c90000] text-white shadow-[0_7px_16px_#dc262640]' : 'border-[#eaecf0] bg-white'}`}>
@@ -41,6 +54,8 @@ export default function AdminDashboardPage() {
   const [report, setReport] = useState(null);
   const [bookingCounts, setBookingCounts] = useState(null);
   const [recentBookings, setRecentBookings] = useState([]);
+  const [paidTodayBookings, setPaidTodayBookings] = useState([]);
+  const [todayBookings, setTodayBookings] = useState([]);
   const [todayShowtimes, setTodayShowtimes] = useState([]);
   const [selectedMetric, setSelectedMetric] = useState('revenue');
   const [loading, setLoading] = useState(true);
@@ -55,8 +70,10 @@ export default function AdminDashboardPage() {
     Promise.allSettled([
       fetchMovieStatistics({ timeType: 'NGAY', fromDate: date, toDate: date }, { signal: controller.signal }),
       fetchStaffBookings({ isAdmin: true, page: 0, size: 100 }),
+      loadAllBookingsForDate({ paidDate: date }),
+      loadAllBookingsForDate({ showtimeDate: date }),
       loadTodayShowtimes(date),
-    ]).then(([reportResult, bookingResult, showtimeResult]) => {
+    ]).then(([reportResult, bookingResult, paidBookingsResult, todayBookingsResult, showtimeResult]) => {
       if (controller.signal.aborted) return;
       if (reportResult.status === 'fulfilled') setReport(reportResult.value);
       else setError('Không tải được báo cáo hôm nay. Vui lòng thử lại.');
@@ -64,7 +81,12 @@ export default function AdminDashboardPage() {
         setBookingCounts(bookingResult.value?.counts ?? null);
         setRecentBookings(bookingResult.value?.bookings?.content ?? []);
       }
+      if (paidBookingsResult.status === 'fulfilled') setPaidTodayBookings(paidBookingsResult.value);
+      if (todayBookingsResult.status === 'fulfilled') setTodayBookings(todayBookingsResult.value);
       if (showtimeResult.status === 'fulfilled') setTodayShowtimes(showtimeResult.value);
+      if ([bookingResult, paidBookingsResult, todayBookingsResult].some((result) => result.status === 'rejected')) {
+        setError('Không tải được đầy đủ dữ liệu đơn vé hôm nay. Vui lòng thử lại.');
+      }
       setLoading(false);
     });
     return () => controller.abort();
@@ -72,8 +94,6 @@ export default function AdminDashboardPage() {
 
   const summary = report?.summary;
   const performances = report?.moviePerformances ?? [];
-  const paidTodayBookings = recentBookings.filter((booking) => booking.paidAt?.slice(0, 10) === date);
-  const todayBookings = recentBookings.filter((booking) => booking.showtime?.startsAt?.slice(0, 10) === date);
   const totalShowtimes = todayShowtimes.length;
   const pendingTickets = safeNumber(bookingCounts?.pending);
   const greetingDate = new Date(`${date}T00:00:00`).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });

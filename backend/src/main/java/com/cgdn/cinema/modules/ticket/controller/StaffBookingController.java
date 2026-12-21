@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.time.LocalDate;
 import java.util.Locale;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
@@ -49,11 +50,14 @@ public class StaffBookingController {
             @RequestParam(name = "keyword", required = false) String keyword,
             @RequestParam(name = "status", defaultValue = "ALL") String status,
             @RequestParam(name = "cinemaId", required = false) Long cinemaId,
+            @RequestParam(name = "paidDate", required = false) LocalDate paidDate,
+            @RequestParam(name = "showtimeDate", required = false) LocalDate showtimeDate,
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "10") int size) {
         return ApiResponse.success(
                 service.getBookings(
-                        principal, keyword, parseStatusFilter(status), cinemaId, page, size));
+                        principal, keyword, parseStatusFilter(status), cinemaId,
+                        paidDate, showtimeDate, page, size));
     }
 
     @GetMapping("/{bookingCode}")

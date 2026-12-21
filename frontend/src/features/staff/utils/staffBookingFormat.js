@@ -151,6 +151,8 @@ export function buildStaffBookingsQueryParams({
   keyword = '',
   status = 'ALL',
   cinemaId,
+  paidDate,
+  showtimeDate,
   isAdmin = false,
   page = 0,
   size = 6,
@@ -170,5 +172,7 @@ export function buildStaffBookingsQueryParams({
       params.cinemaId = parsedCinemaId;
     }
   }
+  if (paidDate) params.paidDate = paidDate;
+  if (showtimeDate) params.showtimeDate = showtimeDate;
   return params;
 }
