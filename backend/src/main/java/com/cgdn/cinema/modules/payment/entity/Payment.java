@@ -49,6 +49,12 @@ public class Payment {
     @Column(name = "so_tien")
     private BigDecimal amount;
 
+    @Column(name = "tien_khach_dua")
+    private BigDecimal amountReceived;
+
+    @Column(name = "tien_thoi")
+    private BigDecimal changeAmount;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "phuong_thuc")

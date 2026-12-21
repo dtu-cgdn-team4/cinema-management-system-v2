@@ -73,7 +73,7 @@ public class OnlineBookingService {
         }
         AccountProfileResponse account = accountService.getProfile(order.userId());
         Booking booking = new Booking();
-        booking.setCode(newCode());
+        booking.setCode(newBookingCode());
         booking.setUserId(order.userId());
         booking.setShowtimeId(order.showtimeId());
         booking.setChannel(BookingChannel.ONLINE);
@@ -112,7 +112,7 @@ public class OnlineBookingService {
         return holds;
     }
 
-    private static String newCode() {
+    public static String newBookingCode() {
         StringBuilder code = new StringBuilder("CG");
         for (int i = 0; i < 8; i++) {
             code.append(CODE_CHARS.charAt(RANDOM.nextInt(CODE_CHARS.length())));

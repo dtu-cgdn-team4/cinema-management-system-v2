@@ -38,6 +38,9 @@ public class Booking {
     @Column(name = "suat_chieu_id")
     private Long showtimeId;
 
+    @Column(name = "nhan_vien_id")
+    private Long staffId;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "kenh")
