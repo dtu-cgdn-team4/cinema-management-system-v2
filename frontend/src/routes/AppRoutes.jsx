@@ -10,6 +10,7 @@ import PaymentReturnPage from "@/features/payment/pages/PaymentReturnPage";
 import ShowtimeSelectionPage from "@/features/booking/pages/ShowtimeSelectionPage";
 import CinemaSelectionPage from "@/features/cinemas/pages/CinemaSelectionPage";
 import AccountPage from "@/features/account/pages/AccountPage";
+import PointHistoryPage from "@/features/account/pages/PointHistoryPage";
 import AdminMovieListPage from "@/features/admin/pages/AdminMovieListPage";
 import AdminMovieCreatePage from "@/features/admin/pages/AdminMovieCreatePage";
 import AdminMovieEditPage from "@/features/admin/pages/AdminMovieEditPage";
@@ -256,6 +257,7 @@ export default function AppRoutes() {
         <Route path="/uu-dai" element={<PromotionListPage />} />
         <Route path="/uu-dai/:promotionId" element={<PromotionDetailPage />} />
         <Route path="/tai-khoan" element={<AccountPage />} />
+        <Route path="/tai-khoan/lich-su-diem" element={<PointHistoryPage />} />
         <Route path="/tai-khoan/ve-da-dat" element={<MemberTicketsPage />} />
         <Route path="/tai-khoan/ve-da-dat/:bookingCode" element={<MemberTicketDetailPage />} />
         <Route

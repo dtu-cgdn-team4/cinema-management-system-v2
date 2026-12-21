@@ -68,3 +68,16 @@ export const changeAccountPassword = ({ currentPassword, newPassword, confirmPas
     confirmPassword,
   });
 };
+
+/**
+ * Toàn bộ lịch sử cộng điểm (CONG) hoặc dùng điểm (DOI) của tài khoản đang đăng nhập,
+ * tính cả ngày đầu và ngày cuối, mới nhất trước. Cả ba tham số đều bắt buộc.
+ *
+ * @param {Object} query
+ * @param {'CONG'|'DOI'} query.type
+ * @param {string} query.fromDate YYYY-MM-DD
+ * @param {string} query.toDate YYYY-MM-DD
+ * @returns {Promise<Array<{id: number, createdAt: string, movieTitle: string, points: number}>>} points âm khi dùng điểm
+ */
+export const getPointHistories = ({ type, fromDate, toDate }) =>
+  apiClient.get('/account/me/point-histories', { params: { type, fromDate, toDate } });

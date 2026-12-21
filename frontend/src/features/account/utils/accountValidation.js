@@ -184,6 +184,29 @@ export const validatePasswordForm = (form) => {
 };
 
 /**
+ * Kiểm tra khoảng ngày xem lịch sử điểm: phải chọn cả hai ngày, từ ngày không sau đến ngày.
+ * @param {Object} range
+ * @param {string} range.fromDate YYYY-MM-DD, rỗng khi chưa chọn
+ * @param {string} range.toDate YYYY-MM-DD, rỗng khi chưa chọn
+ * @returns {{ isValid: boolean, errors: Record<string, string> }}
+ */
+export const validateDateRange = ({ fromDate, toDate }) => {
+  const errors = {};
+
+  if (!fromDate) errors.fromDate = 'Vui lòng chọn từ ngày.';
+  if (!toDate) errors.toDate = 'Vui lòng chọn đến ngày.';
+  // Chuỗi YYYY-MM-DD so sánh trực tiếp được, không cần đổi sang Date.
+  if (fromDate && toDate && fromDate > toDate) {
+    errors.fromDate = 'Từ ngày không được sau đến ngày.';
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+  };
+};
+
+/**
  * Chuyển YYYY-MM-DD sang DD/MM/YYYY bằng chuỗi để tránh lệch ngày do múi giờ trình duyệt.
  * @param {string} isoDate
  * @returns {string}
