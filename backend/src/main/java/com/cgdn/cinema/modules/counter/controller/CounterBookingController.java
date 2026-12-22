@@ -8,11 +8,13 @@ import com.cgdn.cinema.modules.booking.dto.response.BookingCheckoutResponse;
 import com.cgdn.cinema.modules.booking.dto.response.SeatHoldResponse;
 import com.cgdn.cinema.modules.booking.dto.response.SeatMapResponse;
 import com.cgdn.cinema.modules.counter.service.CounterBookingService;
+import com.cgdn.cinema.modules.counter.service.CounterTransferService;
 import com.cgdn.cinema.modules.showtime.dto.response.ShowtimeResponse;
 import com.cgdn.cinema.security.CustomUserDetails;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -34,10 +36,38 @@ import org.springframework.web.bind.annotation.RestController;
 public class CounterBookingController {
 
     private final CounterBookingService service;
+    private final CounterTransferService transfers;
 
-    public CounterBookingController(CounterBookingService service) {
+    public CounterBookingController(CounterBookingService service, CounterTransferService transfers) {
         this.service = service;
+        this.transfers = transfers;
     }
+
+    @PostMapping("/showtimes/{showtimeId}/transfer-payment")
+    public ApiResponse<CounterTransferService.TransferResult> transfer(
+            @AuthenticationPrincipal CustomUserDetails staff, @PathVariable Long showtimeId,
+            @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody TransferRequest request) {
+        return ApiResponse.success(transfers.create(staff, showtimeId, key, request.promotionCode()));
+    }
+
+    @PostMapping("/transfer-payments/{reference}/confirm")
+    public ApiResponse<CounterTransferService.TransferResult> confirmTransfer(
+            @AuthenticationPrincipal CustomUserDetails staff, @PathVariable String reference,
+            @Valid @RequestBody TransferConfirmation request) {
+        return ApiResponse.success(transfers.confirm(staff, reference, request));
+    }
+
+    @GetMapping("/transfer-payments/{reference}")
+    public ApiResponse<CounterTransferService.TransferResult> transferStatus(
+            @AuthenticationPrincipal CustomUserDetails staff, @PathVariable String reference) {
+        return ApiResponse.success(transfers.status(staff, reference));
+    }
+
+    public record TransferRequest(String promotionCode) { }
+    public record TransferConfirmation(
+            @NotNull @Positive @Max(999_999_999_999L) Long amountReceived,
+            @Pattern(regexp = "\\+?[0-9]{9,15}") @Size(max = 20) String customerPhone,
+            @Size(max = 255) String customerName) { }
 
     @GetMapping("/movies/{movieId}/showtimes")
     public ApiResponse<List<ShowtimeResponse>> showtimes(

@@ -1,6 +1,6 @@
 package com.cgdn.cinema.common.enums;
 
-/** Cổng thanh toán đơn online (cột thanh_toan.phuong_thuc); hình thức bán tại quầy thêm khi làm phần quầy. */
+/** Phương thức thanh toán online và tại quầy. */
 public enum PaymentMethod {
-    PAYPAL, VNPAY, CASH
+    PAYPAL, VNPAY, CASH, BANK_TRANSFER
 }

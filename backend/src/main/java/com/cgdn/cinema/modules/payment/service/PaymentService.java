@@ -85,7 +85,7 @@ public class PaymentService {
                 payment.setTransactionCode(txnRef);
                 yield vnPayClient.paymentUrl(txnRef, amount, now, summary.expiresAt(), clientIp);
             }
-            case CASH -> throw new BusinessException(ErrorCode.PAYMENT_METHOD_UNAVAILABLE);
+            case CASH, BANK_TRANSFER -> throw new BusinessException(ErrorCode.PAYMENT_METHOD_UNAVAILABLE);
         };
         paymentRepository.save(payment);
         return new PaymentCreateResponse(request.method(), paymentUrl, amount, summary.expiresAt());

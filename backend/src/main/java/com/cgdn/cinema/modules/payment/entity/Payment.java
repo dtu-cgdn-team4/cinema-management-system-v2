@@ -55,12 +55,36 @@ public class Payment {
     @Column(name = "tien_thoi")
     private BigDecimal changeAmount;
 
+    @Column(name = "khoa_lap_lai")
+    private String idempotencyKey;
+
+    @Column(name = "nhan_vien_id")
+    private Long staffId;
+
+    @Column(name = "rap_id")
+    private Long cinemaId;
+
+    @Column(name = "request_hash")
+    private String requestHash;
+
+    @Column(name = "transfer_bank")
+    private String transferBank;
+
+    @Column(name = "transfer_account")
+    private String transferAccount;
+
+    @Column(name = "hold_prices", length = 2000)
+    private String holdPrices;
+
+    @Column(name = "het_han")
+    private LocalDateTime expiresAt;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "phuong_thuc")
     private PaymentMethod method;
 
-    /** PayPal: id order; VNPAY: vnp_TxnRef. */
+    /** Mã đơn PayPal, mã giao dịch VNPAY hoặc mã thanh toán tại quầy. */
     @Column(name = "ma_giao_dich")
     private String transactionCode;
 

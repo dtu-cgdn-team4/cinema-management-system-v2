@@ -85,6 +85,9 @@ app:
     from: ${MAIL_FROM:${MAIL_USERNAME:}}
   # Thanh toán đơn online (6.2.1.3a). Trang kết quả ở frontend nhận tham số cổng gửi về rồi gọi API xác nhận.
   payment:
+    transfer:
+      bank: ${COUNTER_BANK:}
+      account: ${COUNTER_ACCOUNT:}
     paypal:
       base-url: ${PAYPAL_BASE_URL:https://api-m.sandbox.paypal.com}
       client-id: ${PAYPAL_CLIENT_ID:}
