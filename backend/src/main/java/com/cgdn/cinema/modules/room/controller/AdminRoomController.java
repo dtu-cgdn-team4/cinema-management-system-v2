@@ -31,8 +31,6 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Admin - Phòng chiếu")
 public class AdminRoomController {
 
-    private static final String CREATED_MESSAGE = "Thêm phòng chiếu thành công";
-
     private final RoomAdminService roomAdminService;
 
     @GetMapping
@@ -60,6 +58,7 @@ public class AdminRoomController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Thêm phòng chiếu và khởi tạo toàn bộ ghế thường")
     public ApiResponse<RoomListItemResponse> create(@Valid @RequestBody RoomCreateRequest request) {
-        return ApiResponse.success(HttpStatus.CREATED.value(), CREATED_MESSAGE, roomAdminService.create(request));
+        return ApiResponse.success(
+                HttpStatus.CREATED.value(), "Thêm phòng chiếu thành công", roomAdminService.create(request));
     }
 }

@@ -19,7 +19,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -42,12 +41,13 @@ public class RoomAdminService {
 
     private final RoomRepository roomRepository;
     private final SeatRepository seatRepository;
+    private final RoomService roomService;
     private final CinemaService cinemaService;
 
     /** 6.12.1: phòng đang hoạt động, lọc theo từ khóa (tên hoặc mã phòng) và rạp. */
     public List<RoomListItemResponse> search(String keyword, Long cinemaId) {
         List<Room> rooms = roomRepository.search(AppConstants.STATUS_ACTIVE, cinemaId, toLikePattern(keyword));
-        Map<Long, Integer> seatCounts = countSeats(rooms.stream().map(Room::getId).toList());
+        Map<Long, Integer> seatCounts = roomService.countSeatsByRoom(rooms.stream().map(Room::getId).toList());
         return rooms.stream()
                 .map(r -> toListItem(r, r.getCinema(), seatCounts.getOrDefault(r.getId(), 0)))
                 .toList();
@@ -56,8 +56,7 @@ public class RoomAdminService {
     /** 6.12.2: thông tin phòng và các ghế đang dùng. */
     public RoomSeatsResponse getSeats(Long roomId) {
         Room room = requireActiveRoom(roomId);
-        List<RoomSeatsResponse.SeatItem> seats = seatRepository
-                .findByRoomIdAndStatusOrderByRowNameAscGridColumnAsc(roomId, AppConstants.STATUS_ACTIVE).stream()
+        List<RoomSeatsResponse.SeatItem> seats = roomService.getSeats(roomId).stream()
                 .map(s -> new RoomSeatsResponse.SeatItem(
                         s.getId(), s.getRowName(), s.getNumber(), s.getGridColumn(), s.getType()))
                 .toList();
@@ -78,9 +77,8 @@ public class RoomAdminService {
                 throw new BusinessException(ErrorCode.VALIDATION_ERROR, "seats", "Danh sách ghế bị trùng.");
             }
         }
-        List<Seat> seats = seatRepository.findByRoomIdAndIdIn(roomId, wanted.keySet()).stream()
-                .filter(s -> Integer.valueOf(AppConstants.STATUS_ACTIVE).equals(s.getStatus()))
-                .toList();
+        List<Seat> seats = seatRepository.findByRoomIdAndStatusAndIdIn(
+                roomId, AppConstants.STATUS_ACTIVE, wanted.keySet());
         if (seats.size() != wanted.size()) {
             throw new BusinessException(ErrorCode.ROOM_SEAT_NOT_FOUND, "seats",
                     ErrorCode.ROOM_SEAT_NOT_FOUND.getDefaultMessage());
@@ -128,10 +126,12 @@ public class RoomAdminService {
         try {
             room = roomRepository.saveAndFlush(room);
         } catch (DataIntegrityViolationException e) {
-            // Hai yêu cầu cùng tên gửi đồng thời: UNIQUE (rap_id, ten_phong) của DB chặn yêu cầu sau.
-            throw nameExists();
+            if (roomRepository.existsNameIgnoreCase(cinema.getId(), name)) {
+                throw nameExists();
+            }
+            throw e;
         }
-        room.setCode("%s%04d".formatted(CODE_PREFIX, room.getId()));
+        room.setCode(formatCode(room.getId()));
         return roomRepository.saveAndFlush(room);
     }
 
@@ -163,17 +163,8 @@ public class RoomAdminService {
     }
 
     private Room requireActiveRoom(Long roomId) {
-        return roomRepository.findByIdAndStatus(roomId, AppConstants.STATUS_ACTIVE)
+        return roomRepository.findActiveWithActiveCinema(roomId, AppConstants.STATUS_ACTIVE)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ROOM_NOT_FOUND));
-    }
-
-    private Map<Long, Integer> countSeats(List<Long> roomIds) {
-        if (roomIds.isEmpty()) {
-            return Map.of();
-        }
-        return seatRepository.countByRoom(roomIds, AppConstants.STATUS_ACTIVE).stream()
-                .collect(Collectors.toMap(r -> (Long) r[0], r -> ((Long) r[1]).intValue(),
-                        Integer::sum, LinkedHashMap::new));
     }
 
     private RoomListItemResponse toListItem(Room room, Cinema cinema, int seatCount) {
@@ -183,10 +174,11 @@ public class RoomAdminService {
 
     private String displayCode(Room room) {
         String code = room.getCode();
-        if (code != null && !code.isBlank()) {
-            return code;
-        }
-        return "%s%04d".formatted(CODE_PREFIX, room.getId());
+        return (code != null && !code.isBlank()) ? code : formatCode(room.getId());
+    }
+
+    private String formatCode(Long id) {
+        return "%s%04d".formatted(CODE_PREFIX, id);
     }
 
     private BusinessException nameExists() {

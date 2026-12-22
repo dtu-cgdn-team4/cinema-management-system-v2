@@ -188,11 +188,14 @@ class AdminRoomControllerIntegrationTest {
     @Test
     void seats_getUnknownOrDeletedRoom_returns404() throws Exception {
         Long deleted = insertRoom(cinemaA, "Phòng xóa", 1, 1, 2);
+        Long inactiveRoom = insertRoom(inactiveCinema, "Phòng rạp ngưng", 1, 1, 1);
 
         mockMvc.perform(get(ROOMS + "/999999/seats").header(HttpHeaders.AUTHORIZATION, bearer(adminToken)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode", is("ROOM_NOT_FOUND")));
         mockMvc.perform(get(ROOMS + "/" + deleted + "/seats").header(HttpHeaders.AUTHORIZATION, bearer(adminToken)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get(ROOMS + "/" + inactiveRoom + "/seats").header(HttpHeaders.AUTHORIZATION, bearer(adminToken)))
                 .andExpect(status().isNotFound());
     }
 
@@ -226,6 +229,8 @@ class AdminRoomControllerIntegrationTest {
 
         putSeats(room, adminToken, "{\"seats\":[]}").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.seats").exists());
+        putSeats(room, adminToken, "{\"seats\":[null]}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors").exists());
         putSeats(room, adminToken, "{\"seats\":[{\"id\":" + ids.get(0) + ",\"loaiGhe\":\"VIP\"},"
                 + "{\"id\":" + ids.get(0) + ",\"loaiGhe\":\"THUONG\"}]}")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.seats").exists());

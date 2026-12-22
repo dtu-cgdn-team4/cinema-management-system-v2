@@ -121,7 +121,9 @@ INSERT IGNORE INTO phong_chieu (id, rap_id, ten_phong, so_hang, so_cot, trang_th
     (3, 2, 'Cinema 01', 5, 8, 1),                -- Rạp Nguyễn Du
     (4, 3, 'Cinema 01 (2D Dragon)', 5, 8, 1);    -- Rạp Đà Nẵng Center
 
-UPDATE phong_chieu SET ma_phong = CONCAT('PC', LPAD(id, 4, '0')) WHERE ma_phong IS NULL;
+UPDATE phong_chieu
+SET ma_phong = CONCAT('PC', CASE WHEN id < 10000 THEN LPAD(id, 4, '0') ELSE CAST(id AS CHAR) END)
+WHERE ma_phong IS NULL;
 
 -- ------------------------------------------------------------------------------
 -- 9. MA TRẬN GHẾ (ghe) - Tạo 40 ghế cho Phòng 1 (Landmark 81)

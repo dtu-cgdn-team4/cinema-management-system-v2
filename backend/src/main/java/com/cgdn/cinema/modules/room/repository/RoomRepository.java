@@ -20,7 +20,10 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
             ORDER BY c.name ASC, r.name ASC""")
     List<Room> findAllActiveWithCinema(@Param("status") int status);
 
-    Optional<Room> findByIdAndStatus(Long id, Integer status);
+    @Query("""
+            SELECT r FROM Room r JOIN FETCH r.cinema c
+            WHERE r.id = :id AND r.status = :status AND c.status = :status""")
+    Optional<Room> findActiveWithActiveCinema(@Param("id") Long id, @Param("status") int status);
 
     /**
      * Tìm phòng hoạt động của rạp hoạt động. keyword là mẫu LIKE đã viết thường và escape bằng '!'

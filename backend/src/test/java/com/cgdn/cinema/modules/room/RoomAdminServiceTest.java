@@ -13,6 +13,7 @@ import com.cgdn.cinema.modules.room.entity.Seat;
 import com.cgdn.cinema.modules.room.repository.RoomRepository;
 import com.cgdn.cinema.modules.room.repository.SeatRepository;
 import com.cgdn.cinema.modules.room.service.RoomAdminService;
+import com.cgdn.cinema.modules.room.service.RoomService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +43,8 @@ class RoomAdminServiceTest {
     @Mock
     private SeatRepository seatRepository;
     @Mock
+    private RoomService roomService;
+    @Mock
     private CinemaService cinemaService;
 
     private RoomAdminService service;
@@ -49,7 +52,7 @@ class RoomAdminServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new RoomAdminService(roomRepository, seatRepository, cinemaService);
+        service = new RoomAdminService(roomRepository, seatRepository, roomService, cinemaService);
         cinema = new Cinema();
         cinema.setId(3L);
         cinema.setName("Galaxy Test");
@@ -105,11 +108,23 @@ class RoomAdminServiceTest {
     @Test
     void create_concurrentDuplicate_isMappedToNameExists() {
         when(cinemaService.requireActiveCinema(3L)).thenReturn(cinema);
+        when(roomRepository.existsNameIgnoreCase(3L, "Phòng 9")).thenReturn(false, true);
         when(roomRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("uq_phong_chieu"));
 
         assertThatThrownBy(() -> service.create(new RoomCreateRequest(3L, "Phòng 9", 2, 2)))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ROOM_NAME_EXISTS));
+    }
+
+    @Test
+    void create_nonDuplicateIntegrityError_becomesCreateFailed() {
+        when(cinemaService.requireActiveCinema(3L)).thenReturn(cinema);
+        when(roomRepository.existsNameIgnoreCase(3L, "Phòng 9")).thenReturn(false);
+        when(roomRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("fk_phong_rap"));
+
+        assertThatThrownBy(() -> service.create(new RoomCreateRequest(3L, "Phòng 9", 2, 2)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ROOM_CREATE_FAILED));
     }
 
     @Test
@@ -161,7 +176,7 @@ class RoomAdminServiceTest {
     void updateSeatTypes_duplicateIds_areRejected() {
         var request = new SeatTypeUpdateRequest(List.of(
                 new SeatTypeUpdateRequest.Item(1L, SeatType.VIP), new SeatTypeUpdateRequest.Item(1L, SeatType.THUONG)));
-        when(roomRepository.findByIdAndStatus(10L, 1)).thenReturn(Optional.of(room()));
+        when(roomRepository.findActiveWithActiveCinema(10L, 1)).thenReturn(Optional.of(room()));
 
         assertThatThrownBy(() -> service.updateSeatTypes(10L, request))
                 .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.field()).isEqualTo("seats"));
@@ -172,8 +187,8 @@ class RoomAdminServiceTest {
         var request = new SeatTypeUpdateRequest(List.of(
                 new SeatTypeUpdateRequest.Item(1L, SeatType.VIP), new SeatTypeUpdateRequest.Item(2L, SeatType.VIP)));
         Seat only = seat(1L, "A", 1, SeatType.THUONG);
-        when(roomRepository.findByIdAndStatus(10L, 1)).thenReturn(Optional.of(room()));
-        when(seatRepository.findByRoomIdAndIdIn(eq(10L), any())).thenReturn(List.of(only));
+        when(roomRepository.findActiveWithActiveCinema(10L, 1)).thenReturn(Optional.of(room()));
+        when(seatRepository.findByRoomIdAndStatusAndIdIn(eq(10L), eq(1), any())).thenReturn(List.of(only));
 
         assertThatThrownBy(() -> service.updateSeatTypes(10L, request))
                 .isInstanceOfSatisfying(BusinessException.class,
@@ -183,7 +198,7 @@ class RoomAdminServiceTest {
 
     @Test
     void getSeats_unknownRoom_throwsRoomNotFound() {
-        when(roomRepository.findByIdAndStatus(99L, 1)).thenReturn(Optional.empty());
+        when(roomRepository.findActiveWithActiveCinema(99L, 1)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getSeats(99L))
                 .isInstanceOfSatisfying(BusinessException.class,
