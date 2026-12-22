@@ -462,7 +462,7 @@ export default function AccountPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => alert('Chức năng Lịch sử điểm đang được phát triển.')}
+                  onClick={() => navigate('/tai-khoan/lich-su-diem')}
                   className="w-full text-zinc-300 hover:text-white hover:bg-white/[0.04] font-medium text-[13px] rounded-[10px] px-4 py-3.25 text-left transition-colors cursor-pointer"
                 >
                   Lịch sử điểm

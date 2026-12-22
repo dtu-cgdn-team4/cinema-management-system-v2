@@ -6,6 +6,7 @@ import {
   getAvatarInitials,
   getUtf8ByteLength,
   isoToDmy,
+  validateDateRange,
   validatePasswordForm,
   validateProfileForm,
 } from './accountValidation.js';
@@ -171,6 +172,23 @@ describe('accountValidation', () => {
       confirmPassword: 'NewPassword123',
     });
     assert.equal(resOk.isValid, true);
+  });
+
+  it('validateDateRange: bắt buộc chọn cả từ ngày và đến ngày', () => {
+    const resMissing = validateDateRange({ fromDate: '', toDate: '' });
+    assert.equal(resMissing.isValid, false);
+    assert.equal(resMissing.errors.fromDate, 'Vui lòng chọn từ ngày.');
+    assert.equal(resMissing.errors.toDate, 'Vui lòng chọn đến ngày.');
+  });
+
+  it('validateDateRange: từ ngày không được sau đến ngày', () => {
+    const resReversed = validateDateRange({ fromDate: '2026-12-02', toDate: '2026-12-01' });
+    assert.equal(resReversed.isValid, false);
+    assert.equal(resReversed.errors.fromDate, 'Từ ngày không được sau đến ngày.');
+
+    // Xem trong một ngày và khoảng ngày qua năm mới đều hợp lệ
+    assert.equal(validateDateRange({ fromDate: '2026-12-01', toDate: '2026-12-01' }).isValid, true);
+    assert.equal(validateDateRange({ fromDate: '2025-12-31', toDate: '2026-01-01' }).isValid, true);
   });
 
   it('isoToDmy và dmyToIso chuyển đổi ngày chính xác theo chuẩn Figma', () => {
