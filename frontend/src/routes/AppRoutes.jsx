@@ -18,6 +18,9 @@ import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListP
 import AdminMemberListPage from "@/features/members/pages/AdminMemberListPage";
 import AdminMemberEditPage from "@/features/members/pages/AdminMemberEditPage";
 import AdminBookingListPage from "@/features/admin/pages/AdminBookingListPage";
+import AdminRoomListPage from "@/features/rooms/pages/AdminRoomListPage";
+import AdminRoomSeatsPage from "@/features/rooms/pages/AdminRoomSeatsPage";
+import AdminRoomCreatePage from "@/features/rooms/pages/AdminRoomCreatePage";
 import StaffBookingListPage from "@/features/staff/pages/StaffBookingListPage";
 import StaffPosPage from "@/features/staff/pages/StaffPosPage";
 import { canPerformCounterActions, isAdminRole } from "@/features/staff/utils/staffBookingFormat";
@@ -275,6 +278,32 @@ export default function AppRoutes() {
         element={
           <AdminRoute>
             <AdminBookingListPage />
+          </AdminRoute>
+        }
+      />
+
+      {/* Tuyến đường phân hệ Quản lý phòng chiếu dành cho Quản trị viên */}
+      <Route
+        path="/admin/rooms"
+        element={
+          <AdminRoute>
+            <AdminRoomListPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/rooms/new"
+        element={
+          <AdminRoute>
+            <AdminRoomCreatePage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/rooms/:id/seats"
+        element={
+          <AdminRoute>
+            <AdminRoomSeatsPage />
           </AdminRoute>
         }
       />
