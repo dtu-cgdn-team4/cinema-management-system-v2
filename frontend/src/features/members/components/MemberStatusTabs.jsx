@@ -7,7 +7,7 @@ const TABS = [
 
 export default function MemberStatusTabs({ value, counts, onChange }) {
   return (
-    <div className="flex shrink-0 overflow-x-auto border-b border-slate-200 px-2 sm:px-4" role="tablist" aria-label="Lọc trạng thái thành viên">
+    <div className="no-scrollbar flex shrink-0 overflow-x-auto overflow-y-hidden border-b border-slate-200 px-2 sm:px-4" role="tablist" aria-label="Lọc trạng thái thành viên">
       {TABS.map((tab) => {
         const active = value === tab.key;
         return (
