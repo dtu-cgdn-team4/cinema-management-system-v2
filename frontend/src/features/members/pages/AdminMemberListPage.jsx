@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Info, XCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import AdminLayout from '@/layouts/AdminLayout';
 import MemberDetailModal from '../components/MemberDetailModal';
-import MemberEditModal from '../components/MemberEditModal';
 import MemberFilters from '../components/MemberFilters';
 import MemberPagination from '../components/MemberPagination';
 import MemberPromoteModal from '../components/MemberPromoteModal';
@@ -16,7 +16,6 @@ import {
   resetMemberPassword,
   promoteMemberToStaff,
   unlockMember,
-  updateMember,
 } from '../api/memberApi';
 
 const TABS = ['ALL', 'ACTIVE', 'TEMP_LOCKED', 'LOCKED'];
@@ -42,6 +41,7 @@ function ConfirmActionModal({ state, busy, onClose, onConfirm }) {
 }
 
 export default function AdminMemberListPage() {
+  const navigate = useNavigate();
   const [keyword, setKeyword] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [tab, setTab] = useState('ALL');
@@ -55,12 +55,9 @@ export default function AdminMemberListPage() {
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
-  const [editing, setEditing] = useState(null);
   const [promoting, setPromoting] = useState(null);
   const [promoteBusy, setPromoteBusy] = useState(false);
   const [promoteError, setPromoteError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [editError, setEditError] = useState('');
   const [confirmAction, setConfirmAction] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [toast, setToast] = useState(null);
@@ -119,12 +116,7 @@ export default function AdminMemberListPage() {
 
   const openEdit = async (member) => {
     setDetail(null);
-    setEditError('');
-    try {
-      setEditing(await fetchMemberDetail(member.id));
-    } catch (requestError) {
-      showToast('error', await getMemberErrorMessage(requestError));
-    }
+    navigate(`/admin/members/${member.id}/edit`);
   };
 
   const requestAction = (type, member) => {
@@ -147,27 +139,11 @@ export default function AdminMemberListPage() {
       showToast('success', success[confirmAction.type]);
       setConfirmAction(null);
       setDetail(null);
-      if (confirmAction.type === 'reset') setEditing(null);
       refresh();
     } catch (requestError) {
       showToast('error', await getMemberErrorMessage(requestError));
     } finally {
       setActionBusy(false);
-    }
-  };
-
-  const saveMember = async (payload) => {
-    setSaving(true);
-    setEditError('');
-    try {
-      await updateMember(editing.id, payload);
-      setEditing(null);
-      showToast('success', 'Đã cập nhật thông tin thành viên.');
-      refresh();
-    } catch (requestError) {
-      setEditError(await getMemberErrorMessage(requestError));
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -203,7 +179,6 @@ export default function AdminMemberListPage() {
       </main>
       <Toast toast={toast} />
       <MemberDetailModal member={detail} loading={detailLoading} error={detailError} onClose={() => setDetail(null)} onEdit={openEdit} onReset={(member) => requestAction('reset', member)} onPromote={(member) => { setDetail(null); setPromoteError(''); setPromoting(member); }} />
-      <MemberEditModal key={editing?.id ?? 'member-edit-closed'} member={editing} saving={saving} error={editError} onClose={() => setEditing(null)} onSave={saveMember} onReset={(member) => requestAction('reset', member)} />
       <MemberPromoteModal member={promoting} submitting={promoteBusy} error={promoteError} onClose={() => setPromoting(null)} onConfirm={confirmPromote} />
       <ConfirmActionModal state={confirmAction} busy={actionBusy} onClose={() => setConfirmAction(null)} onConfirm={confirm} />
     </AdminLayout>

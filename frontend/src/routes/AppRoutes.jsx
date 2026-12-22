@@ -16,6 +16,7 @@ import AdminMovieCreatePage from "@/features/admin/pages/AdminMovieCreatePage";
 import AdminMovieEditPage from "@/features/admin/pages/AdminMovieEditPage";
 import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListPage";
 import AdminMemberListPage from "@/features/members/pages/AdminMemberListPage";
+import AdminMemberEditPage from "@/features/members/pages/AdminMemberEditPage";
 import AdminBookingListPage from "@/features/admin/pages/AdminBookingListPage";
 import StaffBookingListPage from "@/features/staff/pages/StaffBookingListPage";
 import StaffPosPage from "@/features/staff/pages/StaffPosPage";
@@ -205,6 +206,15 @@ export default function AppRoutes() {
         element={
           <AdminRoute>
             <AdminMemberListPage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/members/:id/edit"
+        element={
+          <AdminRoute>
+            <AdminMemberEditPage />
           </AdminRoute>
         }
       />
