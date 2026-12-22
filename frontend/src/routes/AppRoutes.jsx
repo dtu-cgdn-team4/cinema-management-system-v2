@@ -30,6 +30,9 @@ import HomePage from "@/features/home/pages/HomePage";
 import MovieDetailPage from "@/features/moviedetail/pages/MovieDetailPage";
 import PromotionListPage from "@/features/promotions/pages/PromotionListPage";
 import PromotionDetailPage from "@/features/promotions/pages/PromotionDetailPage";
+import AdminPromotionListPage from "@/features/promotions/pages/AdminPromotionListPage";
+import AdminPromotionCreatePage from "@/features/promotions/pages/AdminPromotionCreatePage";
+import AdminPromotionEditPage from "@/features/promotions/pages/AdminPromotionEditPage";
 
 /** Bảo vệ các route quản trị: yêu cầu đã đăng nhập và có quyền ADMIN. */
 const AdminRoute = ({ children }) => {
@@ -250,6 +253,32 @@ export default function AppRoutes() {
         element={
           <AdminRoute>
             <AdminBookingListPage />
+          </AdminRoute>
+        }
+      />
+
+      {/* Tuyến đường phân hệ Quản lý khuyến mãi & mã giảm giá dành cho Quản trị viên (Task 6.15) */}
+      <Route
+        path="/admin/promotions"
+        element={
+          <AdminRoute>
+            <AdminPromotionListPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/promotions/new"
+        element={
+          <AdminRoute>
+            <AdminPromotionCreatePage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/promotions/:id/edit"
+        element={
+          <AdminRoute>
+            <AdminPromotionEditPage />
           </AdminRoute>
         }
       />

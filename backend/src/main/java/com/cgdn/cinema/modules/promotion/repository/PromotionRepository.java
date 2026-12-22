@@ -43,4 +43,36 @@ public interface PromotionRepository extends JpaRepository<Promotion, Long> {
     @EntityGraph(attributePaths = "daysOfWeek")
     @Query(ONGOING + " and p.id = :id")
     Optional<Promotion> findOngoingById(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    /** Lấy khuyến mãi theo ID kèm danh sách thứ áp dụng cho màn hình Admin. */
+    @EntityGraph(attributePaths = "daysOfWeek")
+    @Query("select p from Promotion p where p.id = :id")
+    Optional<Promotion> findAdminById(@Param("id") Long id);
+
+    /** Lấy toàn bộ khuyến mãi kèm thứ áp dụng để lọc, phân trang và thống kê tab trạng thái trên Admin. */
+    @EntityGraph(attributePaths = "daysOfWeek")
+    @Query("select p from Promotion p order by p.id desc")
+    List<Promotion> findAllForAdmin();
+
+    boolean existsByCodeIgnoreCase(String code);
+
+    boolean existsByCodeIgnoreCaseAndIdNot(String code, Long id);
+
+    /** Đếm số đơn đặt vé đã sử dụng một khuyến mãi. */
+    @Query(value = "SELECT COUNT(*) FROM dat_ve WHERE khuyen_mai_id = :promotionId", nativeQuery = true)
+    long countUsageByPromotionId(@Param("promotionId") Long promotionId);
+
+    /** Thống kê số lượng đơn đặt vé đã dùng theo từng khuyen_mai_id. */
+    @Query(value = """
+            SELECT khuyen_mai_id AS promotionId, COUNT(*) AS usageCount
+            FROM dat_ve
+            WHERE khuyen_mai_id IS NOT NULL
+            GROUP BY khuyen_mai_id
+            """, nativeQuery = true)
+    List<PromotionUsageCount> countUsageGroupByPromotionId();
+
+    interface PromotionUsageCount {
+        Long getPromotionId();
+        Long getUsageCount();
+    }
 }
