@@ -94,7 +94,28 @@ export default function StaffBookingTable({
 
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className="space-y-3 p-3 md:hidden">
+        {isLoading ? <div className="rounded-lg border border-[#e7e9ed] bg-white p-4 text-sm text-[#667080]">Đang tải danh sách vé...</div> : items.map((item) => {
+          const meta = getPickupStatusMeta(item.pickupStatus);
+          const isExporting = exportingCode === item.bookingCode;
+          return <article key={item.bookingCode} className="rounded-xl border border-[#e7e9ed] bg-white p-3.5 shadow-sm">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0"><p className="break-all text-sm font-bold text-[#202631]">{item.bookingCode}</p><div className="mt-1"><BookingChannelBadge channel={item.channel} /></div></div>
+              <div className="shrink-0"><StaffBookingStatusBadge status={item.pickupStatus} collectedAt={item.collectedAt} /></div>
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5 text-xs">
+              <div className="min-w-0"><dt className="text-[#667080]">Khách hàng</dt><dd className="mt-0.5 break-words font-medium text-[#202631]">{item.customerName || '--'}</dd></div>
+              <div className="min-w-0"><dt className="text-[#667080]">Số điện thoại</dt><dd className="mt-0.5 break-words font-medium text-[#202631]">{item.customerPhone || '--'}</dd></div>
+              <div className="col-span-2 min-w-0"><dt className="text-[#667080]">Phim</dt><dd className="mt-0.5 break-words font-medium text-[#202631]">{item.movie?.title || '--'}</dd></div>
+              <div className="min-w-0"><dt className="text-[#667080]">Suất chiếu</dt><dd className="mt-0.5 break-words text-[#202631]">{formatShowtimeLine(item.showtime?.startsAt, item.showtime?.roomName)}</dd></div>
+              <div className="min-w-0"><dt className="text-[#667080]">Ghế</dt><dd className="mt-0.5 break-words font-medium text-[#202631]">{Array.isArray(item.seats) && item.seats.length ? item.seats.join(', ') : '--'}</dd></div>
+              <div className="col-span-2 flex items-center justify-between border-t border-[#eef0f3] pt-2"><dt className="text-[#667080]">Tổng tiền</dt><dd className="font-bold text-[#202631]">{formatBookingCurrency(item.totalAmount)}</dd></div>
+            </dl>
+            {!isReadOnly && <div className="mt-3 flex gap-2 border-t border-[#eef0f3] pt-3"><button type="button" disabled={!meta.canCollect} onClick={() => onOpenPreview(item.bookingCode)} className={`h-9 flex-1 rounded-lg px-3 text-xs font-semibold ${meta.canCollect ? 'bg-[#dc2626] text-white' : 'cursor-not-allowed bg-slate-100 text-slate-400'}`}>{item.pickupStatus === 'COLLECTED' ? 'Đã nhận vé' : item.pickupStatus === 'EXPIRED' ? 'Quá hạn' : 'Nhận vé'}</button><button type="button" disabled={!meta.canExportPdf || isExporting} aria-label={`Xuất PDF vé ${item.bookingCode}`} onClick={() => onReprintPdf(item.bookingCode)} className="inline-flex h-9 w-10 shrink-0 items-center justify-center rounded-lg border border-[#d1d5db] text-[#dc2626] disabled:cursor-not-allowed disabled:text-slate-300"><FileText className="h-4 w-4" /></button></div>}
+          </article>;
+        })}
+      </div>
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[1060px] border-collapse text-left">
           <thead>
             <tr className="border-y border-[#e7e9ed] bg-[#f8fafc] text-[12px] font-semibold text-[#64748b]">
@@ -214,14 +235,14 @@ export default function StaffBookingTable({
       </div>
 
       {/* Thanh phân trang */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#f1f5f9] bg-white px-5 py-4 text-[13px] text-[#667080]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f1f5f9] bg-white px-3 py-4 text-[11px] text-[#667080] sm:px-5 sm:text-[13px]">
         <p>
           Hiển thị <span className="font-medium text-[#202631]">{startIdx}</span> -{' '}
           <span className="font-medium text-[#202631]">{endIdx}</span> trên tổng số{' '}
           <span className="font-medium text-[#202631]">{totalElements}</span> vé
         </p>
 
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:gap-4">
           <div className="flex items-center gap-2">
             <span>Số dòng / trang</span>
             <div className="relative">
