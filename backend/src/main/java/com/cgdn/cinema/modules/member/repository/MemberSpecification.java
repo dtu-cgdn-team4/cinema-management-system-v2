@@ -7,6 +7,9 @@ import com.cgdn.cinema.modules.user.entity.User;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public final class MemberSpecification {
 
     private MemberSpecification() {
@@ -14,20 +17,20 @@ public final class MemberSpecification {
 
     public static Specification<User> forSearch(MemberTab tab, String keyword, int maxFailedAttempts) {
         return (root, query, cb) -> {
-            var predicates = cb.conjunction();
-            predicates.getExpressions().add(cb.equal(root.get("role"), Role.KHACH_HANG));
+            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("role"), Role.KHACH_HANG));
             switch (tab) {
                 case ACTIVE -> {
-                    predicates.getExpressions().add(cb.equal(root.get("status"), RecordStatus.ACTIVE.getCode()));
-                    predicates.getExpressions().add(cb.isFalse(root.get("locked")));
+                    predicates.add(cb.equal(root.get("status"), RecordStatus.ACTIVE.getCode()));
+                    predicates.add(cb.isFalse(root.get("locked")));
                 }
                 case TEMP_LOCKED -> {
-                    predicates.getExpressions().add(cb.equal(root.get("status"), RecordStatus.ACTIVE.getCode()));
-                    predicates.getExpressions().add(cb.isTrue(root.get("locked")));
-                    predicates.getExpressions().add(cb.greaterThanOrEqualTo(
+                    predicates.add(cb.equal(root.get("status"), RecordStatus.ACTIVE.getCode()));
+                    predicates.add(cb.isTrue(root.get("locked")));
+                    predicates.add(cb.greaterThanOrEqualTo(
                             root.get("failedLoginAttempts"), maxFailedAttempts));
                 }
-                case LOCKED -> predicates.getExpressions().add(
+                case LOCKED -> predicates.add(
                         cb.equal(root.get("status"), RecordStatus.DELETED.getCode()));
                 case ALL -> { }
             }
@@ -41,9 +44,9 @@ public final class MemberSpecification {
                         cb.like(root.get("id").as(String.class), value));
                 Long memberId = parseMemberCode(keyword.strip());
                 if (memberId != null) search = cb.or(search, cb.equal(root.get("id"), memberId));
-                predicates.getExpressions().add(search);
+                predicates.add(search);
             }
-            return predicates;
+            return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
     }
 

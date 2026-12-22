@@ -15,6 +15,8 @@ import AdminMovieListPage from "@/features/admin/pages/AdminMovieListPage";
 import AdminMovieCreatePage from "@/features/admin/pages/AdminMovieCreatePage";
 import AdminMovieEditPage from "@/features/admin/pages/AdminMovieEditPage";
 import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListPage";
+import AdminMemberListPage from "@/features/members/pages/AdminMemberListPage";
+import AdminMemberEditPage from "@/features/members/pages/AdminMemberEditPage";
 import AdminBookingListPage from "@/features/admin/pages/AdminBookingListPage";
 import AdminRoomListPage from "@/features/rooms/pages/AdminRoomListPage";
 import AdminRoomSeatsPage from "@/features/rooms/pages/AdminRoomSeatsPage";
@@ -198,6 +200,24 @@ export default function AppRoutes() {
         element={
           <AdminRoute>
             <AdminMovieEditPage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/members"
+        element={
+          <AdminRoute>
+            <AdminMemberListPage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/members/:id/edit"
+        element={
+          <AdminRoute>
+            <AdminMemberEditPage />
           </AdminRoute>
         }
       />
