@@ -38,4 +38,8 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
             ORDER BY c.name ASC, r.name ASC""")
     List<Room> search(@Param("status") int status, @Param("cinemaId") Long cinemaId,
                       @Param("keyword") String keyword);
+
+    /** Tính cả phòng đã xóa mềm vì UNIQUE (rap_id, ten_phong) của DB vẫn áp dụng cho chúng. */
+    @Query("SELECT COUNT(r) > 0 FROM Room r WHERE r.cinema.id = :cinemaId AND LOWER(r.name) = LOWER(:name)")
+    boolean existsNameIgnoreCase(@Param("cinemaId") Long cinemaId, @Param("name") String name);
 }

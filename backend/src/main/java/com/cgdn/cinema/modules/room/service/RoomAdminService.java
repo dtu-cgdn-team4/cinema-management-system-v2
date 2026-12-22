@@ -5,6 +5,8 @@ import com.cgdn.cinema.common.enums.SeatType;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
 import com.cgdn.cinema.modules.cinema.entity.Cinema;
+import com.cgdn.cinema.modules.cinema.service.CinemaService;
+import com.cgdn.cinema.modules.room.dto.request.RoomCreateRequest;
 import com.cgdn.cinema.modules.room.dto.request.SeatTypeUpdateRequest;
 import com.cgdn.cinema.modules.room.dto.response.RoomListItemResponse;
 import com.cgdn.cinema.modules.room.dto.response.RoomSeatsResponse;
@@ -12,17 +14,22 @@ import com.cgdn.cinema.modules.room.entity.Room;
 import com.cgdn.cinema.modules.room.entity.Seat;
 import com.cgdn.cinema.modules.room.repository.RoomRepository;
 import com.cgdn.cinema.modules.room.repository.SeatRepository;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Quản lý phòng chiếu cho Admin (SRS 6.12). Thao tác 6.12.3 (thêm phòng) sẽ bổ sung ở PR tiếp theo.
+ * Quản lý phòng chiếu cho Admin (SRS 6.12). Tách khỏi RoomService vì CinemaService đã phụ thuộc
+ * RoomService; service này gọi ngược sang CinemaService nên đặt riêng để tránh vòng phụ thuộc.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -35,6 +42,7 @@ public class RoomAdminService {
     private final RoomRepository roomRepository;
     private final SeatRepository seatRepository;
     private final RoomService roomService;
+    private final CinemaService cinemaService;
 
     /** 6.12.1: phòng đang hoạt động, lọc theo từ khóa (tên hoặc mã phòng) và rạp. */
     public List<RoomListItemResponse> search(String keyword, Long cinemaId) {
@@ -80,6 +88,80 @@ public class RoomAdminService {
         return getSeats(roomId);
     }
 
+    /**
+     * 6.12.3: tạo phòng và toàn bộ ghế thường trong một transaction. Mọi lỗi lưu hoặc thiếu ghế đều
+     * ném BusinessException (RuntimeException) nên toàn bộ thay đổi bị rollback.
+     */
+    @Transactional
+    public RoomListItemResponse create(RoomCreateRequest request) {
+        Cinema cinema = requireActiveCinema(request.rapId());
+        if (roomRepository.existsNameIgnoreCase(cinema.getId(), request.tenPhong())) {
+            throw nameExists();
+        }
+        int rows = request.soHang();
+        int columns = request.soGheMoiHang();
+        try {
+            Room room = saveRoom(cinema, request.tenPhong(), rows, columns);
+            int expected = rows * columns;
+            List<Seat> saved = seatRepository.saveAllAndFlush(buildSeats(room.getId(), rows, columns));
+            if (saved.size() != expected) {
+                throw new BusinessException(ErrorCode.ROOM_CREATE_FAILED);
+            }
+            return toListItem(room, cinema, expected);
+        } catch (BusinessException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            log.error("Không thể tạo phòng chiếu {} cho rạp {}", request.tenPhong(), cinema.getId(), e);
+            throw new BusinessException(ErrorCode.ROOM_CREATE_FAILED);
+        }
+    }
+
+    private Room saveRoom(Cinema cinema, String name, int rows, int columns) {
+        Room room = new Room();
+        room.setCinema(cinema);
+        room.setName(name);
+        room.setRowCount(rows);
+        room.setColumnCount(columns);
+        room.setStatus(AppConstants.STATUS_ACTIVE);
+        try {
+            room = roomRepository.saveAndFlush(room);
+        } catch (DataIntegrityViolationException e) {
+            if (roomRepository.existsNameIgnoreCase(cinema.getId(), name)) {
+                throw nameExists();
+            }
+            throw e;
+        }
+        room.setCode(formatCode(room.getId()));
+        return roomRepository.saveAndFlush(room);
+    }
+
+    private List<Seat> buildSeats(Long roomId, int rows, int columns) {
+        List<Seat> seats = new ArrayList<>(rows * columns);
+        for (int r = 0; r < rows; r++) {
+            String rowName = String.valueOf((char) ('A' + r));
+            for (int c = 1; c <= columns; c++) {
+                Seat seat = new Seat();
+                seat.setRoomId(roomId);
+                seat.setRowName(rowName);
+                seat.setNumber(c);
+                seat.setGridColumn(c);
+                seat.setType(SeatType.THUONG);
+                seat.setStatus(AppConstants.STATUS_ACTIVE);
+                seats.add(seat);
+            }
+        }
+        return seats;
+    }
+
+    private Cinema requireActiveCinema(Long cinemaId) {
+        try {
+            return cinemaService.requireActiveCinema(cinemaId);
+        } catch (BusinessException e) {
+            // CinemaService báo lỗi ở trường cinemaId; API phòng chiếu gọi trường này là rapId.
+            throw new BusinessException(e.getErrorCode(), "rapId", e.getMessage());
+        }
+    }
+
     private Room requireActiveRoom(Long roomId) {
         return roomRepository.findActiveWithActiveCinema(roomId, AppConstants.STATUS_ACTIVE)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ROOM_NOT_FOUND));
@@ -97,6 +179,11 @@ public class RoomAdminService {
 
     private String formatCode(Long id) {
         return "%s%04d".formatted(CODE_PREFIX, id);
+    }
+
+    private BusinessException nameExists() {
+        return new BusinessException(ErrorCode.ROOM_NAME_EXISTS, "tenPhong",
+                ErrorCode.ROOM_NAME_EXISTS.getDefaultMessage());
     }
 
     /** Từ khóa rỗng nghĩa là không lọc; ký tự đặc biệt của LIKE được escape để khớp đúng nghĩa đen. */

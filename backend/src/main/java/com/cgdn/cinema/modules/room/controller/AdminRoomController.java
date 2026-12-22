@@ -1,6 +1,7 @@
 package com.cgdn.cinema.modules.room.controller;
 
 import com.cgdn.cinema.common.response.ApiResponse;
+import com.cgdn.cinema.modules.room.dto.request.RoomCreateRequest;
 import com.cgdn.cinema.modules.room.dto.request.SeatTypeUpdateRequest;
 import com.cgdn.cinema.modules.room.dto.response.RoomListItemResponse;
 import com.cgdn.cinema.modules.room.dto.response.RoomSeatsResponse;
@@ -10,13 +11,16 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Quản lý phòng chiếu cho Admin (SRS 6.12). SecurityConfig đã giới hạn /api/v1/admin/** cho ADMIN. */
@@ -48,5 +52,13 @@ public class AdminRoomController {
     public ApiResponse<RoomSeatsResponse> updateSeats(
             @PathVariable Long id, @Valid @RequestBody SeatTypeUpdateRequest request) {
         return ApiResponse.success(roomAdminService.updateSeatTypes(id, request));
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Thêm phòng chiếu và khởi tạo toàn bộ ghế thường")
+    public ApiResponse<RoomListItemResponse> create(@Valid @RequestBody RoomCreateRequest request) {
+        return ApiResponse.success(
+                HttpStatus.CREATED.value(), "Thêm phòng chiếu thành công", roomAdminService.create(request));
     }
 }
