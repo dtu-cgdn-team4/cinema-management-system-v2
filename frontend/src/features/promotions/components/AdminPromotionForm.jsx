@@ -7,6 +7,19 @@ import {
   MAX_PROMOTION_IMAGE_BYTES,
 } from '../utils/adminPromotionUtils';
 
+function sanitizePromotionPreviewUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+
+  try {
+    const parsed = new URL(trimmed);
+    return ['blob:', 'http:', 'https:'].includes(parsed.protocol) ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
 function FieldLabel({ htmlFor, label, required = false, hint }) {
   return (
     <div className="mb-1.5 flex items-baseline justify-between gap-2">
@@ -42,7 +55,9 @@ export default function AdminPromotionForm({
   onSubmit,
 }) {
   const fileInputRef = useRef(null);
-  const previewSrc = imagePreview || (form.imageUrl && form.imageUrl.trim()) || '';
+  const previewSrc = sanitizePromotionPreviewUrl(
+    imagePreview || (form.imageUrl && form.imageUrl.trim()) || '',
+  );
 
   const handleFileChange = (event) => {
     const file = event.target.files?.[0];
