@@ -41,6 +41,7 @@ public enum ErrorCode {
     SHOWTIME_NOT_FOUND(HttpStatus.NOT_FOUND, "Suất chiếu không tồn tại hoặc đã bắt đầu"),
     ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy phòng chiếu"),
     ROOM_INACTIVE(HttpStatus.BAD_REQUEST, "Phòng chiếu hiện không hoạt động"),
+    ROOM_SEAT_NOT_FOUND(HttpStatus.BAD_REQUEST, "Ghế không thuộc phòng chiếu này."),
     SHOWTIME_CONFLICT(HttpStatus.CONFLICT, "Thời gian chiếu bị trùng với suất chiếu khác trong phòng này"),
     SEAT_QUANTITY_INVALID(HttpStatus.BAD_REQUEST, "Số lượng ghế phải từ 1 đến %d"),
     SEAT_COUNT_MISSING(HttpStatus.BAD_REQUEST, "Bạn chọn thiếu %d ghế"),

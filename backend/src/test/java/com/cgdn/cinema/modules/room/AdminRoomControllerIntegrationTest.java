@@ -7,6 +7,7 @@ import com.cgdn.cinema.infrastructure.storage.PosterStorageService;
 import com.cgdn.cinema.modules.user.entity.User;
 import com.cgdn.cinema.modules.user.repository.UserRepository;
 import com.cgdn.cinema.security.JwtTokenProvider;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.firebase.auth.FirebaseAuth;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -22,10 +24,13 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -57,6 +62,8 @@ class AdminRoomControllerIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+    @Autowired
+    private ObjectMapper objectMapper;
     @Autowired
     private UserRepository userRepository;
     @Autowired
@@ -151,14 +158,144 @@ class AdminRoomControllerIntegrationTest {
                 .andExpect(jsonPath("$.errors.keyword").exists());
     }
 
+    // ---------- 6.12.2 chi tiết ghế ----------
+
     @Test
-    void list_nonAdminGets403_andAnonymousGets401() throws Exception {
+    void seats_getReturnsRoomInfoAndSeatsOrderedByRowThenColumn() throws Exception {
+        Long room = insertRoom(cinemaA, "Phòng 1", 2, 3, 1);
+
+        mockMvc.perform(get(ROOMS + "/" + room + "/seats").header(HttpHeaders.AUTHORIZATION, bearer(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id", is(room.intValue())))
+                .andExpect(jsonPath("$.data.maPhong", is(code(room))))
+                .andExpect(jsonPath("$.data.tenPhong", is("Phòng 1")))
+                .andExpect(jsonPath("$.data.soHang", is(2)))
+                .andExpect(jsonPath("$.data.soCot", is(3)))
+                .andExpect(jsonPath("$.data.seats", hasSize(6)))
+                .andExpect(jsonPath("$.data.seats[0].tenHang", is("A")))
+                .andExpect(jsonPath("$.data.seats[0].soGhe", is(1)))
+                .andExpect(jsonPath("$.data.seats[0].viTriCot", is(1)))
+                .andExpect(jsonPath("$.data.seats[0].loaiGhe", is("THUONG")))
+                .andExpect(jsonPath("$.data.seats[2].soGhe", is(3)))
+                .andExpect(jsonPath("$.data.seats[3].tenHang", is("B")));
+    }
+
+    @Test
+    void seats_getUnknownOrDeletedRoom_returns404() throws Exception {
+        Long deleted = insertRoom(cinemaA, "Phòng xóa", 1, 1, 2);
+        Long inactiveRoom = insertRoom(inactiveCinema, "Phòng rạp ngưng", 1, 1, 1);
+
+        mockMvc.perform(get(ROOMS + "/999999/seats").header(HttpHeaders.AUTHORIZATION, bearer(adminToken)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode", is("ROOM_NOT_FOUND")));
+        mockMvc.perform(get(ROOMS + "/" + deleted + "/seats").header(HttpHeaders.AUTHORIZATION, bearer(adminToken)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get(ROOMS + "/" + inactiveRoom + "/seats").header(HttpHeaders.AUTHORIZATION, bearer(adminToken)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void seats_putUpdatesOnlySelectedSeatsAndReturnsRefreshedRoom() throws Exception {
+        Long room = insertRoom(cinemaA, "Phòng 1", 1, 4, 1);
+        List<Long> ids = seatIds(room);
+
+        putSeats(room, adminToken, seatsBody(Map.of(ids.get(0), "VIP", ids.get(1), "VIP", ids.get(2), "THUONG")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.seats[0].loaiGhe", is("VIP")))
+                .andExpect(jsonPath("$.data.seats[1].loaiGhe", is("VIP")))
+                .andExpect(jsonPath("$.data.seats[2].loaiGhe", is("THUONG")))
+                .andExpect(jsonPath("$.data.seats[3].loaiGhe", is("THUONG")));
+
+        assertThat(jdbc.queryForList("SELECT loai_ghe FROM ghe WHERE phong_chieu_id = ? ORDER BY vi_tri_cot",
+                String.class, room)).containsExactly("VIP", "VIP", "THUONG", "THUONG");
+
+        putSeats(room, adminToken, seatsBody(Map.of(ids.get(0), "THUONG")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.seats[0].loaiGhe", is("THUONG")))
+                .andExpect(jsonPath("$.data.seats[1].loaiGhe", is("VIP")));
+    }
+
+    @Test
+    void seats_putRejectsEmptyDuplicateInvalidTypeAndSeatsOfAnotherRoomWithoutPartialUpdate() throws Exception {
+        Long room = insertRoom(cinemaA, "Phòng 1", 1, 2, 1);
+        Long other = insertRoom(cinemaA, "Phòng 2", 1, 2, 1);
+        List<Long> ids = seatIds(room);
+        Long foreign = seatIds(other).get(0);
+
+        putSeats(room, adminToken, "{\"seats\":[]}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.seats").exists());
+        putSeats(room, adminToken, "{\"seats\":[null]}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors").exists());
+        putSeats(room, adminToken, "{\"seats\":[{\"id\":" + ids.get(0) + ",\"loaiGhe\":\"VIP\"},"
+                + "{\"id\":" + ids.get(0) + ",\"loaiGhe\":\"THUONG\"}]}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.seats").exists());
+        putSeats(room, adminToken, "{\"seats\":[{\"id\":" + ids.get(0) + ",\"loaiGhe\":\"DOI\"}]}")
+                .andExpect(status().isBadRequest());
+        putSeats(room, adminToken, seatsBody(Map.of(ids.get(0), "VIP", foreign, "VIP")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.seats").exists());
+        putSeats(999999L, adminToken, seatsBody(Map.of(ids.get(0), "VIP")))
+                .andExpect(status().isNotFound());
+
+        assertThat(jdbc.queryForList("SELECT loai_ghe FROM ghe WHERE phong_chieu_id IN (?, ?)",
+                String.class, room, other)).containsOnly("THUONG");
+    }
+
+    @Test
+    void seats_putDoesNotModifyLockedPriceInGheSuatChieu() throws Exception {
+        Long room = insertRoom(cinemaA, "Phòng giá chốt", 1, 2, 1);
+        Long seatId = seatIds(room).get(0);
+
+        jdbc.update("INSERT INTO phim (ten_phim, thoi_luong, nhan_tuoi, ngay_khoi_chieu, ngay_ket_thuc, "
+                + "dao_dien, dien_vien, hang_san_xuat, trailer_url, poster_url, noi_dung) "
+                + "VALUES ('Phim test', 120, 'P', '2026-12-01', '2026-12-31', 'Đạo diễn', 'Diễn viên', "
+                + "'Hãng', '', '', 'Nội dung')");
+        Long movieId = jdbc.queryForObject("SELECT id FROM phim WHERE ten_phim = 'Phim test'", Long.class);
+        jdbc.update("INSERT INTO suat_chieu (phim_id, phong_chieu_id, bat_dau, ket_thuc, trang_thai) "
+                + "VALUES (?, ?, '2026-12-23 19:00:00', '2026-12-23 21:15:00', 1)", movieId, room);
+        Long showtimeId = jdbc.queryForObject(
+                "SELECT id FROM suat_chieu WHERE phong_chieu_id = ?", Long.class, room);
+        jdbc.update("INSERT INTO ghe_suat_chieu (suat_chieu_id, ghe_id, gia, trang_thai_ghe) "
+                + "VALUES (?, ?, 50000, 'DA_THANH_TOAN')", showtimeId, seatId);
+
+        putSeats(room, adminToken, seatsBody(Map.of(seatId, "VIP")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.seats[0].loaiGhe", is("VIP")));
+
+        assertThat(jdbc.queryForObject("SELECT loai_ghe FROM ghe WHERE id = ?", String.class, seatId))
+                .isEqualTo("VIP");
+        assertThat(jdbc.queryForObject("SELECT gia FROM ghe_suat_chieu WHERE suat_chieu_id = ? AND ghe_id = ?",
+                Long.class, showtimeId, seatId)).isEqualTo(50000L);
+    }
+
+    @Test
+    void nonAdminGets403_andAnonymousGets401() throws Exception {
+        Long room = insertRoom(cinemaA, "Phòng 1", 1, 1, 1);
         for (String token : List.of(staffToken, customerToken)) {
             mockMvc.perform(get(ROOMS).header(HttpHeaders.AUTHORIZATION, bearer(token)))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.errorCode", is("FORBIDDEN")));
+            mockMvc.perform(get(ROOMS + "/" + room + "/seats").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                    .andExpect(status().isForbidden());
+            putSeats(room, token, seatsBody(Map.of(seatIds(room).get(0), "VIP"))).andExpect(status().isForbidden());
         }
         mockMvc.perform(get(ROOMS)).andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions putSeats(Long roomId, String token, String body) throws Exception {
+        return mockMvc.perform(put(ROOMS + "/" + roomId + "/seats").header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private String seatsBody(Map<Long, String> types) throws Exception {
+        List<Map<String, Object>> items = types.entrySet().stream()
+                .<Map<String, Object>>map(e -> Map.of("id", e.getKey(), "loaiGhe", e.getValue())).toList();
+        return objectMapper.writeValueAsString(Map.of("seats", items));
+    }
+
+    private List<Long> seatIds(Long roomId) {
+        return jdbc.queryForList("SELECT id FROM ghe WHERE phong_chieu_id = ? ORDER BY ten_hang, vi_tri_cot",
+                Long.class, roomId);
     }
 
     private ResultActions search(String keyword) throws Exception {
