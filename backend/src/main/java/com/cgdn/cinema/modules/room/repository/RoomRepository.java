@@ -1,6 +1,7 @@
 package com.cgdn.cinema.modules.room.repository;
 
 import java.util.List;
+import java.util.Optional;
 import com.cgdn.cinema.modules.room.entity.Room;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -18,6 +19,11 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
             WHERE r.status = :status AND c.status = :status
             ORDER BY c.name ASC, r.name ASC""")
     List<Room> findAllActiveWithCinema(@Param("status") int status);
+
+    @Query("""
+            SELECT r FROM Room r JOIN FETCH r.cinema c
+            WHERE r.id = :id AND r.status = :status AND c.status = :status""")
+    Optional<Room> findActiveWithActiveCinema(@Param("id") Long id, @Param("status") int status);
 
     /**
      * Tìm phòng hoạt động của rạp hoạt động. keyword là mẫu LIKE đã viết thường và escape bằng '!'

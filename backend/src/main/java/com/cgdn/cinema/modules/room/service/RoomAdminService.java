@@ -1,12 +1,18 @@
 package com.cgdn.cinema.modules.room.service;
 
 import com.cgdn.cinema.common.constants.AppConstants;
+import com.cgdn.cinema.common.enums.SeatType;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
 import com.cgdn.cinema.modules.cinema.entity.Cinema;
+import com.cgdn.cinema.modules.room.dto.request.SeatTypeUpdateRequest;
 import com.cgdn.cinema.modules.room.dto.response.RoomListItemResponse;
+import com.cgdn.cinema.modules.room.dto.response.RoomSeatsResponse;
 import com.cgdn.cinema.modules.room.entity.Room;
+import com.cgdn.cinema.modules.room.entity.Seat;
 import com.cgdn.cinema.modules.room.repository.RoomRepository;
+import com.cgdn.cinema.modules.room.repository.SeatRepository;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,8 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Quản lý phòng chiếu cho Admin (SRS 6.12). Tách khỏi RoomService để giữ gọn phần quản trị
- * (các thao tác 6.12.2 / 6.12.3 sẽ bổ sung ở các PR tiếp theo).
+ * Quản lý phòng chiếu cho Admin (SRS 6.12). Thao tác 6.12.3 (thêm phòng) sẽ bổ sung ở PR tiếp theo.
  */
 @Service
 @RequiredArgsConstructor
@@ -28,6 +33,7 @@ public class RoomAdminService {
     private static final char LIKE_ESCAPE = '!';
 
     private final RoomRepository roomRepository;
+    private final SeatRepository seatRepository;
     private final RoomService roomService;
 
     /** 6.12.1: phòng đang hoạt động, lọc theo từ khóa (tên hoặc mã phòng) và rạp. */
@@ -37,6 +43,46 @@ public class RoomAdminService {
         return rooms.stream()
                 .map(r -> toListItem(r, r.getCinema(), seatCounts.getOrDefault(r.getId(), 0)))
                 .toList();
+    }
+
+    /** 6.12.2: thông tin phòng và các ghế đang dùng. */
+    public RoomSeatsResponse getSeats(Long roomId) {
+        Room room = requireActiveRoom(roomId);
+        List<RoomSeatsResponse.SeatItem> seats = roomService.getSeats(roomId).stream()
+                .map(s -> new RoomSeatsResponse.SeatItem(
+                        s.getId(), s.getRowName(), s.getNumber(), s.getGridColumn(), s.getType()))
+                .toList();
+        return new RoomSeatsResponse(room.getId(), displayCode(room), room.getName(),
+                room.getRowCount(), room.getColumnCount(), seats);
+    }
+
+    /**
+     * 6.12.2: đổi loại ghế trong một transaction; chỉ đổi cột loai_ghe nên giá đã chốt ở
+     * ghe_suat_chieu.gia của vé/suất chiếu hiện có không bị ảnh hưởng.
+     */
+    @Transactional
+    public RoomSeatsResponse updateSeatTypes(Long roomId, SeatTypeUpdateRequest request) {
+        requireActiveRoom(roomId);
+        Map<Long, SeatType> wanted = new LinkedHashMap<>();
+        for (SeatTypeUpdateRequest.Item item : request.seats()) {
+            if (wanted.put(item.id(), item.loaiGhe()) != null) {
+                throw new BusinessException(ErrorCode.VALIDATION_ERROR, "seats", "Danh sách ghế bị trùng.");
+            }
+        }
+        List<Seat> seats = seatRepository.findByRoomIdAndStatusAndIdIn(
+                roomId, AppConstants.STATUS_ACTIVE, wanted.keySet());
+        if (seats.size() != wanted.size()) {
+            throw new BusinessException(ErrorCode.ROOM_SEAT_NOT_FOUND, "seats",
+                    ErrorCode.ROOM_SEAT_NOT_FOUND.getDefaultMessage());
+        }
+        seats.forEach(s -> s.setType(wanted.get(s.getId())));
+        seatRepository.saveAll(seats);
+        return getSeats(roomId);
+    }
+
+    private Room requireActiveRoom(Long roomId) {
+        return roomRepository.findActiveWithActiveCinema(roomId, AppConstants.STATUS_ACTIVE)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ROOM_NOT_FOUND));
     }
 
     private RoomListItemResponse toListItem(Room room, Cinema cinema, int seatCount) {
