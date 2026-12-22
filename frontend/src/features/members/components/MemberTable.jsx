@@ -2,24 +2,17 @@ import { Eye, LockKeyhole, Pencil, RotateCcw, UnlockKeyhole } from 'lucide-react
 import MemberStatusBadge from './MemberStatusBadge';
 
 function RowActions({ member, onView, onEdit, onLock, onUnlock, onReset }) {
-  if (member.temporarilyLocked) {
-    return (
-      <div className="flex items-center gap-1.5 whitespace-nowrap">
-        <button type="button" onClick={() => onView(member)} className="rounded-md px-2 py-1.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-50">Xem</button>
-        <button type="button" onClick={() => onReset(member)} className="inline-flex items-center gap-1 rounded-md border border-amber-200 px-2 py-1.5 text-[10px] font-semibold text-amber-800 hover:bg-amber-50"><RotateCcw className="h-3 w-3" />Reset MK</button>
-      </div>
-    );
-  }
-
   const adminLocked = member.accountStatus === 2;
   return (
-    <div className="flex items-center gap-1 whitespace-nowrap">
-      <button type="button" onClick={() => onView(member)} aria-label={`Xem ${member.fullName}`} className="rounded-md px-2 py-1.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-50"><Eye className="h-3.5 w-3.5 sm:hidden" /><span className="hidden sm:inline">Xem</span></button>
-      <button type="button" onClick={() => onEdit(member)} aria-label={`Sửa ${member.fullName}`} className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-50"><Pencil className="h-3 w-3 sm:hidden" /><span className="hidden sm:inline">Sửa</span></button>
-      {adminLocked ? (
-        <button type="button" onClick={() => onUnlock(member)} aria-label={`Mở khóa ${member.fullName}`} className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-100"><UnlockKeyhole className="h-3 w-3" /><span className="hidden sm:inline">Mở khóa</span></button>
+    <div className="flex items-center gap-1.5 whitespace-nowrap">
+      <button type="button" onClick={() => onView(member)} aria-label={`Xem ${member.fullName}`} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[10px] font-semibold text-blue-700 hover:bg-blue-50"><Eye className="h-3.5 w-3.5" /><span>Xem</span></button>
+      <button type="button" onClick={() => onEdit(member)} aria-label={`Sửa ${member.fullName}`} className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50"><Pencil className="h-3 w-3" /><span>Sửa</span></button>
+      {member.temporarilyLocked ? (
+        <button type="button" onClick={() => onReset(member)} aria-label={`Đặt lại mật khẩu cho ${member.fullName}`} className="inline-flex h-8 items-center gap-1 rounded-md border border-amber-200 px-2 text-[10px] font-semibold text-amber-800 hover:bg-amber-50"><RotateCcw className="h-3 w-3" /><span>Reset MK</span></button>
+      ) : adminLocked ? (
+        <button type="button" onClick={() => onUnlock(member)} aria-label={`Mở khóa ${member.fullName}`} className="inline-flex h-8 items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 text-[10px] font-semibold text-blue-700 hover:bg-blue-100"><UnlockKeyhole className="h-3 w-3" /><span>Mở khóa</span></button>
       ) : (
-        <button type="button" onClick={() => onLock(member)} aria-label={`Khóa ${member.fullName}`} className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-[#C91E24] hover:bg-red-50"><LockKeyhole className="h-3 w-3" /><span className="hidden sm:inline">Khóa</span></button>
+        <button type="button" onClick={() => onLock(member)} aria-label={`Khóa ${member.fullName}`} className="inline-flex h-8 items-center gap-1 rounded-md border border-red-200 bg-white px-2 text-[10px] font-semibold text-[#C91E24] hover:bg-red-50"><LockKeyhole className="h-3 w-3" /><span>Khóa</span></button>
       )}
     </div>
   );
