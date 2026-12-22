@@ -132,15 +132,40 @@ public class CounterBookingService {
 
         // Không tìm thấy khách hoặc không gửi số điện thoại thì ghi nhận khách vãng lai. Nếu tìm
         // thấy khách đang hoạt động, thông tin nhận vé được lấy từ hồ sơ server thay vì tin client.
-        User customer = findActiveCustomer(request.customerPhone()).orElse(null);
+        Booking booking = createPaidBooking(staff, showtimeId, holds, checkout,
+                request.customerPhone(), request.customerName(), now);
+        Payment payment = new Payment();
+        payment.setBookingId(booking.getId());
+        payment.setUserId(booking.getUserId());
+        payment.setShowtimeId(showtimeId);
+        payment.setPromotionId(checkout.promotionId());
+        payment.setTotalAmount(BigDecimal.valueOf(priced.totalAmount()));
+        payment.setAmount(BigDecimal.valueOf(due));
+        payment.setAmountReceived(BigDecimal.valueOf(request.amountReceived()));
+        payment.setChangeAmount(BigDecimal.valueOf(request.amountReceived() - due));
+        payment.setMethod(PaymentMethod.CASH);
+        payment.setTransactionCode(transactionCode);
+        payment.setStatus(PaymentStatus.THANH_CONG);
+        payment.setTime(now);
+        paymentRepository.saveAndFlush(payment);
+        return new CashSale(booking.getCode(), priced.totalAmount(), priced.discountAmount(), due,
+                request.amountReceived(), request.amountReceived() - due, pdfUrl(booking));
+    }
+
+    /** Called within the caller's transaction after locking and validating the holds. */
+    Booking createPaidBooking(CustomUserDetails staff, Long showtimeId, List<SeatHold> holds,
+            BookingCheckoutService.Checkout checkout, String phone, String name, LocalDateTime now) {
+        BookingCheckoutResponse priced = checkout.summary();
+        long due = priced.payableAmount();
+        User customer = findActiveCustomer(phone).orElse(null);
         Booking booking = new Booking();
         booking.setCode(OnlineBookingService.newBookingCode());
         booking.setUserId(customer == null ? null : customer.getId());
         booking.setShowtimeId(showtimeId);
         booking.setChannel(BookingChannel.TAI_QUAY);
         booking.setStaffId(staff.getId());
-        booking.setRecipientName(customer == null ? request.customerName() : customer.getFullName());
-        booking.setRecipientPhone(customer == null ? blankToNull(request.customerPhone()) : customer.getPhoneNumber());
+        booking.setRecipientName(customer == null ? name : customer.getFullName());
+        booking.setRecipientPhone(customer == null ? blankToNull(phone) : customer.getPhoneNumber());
         booking.setRecipientEmail(customer == null ? null : customer.getEmail());
         booking.setPromotionId(checkout.promotionId());
         booking.setTotalAmount(BigDecimal.valueOf(priced.totalAmount()));
@@ -157,23 +182,7 @@ public class CounterBookingService {
             hold.setBookingId(booking.getId());
             hold.setExpiresAt(null);
         }
-        Payment payment = new Payment();
-        payment.setBookingId(booking.getId());
-        payment.setUserId(customer == null ? null : customer.getId());
-        payment.setShowtimeId(showtimeId);
-        payment.setPromotionId(checkout.promotionId());
-        payment.setTotalAmount(BigDecimal.valueOf(priced.totalAmount()));
-        payment.setAmount(BigDecimal.valueOf(due));
-        payment.setAmountReceived(BigDecimal.valueOf(request.amountReceived()));
-        payment.setChangeAmount(BigDecimal.valueOf(request.amountReceived() - due));
-        payment.setMethod(PaymentMethod.CASH);
-        payment.setTransactionCode(transactionCode);
-        payment.setStatus(PaymentStatus.THANH_CONG);
-        payment.setTime(now);
-        paymentRepository.saveAndFlush(payment);
-        return new CashSale(booking.getCode(), priced.totalAmount(), priced.discountAmount(), due,
-                request.amountReceived(), request.amountReceived() - due,
-                pdfUrl(booking));
+        return booking;
     }
 
     private CashSale replay(Payment payment) {
@@ -198,7 +207,7 @@ public class CounterBookingService {
         return "/api/v1/staff/bookings/" + booking.getCode() + "/pdf";
     }
 
-    private ShowtimeResponse requireShowtimeAtStaffCinema(CustomUserDetails staff, Long showtimeId) {
+    ShowtimeResponse requireShowtimeAtStaffCinema(CustomUserDetails staff, Long showtimeId) {
         Long cinemaId = requireStaff(staff);
         ShowtimeResponse showtime = showtimeService.getUpcomingShowtime(showtimeId);
         if (!cinemaId.equals(showtime.cinemaId())) {
@@ -207,7 +216,7 @@ public class CounterBookingService {
         return showtime;
     }
 
-    private Long requireStaff(CustomUserDetails staff) {
+    Long requireStaff(CustomUserDetails staff) {
         if (staff == null || staff.getRole() != Role.NHAN_VIEN || staff.getCinemaId() == null) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
