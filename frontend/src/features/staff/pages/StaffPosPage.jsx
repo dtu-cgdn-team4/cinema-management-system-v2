@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { errorMessage } from '@/services/apiClient';
 import { formatDate, formatTime, formatVnd } from '@/utils/format';
-import { getStaffPosCinemas, getStaffPosMovies, getStaffPosSeatMap, getStaffPosShowtimes } from '../api/staffPosApi';
-import { isStaffMockEnabled } from '../api/staffMockMode';
+import { getStaffPosMovies, getStaffPosSeatMap, getStaffPosShowtimes, holdCounterSeats, checkoutCounter } from '../api/staffPosApi';
+import { fetchStaffBookingPdfBlob, extractStaffErrorMessage } from '../api/staffBookingApi';
+import { holdAndCheckout } from '../utils/counterPayment';
 import SeatMap from '@/features/booking/components/SeatMap';
 import StaffTopbar from '../components/StaffTopbar';
 import StaffSidebar from '../components/StaffSidebar';
@@ -20,12 +21,17 @@ const STEPS = ['1. Chọn suất', '2. Chọn ghế', '3. Thanh toán', '4. Thà
 export default function StaffPosPage() {
   const [date, setDate] = useState(todayKey);
   const [query, setQuery] = useState('');
-  const [cinema, setCinema] = useState(null);
+  const [checkout, setCheckout] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const seatRequest = useRef(0);
+  const heldShowtime = useRef(null);
   const [movies, setMovies] = useState([]);
   const [schedule, setSchedule] = useState([]);
   const [activeShowtime, setActiveShowtime] = useState(null);
   const [seatMap, setSeatMap] = useState(null);
   const [selected, setSelected] = useState([]);
+  const [heldIds, setHeldIds] = useState(new Set());
   const [step, setStep] = useState(1);
   const [completedBooking, setCompletedBooking] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -34,42 +40,59 @@ export default function StaffPosPage() {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([getStaffPosCinemas(), getStaffPosMovies()])
-      .then(([cinemas, list]) => {
-        if (!alive) return;
-        setCinema(cinemas[0] ?? null);
-        setMovies(list);
-      })
+    getStaffPosMovies()
+      .then((list) => { if (alive) setMovies(list); })
       .catch((err) => alive && setError(errorMessage(err)))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
   }, []);
 
   useEffect(() => {
-    if (!cinema) return undefined;
+    if (!movies.length) return undefined;
     let alive = true;
     Promise.all(movies.filter((movie) => !movie.releaseDate || movie.releaseDate <= date)
-      .map((movie) => getStaffPosShowtimes(movie.id, { cinemaId: cinema.id, date }).then((showtimes) => ({ movie, showtimes }))))
+      .map((movie) => getStaffPosShowtimes(movie.id, { date }).then((showtimes) => ({ movie, showtimes }))))
       .then((rows) => { if (alive) setSchedule(rows.filter((row) => row.showtimes.length)); })
       .catch((err) => alive && setError(errorMessage(err)))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [cinema, date, movies]);
+  }, [date, movies]);
 
   const filtered = useMemo(() => schedule.filter(({ movie }) => movie.title.toLowerCase().includes(query.trim().toLowerCase())), [schedule, query]);
   const selectedIds = useMemo(() => new Set(selected.map((seat) => seat.id)), [selected]);
-  const openSeats = async (movie, showtime) => {
-    setActiveShowtime({ movie, showtime });
-    setStep(2);
+  const loadSeats = async (id) => {
+    const request = ++seatRequest.current;
     setSeatMap(null);
     setSelected([]);
+    setHeldIds(new Set());
     setSeatLoading(true);
     setError('');
-    try { setSeatMap(await getStaffPosSeatMap(showtime.id)); }
-    catch (err) { setError(errorMessage(err)); }
-    finally { setSeatLoading(false); }
+    try {
+      const map = await getStaffPosSeatMap(id);
+      if (request !== seatRequest.current) return;
+      setSeatMap(map);
+      try {
+        if (heldShowtime.current !== id) return;
+        const current = await checkoutCounter(id);
+        if (request !== seatRequest.current) return;
+        const ids = new Set(current.seats.map((seat) => seat.seatId));
+        setHeldIds(ids);
+        setSelected(map.rows.flatMap((row) => row.seats).filter((seat) => ids.has(seat.id)));
+      } catch (err) {
+        if (request === seatRequest.current && (!err.response || err.response.status >= 500)) setError(errorMessage(err));
+      }
+    } catch (err) {
+      if (request === seatRequest.current) setError(errorMessage(err));
+    } finally {
+      if (request === seatRequest.current) setSeatLoading(false);
+    }
   };
-  const toggleSeat = (seat) => setSelected((current) => current.some((item) => item.id === seat.id)
+  const openSeats = (movie, showtime) => {
+    setActiveShowtime({ movie, showtime });
+    setStep(2);
+    loadSeats(showtime.id);
+  };
+  const toggleSeat = (seat) => !lock.current && setSelected((current) => current.some((item) => item.id === seat.id)
     ? current.filter((item) => item.id !== seat.id)
     : current.length < (seatMap?.maxSeats ?? 8) ? [...current, seat] : current);
   const showtime = activeShowtime?.showtime;
@@ -79,6 +102,47 @@ export default function StaffPosPage() {
     ? ['Điểm bán vé', 'Bán vé tại quầy']
     : ['Điểm bán vé', step === 2 ? 'Chọn ghế' : step === 3 ? 'Thanh toán tại quầy' : 'Thành công'];
 
+  const continueCheckout = async () => {
+    if (lock.current || !selected.length) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const summary = await holdAndCheckout({ hold: async (id, seats) => {
+        const result = await holdCounterSeats(id, seats);
+        heldShowtime.current = id;
+        return result;
+      }, checkout: checkoutCounter }, showtime.id, selected);
+      setCheckout(summary);
+      setHeldIds(new Set(summary.seats.map((seat) => seat.seatId)));
+      setStep(3);
+    } catch (err) {
+      setError(err.message === "Danh sách ghế giữ đã thay đổi. Vui lòng chọn lại ghế." ? err.message : errorMessage(err));
+      try { setSeatMap(await getStaffPosSeatMap(showtime.id)); } catch { /* preserve original error */ }
+      setSelected([]);
+      setHeldIds(new Set());
+    } finally { lock.current = false; setBusy(false); }
+  };
+  const backToSeats = () => {
+    setStep(2);
+    loadSeats(showtime.id);
+  };
+  const printTicket = async () => {
+    if (lock.current) return;
+    lock.current = true;
+    setError('');
+    try {
+      const blob = await fetchStaffBookingPdfBlob(completedBooking.bookingCode);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = completedBooking.bookingCode + '.pdf';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) { setError(await extractStaffErrorMessage(err)); }
+    finally { lock.current = false; }
+  };
+
   const startNewSale = () => {
     setDate(todayKey());
     setQuery('');
@@ -86,6 +150,8 @@ export default function StaffPosPage() {
     setSeatMap(null);
     setSelected([]);
     setCompletedBooking(null);
+    setCheckout(null);
+    setHeldIds(new Set());
     setError('');
     setStep(1);
   };
@@ -96,7 +162,6 @@ export default function StaffPosPage() {
       <main className="min-w-0 flex-1">
         <StaffTopbar breadcrumbs={breadcrumbs} />
         <div className="px-5 py-6 sm:px-8">
-          {isStaffMockEnabled() && <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">Đang dùng dữ liệu mẫu nhân viên. Thao tác chỉ lưu trong trình duyệt.</div>}
           <h1 className="text-2xl font-bold">{step === 1 ? 'Bán vé tại quầy' : step === 2 ? 'Chọn ghế' : step === 3 ? 'Thanh toán tại quầy' : 'Thanh toán thành công'}</h1>
           <p className="mt-2 text-xs text-[#667085]">{step === 1 ? 'Chọn phim và suất chiếu còn ghế trống.' : step === 2 ? `${movie?.title || ''} · ${showtime ? formatTime(showtime.startTime) : ''} · ${showtime?.room?.name || showtime?.roomName || ''}` : step === 3 ? 'Kiểm tra thông tin vé và xác nhận số tiền thực nhận.' : 'Giao dịch tại quầy đã được xác nhận thành công.'}</p>
           <div className="mt-5 grid max-w-[790px] grid-cols-2 gap-2 sm:grid-cols-4">
@@ -120,27 +185,29 @@ export default function StaffPosPage() {
 
           {step === 2 && <div className="mt-5 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
             <section className="rounded-xl border border-[#e4e7ec] bg-white p-4 sm:p-6">
-              <button type="button" onClick={() => setStep(1)} className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-[#667085] hover:text-[#202631]"><ArrowLeft size={14} /> Quay lại chọn suất chiếu</button>
+              <button type="button" disabled={busy} onClick={() => { seatRequest.current += 1; setStep(1); }} className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-[#667085] hover:text-[#202631]"><ArrowLeft size={14} /> Quay lại chọn suất chiếu</button>
               <h2 className="text-base font-semibold">Sơ đồ ghế · {movie?.title}</h2>
               <p className="mt-1 text-xs text-[#667085]">{showtime && formatTime(showtime.startTime)} · {showtime?.room?.name || showtime?.roomName || 'Phòng chiếu'} · Chọn tối đa {seatMap?.maxSeats ?? 8} ghế</p>
-              {seatLoading ? <div className="p-10 text-center text-sm text-[#667085]">Đang tải sơ đồ ghế...</div> : error ? <p role="alert" className="p-8 text-center text-sm text-red-600">{error}</p> : seatMap && <div className="mt-5"><SeatMap rows={seatMap.rows} isTaken={(seat) => seat.status === 'TAKEN'} selectedIds={selectedIds} onToggle={toggleSeat} /><div className="mt-4 flex flex-wrap justify-center gap-5 rounded-lg bg-[#f5f6f8] p-3 text-[11px] text-[#667085]"><span>Ghế trống</span><span className="text-red-600">Đang chọn</span><span className="text-slate-500">Đã bán</span></div><div className="mt-4 flex justify-end"><button type="button" disabled={!selected.length} onClick={() => setStep(3)} className="rounded-[10px] bg-[#ea384d] px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Tiếp tục thanh toán</button></div></div>}
+              {error && <p role="alert" className="p-3 text-sm text-red-600">{error}</p>}
+              {seatLoading ? <div className="p-10 text-center text-sm text-[#667085]">Đang tải sơ đồ ghế...</div> : seatMap && <div className="mt-5"><SeatMap rows={seatMap.rows} isTaken={(seat) => seat.status === 'TAKEN' && !heldIds.has(seat.id)} selectedIds={selectedIds} onToggle={toggleSeat} /><div className="mt-4 flex flex-wrap justify-center gap-5 rounded-lg bg-[#f5f6f8] p-3 text-[11px] text-[#667085]"><span>Ghế trống</span><span className="text-red-600">Đang chọn</span><span className="text-slate-500">Đã bán</span></div><div className="mt-4 flex justify-end"><button type="button" disabled={!selected.length || busy} onClick={continueCheckout} className="rounded-[10px] bg-[#ea384d] px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Tiếp tục thanh toán</button></div></div>}
             </section>
             <aside className="rounded-xl border border-[#e4e7ec] bg-white p-4"><h2 className="text-sm font-semibold">Đơn bán tại quầy</h2><div className="mt-3 rounded-lg bg-[#f5f6f8] p-3"><p className="text-xs font-semibold">{movie?.title}</p><p className="mt-1 text-[11px] text-[#667085]">{formatDate(new Date(`${date}T12:00:00`))} · {showtime && formatTime(showtime.startTime)} · {showtime?.room?.name || showtime?.roomName || 'Phòng chiếu'}</p></div><div className="mt-3 space-y-2 text-xs"><p className="flex justify-between gap-2"><span className="text-[#667085]">Ghế đã chọn</span><b className="text-right text-[#ea384d]">{selected.length ? selected.map((seat) => seat.label).join(', ') : 'Chưa chọn'}</b></p><p className="flex justify-between"><span className="text-[#667085]">Số lượng</span><b>{selected.length} vé</b></p><p className="flex justify-between"><span className="text-[#667085]">Tạm tính</span><b>{formatVnd(subtotal)}</b></p></div></aside>
           </div>}
 
-          {step === 3 && <StaffCounterPayment movie={movie} showtime={showtime} date={date} seats={selected} onBack={() => setStep(2)} onComplete={(booking) => { setCompletedBooking(booking); setStep(4); }} />}
+          {step === 3 && <StaffCounterPayment movie={movie} showtime={showtime} date={date} seats={selected} checkout={checkout} onBack={backToSeats} onComplete={(booking) => { heldShowtime.current = null; setCompletedBooking(booking); setStep(4); }} />}
 
           {step === 4 && <>
+            {error && <p role="alert" className="text-red-600">{error}</p>}
             <section className="mt-4 rounded-xl border border-[#e4e7ec] bg-white px-5 py-6 text-center sm:px-8 sm:py-7">
               <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600"><CheckCircle2 size={28} /></div>
               <h2 className="mt-3 text-lg font-bold text-emerald-600">Thanh toán thành công</h2>
               <p className="mt-1 text-sm text-[#667085]">Giao dịch đã hoàn tất. Bạn có thể in vé cho khách hoặc tạo giao dịch mới.</p>
-              <p className="mt-2 text-2xl font-bold">{formatVnd(completedBooking?.totalAmount || 0)}</p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2"><button type="button" onClick={() => window.print()} className="rounded-lg bg-[#ea384d] px-7 py-2.5 text-sm font-semibold text-white hover:bg-red-600">In vé</button><button type="button" onClick={startNewSale} className="rounded-lg bg-[#eef0f3] px-6 py-2.5 text-sm font-semibold text-[#202631] hover:bg-slate-200">Tạo giao dịch mới</button></div>
+              <p className="mt-2 text-2xl font-bold">{formatVnd(completedBooking?.amountDue ?? completedBooking?.totalAmount ?? 0)}</p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2"><button type="button" disabled={!completedBooking?.bookingCode} onClick={printTicket} className="rounded-lg bg-[#ea384d] px-7 py-2.5 text-sm font-semibold text-white hover:bg-red-600">Tải vé PDF</button><button type="button" onClick={startNewSale} className="rounded-lg bg-[#eef0f3] px-6 py-2.5 text-sm font-semibold text-[#202631] hover:bg-slate-200">Tạo giao dịch mới</button></div>
             </section>
             <div className="mt-3 grid gap-3 lg:grid-cols-2">
-              <section className="rounded-xl border border-[#e4e7ec] bg-white p-4"><h2 className="text-xs font-bold">Thông tin vé đã xuất</h2><hr className="my-2.5 border-[#e4e7ec]" /><div className="space-y-2.5 text-[11px]"><p className="flex justify-between gap-3"><span className="text-[#667085]">Mã vé / Mã đơn</span><b className="text-[#ea384d]">{completedBooking?.bookingCode}</b></p><p className="flex justify-between gap-3"><span className="text-[#667085]">Tên phim</span><b className="text-right">{completedBooking?.movie?.title}</b></p><p className="flex justify-between gap-3"><span className="text-[#667085]">Suất chiếu</span><b className="text-right">{completedBooking?.showtime?.startsAt ? `${formatDate(completedBooking.showtime.startsAt)} · ${formatTime(completedBooking.showtime.startsAt)} · ${completedBooking.showtime.roomName}` : '—'}</b></p><p className="flex justify-between gap-3"><span className="text-[#667085]">Ghế đã chọn</span><b className="text-right">{completedBooking?.seats?.map((seat) => seat.seatCode).join(', ')} ({completedBooking?.seats?.length || 0} vé)</b></p></div></section>
-              <section className="rounded-xl border border-[#e4e7ec] bg-white p-4"><h2 className="text-xs font-bold">Chi tiết thanh toán {completedBooking?.paymentMethod === 'TRANSFER' ? 'chuyển khoản' : 'tiền mặt'}</h2><hr className="my-2.5 border-[#e4e7ec]" /><div className="space-y-2.5 text-[11px]"><p className="flex justify-between gap-3"><span className="text-[#667085]">Phương thức</span><b>{completedBooking?.paymentMethod === 'TRANSFER' ? 'Chuyển khoản VietQR' : 'Tiền mặt tại quầy'}</b></p><p className="flex justify-between gap-3"><span className="text-[#667085]">Tổng tiền vé</span><b>{formatVnd(completedBooking?.totalAmount || 0)}</b></p>{completedBooking?.paymentMethod !== 'TRANSFER' && <><p className="flex justify-between gap-3"><span className="text-[#667085]">Tiền khách đưa</span><b>{formatVnd(completedBooking?.amountPaid || 0)}</b></p><p className="flex justify-between gap-3"><span className="text-[#667085]">Tiền thối lại</span><b className="text-emerald-600">{formatVnd(Math.max(0, (completedBooking?.amountPaid || 0) - (completedBooking?.totalAmount || 0)))}</b></p></>}</div></section>
+              <section className="rounded-xl border border-[#e4e7ec] bg-white p-4"><h2 className="text-xs font-bold">Thông tin vé đã xuất</h2><hr className="my-2.5 border-[#e4e7ec]" /><div className="space-y-2.5 text-[11px]"><p className="flex justify-between gap-3"><span className="text-[#667085]">Mã vé / Mã đơn</span><b className="text-[#ea384d]">{completedBooking?.bookingCode}</b></p><p className="flex justify-between gap-3"><span className="text-[#667085]">Tên phim</span><b className="text-right">{movie?.title}</b></p><p className="flex justify-between gap-3"><span className="text-[#667085]">Suất chiếu</span><b className="text-right">{showtime ? `${formatDate(new Date(date + 'T12:00:00'))} · ${formatTime(showtime.startTime)} · ${showtime.room?.name || showtime.roomName || ''}` : '—'}</b></p><p className="flex justify-between gap-3"><span className="text-[#667085]">Ghế đã chọn</span><b className="text-right">{selected.map((seat) => seat.label).join(', ')} ({selected.length} vé)</b></p></div></section>
+              <section className="rounded-xl border border-[#e4e7ec] bg-white p-4"><h2 className="text-xs font-bold">Chi tiết thanh toán {completedBooking?.paymentMethod === 'TRANSFER' ? 'chuyển khoản' : 'tiền mặt'}</h2><hr className="my-2.5 border-[#e4e7ec]" /><div className="space-y-2.5 text-[11px]"><p className="flex justify-between gap-3"><span className="text-[#667085]">Phương thức</span><b>{completedBooking?.paymentMethod === 'TRANSFER' ? 'Chuyển khoản VietQR' : 'Tiền mặt tại quầy'}</b></p><p className="flex justify-between gap-3"><span className="text-[#667085]">Số tiền thanh toán</span><b>{formatVnd(completedBooking?.amountDue ?? completedBooking?.totalAmount ?? 0)}</b></p>{completedBooking?.paymentMethod !== 'TRANSFER' && <><p className="flex justify-between gap-3"><span className="text-[#667085]">Tiền khách đưa</span><b>{formatVnd(completedBooking?.amountPaid || 0)}</b></p><p className="flex justify-between gap-3"><span className="text-[#667085]">Tiền thối lại</span><b className="text-emerald-600">{formatVnd(completedBooking?.changeAmount || 0)}</b></p></>}</div></section>
             </div>
           </>}
         </div>

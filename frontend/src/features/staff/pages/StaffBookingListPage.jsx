@@ -6,7 +6,6 @@ import { canPerformCounterActions, isAdminRole } from '../utils/staffBookingForm
 import BookingManagementWorkspace from '../components/BookingManagementWorkspace';
 import StaffTopbar from '../components/StaffTopbar';
 import StaffSidebar from '../components/StaffSidebar';
-import { isStaffMockEnabled } from '../api/staffMockMode';
 
 /**
  * Trang Quản lý đặt vé cho Nhân viên quầy vé (Mục 6.10.1.1 & 6.10.1.2).
@@ -43,7 +42,6 @@ export default function StaffBookingListPage() {
 
         {/* Nội dung danh sách đặt vé */}
         <main className="flex-1 px-8 py-6">
-          {isStaffMockEnabled() && <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">Đang dùng dữ liệu mẫu nhân viên. Các cập nhật chỉ lưu trong trình duyệt.</p>}
           <BookingManagementWorkspace
             bookingsState={bookingsState}
             isAdmin={isAdmin}

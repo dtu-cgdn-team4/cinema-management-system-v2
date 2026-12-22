@@ -6,7 +6,7 @@
  */
 import { useEffect } from 'react';
 import { formatDate } from '../../../utils/format';
-import { MOVIE_STATUS_META } from '../api/mockMoviesData';
+import { MOVIE_STATUS_META } from '../api/movieMetadata';
 
 export default function SoftDeleteMovieModal({
   movie,
