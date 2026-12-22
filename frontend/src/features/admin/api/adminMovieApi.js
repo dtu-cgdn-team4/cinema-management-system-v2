@@ -1,18 +1,10 @@
 /**
  * Tên tệp: API quản lý phim dành cho quản trị viên (adminMovieApi.js)
  * Chức năng: Kết nối trực tiếp REST API Spring Boot (GET /api/admin/movies,
- * DELETE /api/admin/movies/{id}, GET /api/v1/movies/genres), đồng thời giữ nhánh mock
- * khi bật VITE_USE_MOCK_API=true phục vụ kiểm thử đơn vị.
+ * DELETE /api/admin/movies/{id}, GET /api/v1/movies/genres).
  */
 import { formatDate, fromDateKey, toDateKey } from '../../../utils/format.js';
-import { INITIAL_MOCK_MOVIES, MOCK_GENRES, MOVIE_STATUS } from './mockMoviesData.js';
-
-const STORAGE_KEY = 'galaxy_admin_movies_mock_v3';
-
-// Mặc định gọi Backend thật; chỉ dùng Mock khi bật tường minh VITE_USE_MOCK_API=true
-const isMockEnabled = () =>
-  import.meta.env?.VITE_USE_MOCK_API === 'true' ||
-  globalThis.process?.env?.VITE_USE_MOCK_API === 'true';
+import { MOVIE_STATUS } from './movieMetadata.js';
 
 let cachedAdminClient = null;
 let cachedApiModule = null;
@@ -98,27 +90,6 @@ export function mapBackendMovieToUi(item) {
   };
 }
 
-function loadMoviesFromStorage() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_MOCK_MOVIES));
-      return [...INITIAL_MOCK_MOVIES];
-    }
-    return JSON.parse(raw);
-  } catch {
-    return [...INITIAL_MOCK_MOVIES];
-  }
-}
-
-function saveMoviesToStorage(movies) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(movies));
-  } catch {
-    // Bỏ qua nếu môi trường chạy không hỗ trợ lưu localStorage
-  }
-}
-
 /**
  * Hàm chuẩn hóa chuỗi tiếng Việt: Bỏ dấu, chuyển chữ thường để tìm kiếm gần đúng chính xác.
  */
@@ -135,9 +106,6 @@ export function normalizeText(value = '') {
  * Lấy danh sách thể loại phim từ API: GET /api/v1/movies/genres để nạp vào dropdown lọc.
  */
 export async function fetchAdminGenres() {
-  if (isMockEnabled()) {
-    return MOCK_GENRES;
-  }
   const { default: apiClient } = await getApiModule();
   const list = await apiClient.get('/movies/genres');
   return Array.isArray(list) ? list : [];
@@ -156,7 +124,6 @@ export async function fetchAdminMovies({
   page = 1,
   size = 6,
 } = {}) {
-  if (!isMockEnabled()) {
     const adminClient = await getAdminHttpClient();
     const baseFilterParams = {};
     if (keyword && keyword.trim()) {
@@ -211,51 +178,6 @@ export async function fetchAdminMovies({
       totalPages: Math.max(1, mainPage?.totalPages ?? 1),
       summaryCounts,
     };
-  }
-
-  // Nhánh Mock phục vụ kiểm thử đơn vị khi chạy npm test
-  const allMovies = loadMoviesFromStorage();
-  const normalizedQuery = normalizeText(keyword);
-  const selectedGenreObj =
-    genreId && genreId !== 'ALL'
-      ? MOCK_GENRES.find((g) => String(g.id) === String(genreId) || g.name === genreId)
-      : null;
-
-  const baseFiltered = allMovies.filter((movie) => {
-    const matchesKeyword =
-      !normalizedQuery ||
-      normalizeText(movie.title).includes(normalizedQuery) ||
-      normalizeText(movie.code).includes(normalizedQuery);
-    const matchesGenre =
-      !selectedGenreObj || movie.genres.includes(selectedGenreObj.name);
-    return matchesKeyword && matchesGenre;
-  });
-
-  const summaryCounts = {
-    ALL: baseFiltered.length,
-    [MOVIE_STATUS.DANG_CHIEU]: baseFiltered.filter((m) => m.status === MOVIE_STATUS.DANG_CHIEU).length,
-    [MOVIE_STATUS.SAP_CHIEU]: baseFiltered.filter((m) => m.status === MOVIE_STATUS.SAP_CHIEU).length,
-    [MOVIE_STATUS.NGUNG_CHIEU]: baseFiltered.filter((m) => m.status === MOVIE_STATUS.NGUNG_CHIEU).length,
-  };
-
-  const filtered =
-    status && status !== 'ALL'
-      ? baseFiltered.filter((m) => m.status === status)
-      : baseFiltered;
-
-  const totalElements = filtered.length;
-  const totalPages = Math.max(1, Math.ceil(totalElements / size));
-  const safePage = Math.min(Math.max(1, page), totalPages);
-  const startIndex = (safePage - 1) * size;
-
-  return {
-    items: filtered.slice(startIndex, startIndex + size),
-    page: safePage,
-    size,
-    totalElements,
-    totalPages,
-    summaryCounts,
-  };
 }
 
 /**
@@ -264,32 +186,8 @@ export async function fetchAdminMovies({
  * tuyệt đối không dùng lệnh DELETE vật lý để bảo toàn lịch sử đặt vé và dữ liệu tài chính.
  */
 export async function softDeleteAdminMovie(movieId) {
-  if (!isMockEnabled()) {
-    const adminClient = await getAdminHttpClient();
-    return adminClient.delete(`/api/admin/movies/${movieId}`);
-  }
-
-  const allMovies = loadMoviesFromStorage();
-  const targetIndex = allMovies.findIndex((m) => m.id === Number(movieId));
-  if (targetIndex === -1) {
-    throw new Error('Không tìm thấy bộ phim cần ngừng phát hành.');
-  }
-
-  const updatedMovie = {
-    ...allMovies[targetIndex],
-    status: MOVIE_STATUS.NGUNG_CHIEU,
-  };
-  allMovies[targetIndex] = updatedMovie;
-  saveMoviesToStorage(allMovies);
-  return updatedMovie;
-}
-
-/**
- * Đặt lại dữ liệu giả lập về trạng thái ban đầu (dùng trong teardown của test unit).
- */
-export async function resetAdminMoviesMock() {
-  saveMoviesToStorage(INITIAL_MOCK_MOVIES);
-  return [...INITIAL_MOCK_MOVIES];
+  const adminClient = await getAdminHttpClient();
+  return adminClient.delete(`/api/admin/movies/${movieId}`);
 }
 
 // ============================================================================
@@ -436,27 +334,10 @@ export async function downloadMovieReportExcel(params) {
   });
 }
 
-const MOCK_ADMIN_CINEMAS = [
-  { id: 1, name: 'Galaxy Landmark 81', city: 'TP. Hồ Chí Minh' },
-  { id: 2, name: 'Galaxy Nguyễn Du', city: 'TP. Hồ Chí Minh' },
-  { id: 3, name: 'Galaxy Đà Nẵng Center', city: 'Đà Nẵng' },
-  { id: 4, name: 'Galaxy Quang Trung', city: 'TP. Hồ Chí Minh' },
-];
-
-const MOCK_ADMIN_ROOMS = [
-  { id: 1, tenPhong: 'Cinema 01 (2D Standard)', rapId: 1, tenRap: 'Galaxy Landmark 81', thanhPho: 'TP. Hồ Chí Minh' },
-  { id: 2, tenPhong: 'Cinema 02 (VIP Premiere)', rapId: 1, tenRap: 'Galaxy Landmark 81', thanhPho: 'TP. Hồ Chí Minh' },
-  { id: 3, tenPhong: 'Cinema 01', rapId: 2, tenRap: 'Galaxy Nguyễn Du', thanhPho: 'TP. Hồ Chí Minh' },
-  { id: 4, tenPhong: 'Cinema 01 (2D Dragon)', rapId: 3, tenRap: 'Galaxy Đà Nẵng Center', thanhPho: 'Đà Nẵng' },
-];
-
 /**
  * Lấy danh sách rạp chiếu đang hoạt động kèm khu vực (thành phố): GET /api/v1/cinemas.
  */
 export async function fetchAdminCinemas() {
-  if (isMockEnabled()) {
-    return MOCK_ADMIN_CINEMAS;
-  }
   const { default: apiClient } = await getApiModule();
   const list = await apiClient.get('/cinemas');
   return Array.isArray(list) ? list : [];
@@ -466,9 +347,6 @@ export async function fetchAdminCinemas() {
  * Lấy danh sách phòng chiếu đang hoạt động từ API: GET /api/admin/movies/rooms.
  */
 export async function fetchAdminRooms() {
-  if (isMockEnabled()) {
-    return MOCK_ADMIN_ROOMS;
-  }
   const adminClient = await getAdminHttpClient();
   const list = await adminClient.get('/api/admin/movies/rooms');
   return Array.isArray(list) ? list : [];
@@ -479,7 +357,7 @@ export async function fetchAdminRooms() {
  * GET /api/admin/movies/rooms/{roomId}/showtimes?fromDate=&toDate=.
  */
 export async function fetchRoomShowtimes(roomId, { fromDate, toDate } = {}) {
-  if (!roomId || isMockEnabled()) {
+  if (!roomId) {
     return [];
   }
   const adminClient = await getAdminHttpClient();
@@ -495,30 +373,6 @@ export async function fetchRoomShowtimes(roomId, { fromDate, toDate } = {}) {
  * POST /api/admin/movies (multipart/form-data).
  */
 export async function createAdminMovie(formData) {
-  if (isMockEnabled()) {
-    const allMovies = loadMoviesFromStorage();
-    const nextId = allMovies.reduce((max, m) => Math.max(max, Number(m.id) || 0), 0) + 1;
-    const created = {
-      id: nextId,
-      code: `PH${String(nextId).padStart(3, '0')}`,
-      title: String(formData.get('tenPhim') || ''),
-      posterUrl: String(formData.get('posterUrl') || ''),
-      genres: [],
-      duration: Number(formData.get('thoiLuong') || 0),
-      ageRating: String(formData.get('nhanTuoi') || 'P'),
-      releaseDate: String(formData.get('ngayKhoiChieu') || ''),
-      endDate: String(formData.get('ngayKetThuc') || ''),
-      formats: [String(formData.get('phienBan') || '2D')],
-      totalShowtimes:
-        formData.getAll('lichChieu').length ||
-        Array.from(formData.entries()).filter(([k]) => k.endsWith('.lichChieu')).length,
-      status: MOVIE_STATUS.SAP_CHIEU,
-      rawStatus: 1,
-    };
-    saveMoviesToStorage([created, ...allMovies]);
-    return created;
-  }
-
   const adminClient = await getAdminHttpClient();
   return adminClient.post('/api/admin/movies', formData);
 }
@@ -528,32 +382,6 @@ export async function createAdminMovie(formData) {
  * GET /api/admin/movies/{id}.
  */
 export async function fetchAdminMovieDetail(movieId) {
-  if (isMockEnabled()) {
-    const allMovies = loadMoviesFromStorage();
-    const found = allMovies.find((m) => String(m.id) === String(movieId));
-    if (!found) {
-      throw new Error('Không tìm thấy bộ phim cần chỉnh sửa.');
-    }
-    return {
-      id: found.id,
-      tenPhim: found.title,
-      posterUrl: found.posterUrl,
-      trailerUrl: found.trailerUrl || '',
-      daoDien: found.director || '',
-      dienVien: found.actors || '',
-      hangSanXuat: found.studio || '',
-      noiDung: found.noi_dung || '',
-      theLoaiIds: [],
-      theLoai: found.genres || [],
-      thoiLuong: found.duration || 120,
-      nhanTuoi: found.ageRating || 'P',
-      ngayKhoiChieu: found.releaseDate || '',
-      ngayKetThuc: found.endDate || '',
-      dinhDang: '2D',
-      lichChieuTheoPhong: [],
-      trangThai: found.rawStatus ?? 1,
-    };
-  }
   const adminClient = await getAdminHttpClient();
   return adminClient.get(`/api/admin/movies/${movieId}`);
 }
@@ -563,25 +391,6 @@ export async function fetchAdminMovieDetail(movieId) {
  * PUT /api/admin/movies/{id} (multipart/form-data).
  */
 export async function updateAdminMovie(movieId, formData) {
-  if (isMockEnabled()) {
-    const allMovies = loadMoviesFromStorage();
-    const idx = allMovies.findIndex((m) => String(m.id) === String(movieId));
-    if (idx === -1) {
-      throw new Error('Không tìm thấy bộ phim cần cập nhật.');
-    }
-    const updated = {
-      ...allMovies[idx],
-      title: String(formData.get('tenPhim') || allMovies[idx].title),
-      duration: Number(formData.get('thoiLuong') || allMovies[idx].duration),
-      ageRating: String(formData.get('nhanTuoi') || allMovies[idx].ageRating),
-      releaseDate: String(formData.get('ngayKhoiChieu') || allMovies[idx].releaseDate),
-      endDate: String(formData.get('ngayKetThuc') || allMovies[idx].endDate),
-    };
-    allMovies[idx] = updated;
-    saveMoviesToStorage(allMovies);
-    return updated;
-  }
-
   const adminClient = await getAdminHttpClient();
   return adminClient.put(`/api/admin/movies/${movieId}`, formData);
 }

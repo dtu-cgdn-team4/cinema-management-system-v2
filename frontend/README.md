@@ -26,8 +26,6 @@ features/<ten-feature>/
 └── pages/
 ```
 
-## Dữ liệu mẫu nhân viên
+## Dữ liệu nhân viên
 
-Khi chạy Vite ở môi trường phát triển, phân hệ nhân viên dùng dữ liệu mẫu nếu chưa đặt `VITE_USE_STAFF_MOCK_API=false`. Tài khoản mẫu: `staff_landmark` / `123456` (cũng có `staff_sales01` và `staff_sales02`, cùng mật khẩu). Dữ liệu giao dịch và trạng thái nhận vé được lưu trong localStorage của trình duyệt.
-
-Khi backend đã sẵn sàng, thêm `VITE_USE_STAFF_MOCK_API=false` vào file `.env` để các API nhân viên chuyển sang backend thật. Xóa khóa `galaxy_staff_mock_bookings_v1` trong localStorage nếu muốn đặt lại giao dịch mẫu.
+Phân hệ nhân viên và quản lý phim gọi API backend. Hãy chạy backend và đăng nhập bằng tài khoản được cấp từ hệ thống.

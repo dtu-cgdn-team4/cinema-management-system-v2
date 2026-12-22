@@ -31,7 +31,7 @@ import {
   AGE_RATING_META,
   MOVIE_STATUS,
   MOVIE_STATUS_META,
-} from '../api/mockMoviesData';
+} from '../api/movieMetadata';
 import MovieDetailModal from '../components/MovieDetailModal';
 import SoftDeleteMovieModal from '../components/SoftDeleteMovieModal';
 

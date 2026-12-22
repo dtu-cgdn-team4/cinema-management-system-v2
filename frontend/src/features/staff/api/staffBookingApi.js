@@ -1,17 +1,9 @@
 import apiClient, { errorMessage } from '@/services/apiClient';
 import { buildStaffBookingsQueryParams } from '../utils/staffBookingFormat';
-import { isStaffMockEnabled } from './staffMockMode';
-import {
-  mockCollectStaffBooking,
-  mockFetchStaffBookingDetail,
-  mockFetchStaffBookingPdf,
-  mockFetchStaffBookings,
-} from './staffMockData';
 
 /** Lấy danh sách đặt vé theo phạm vi rạp của nhân viên (hoặc theo cinemaId với ADMIN). */
 export function fetchStaffBookings(options = {}) {
   const params = buildStaffBookingsQueryParams(options);
-  if (isStaffMockEnabled()) return mockFetchStaffBookings(params);
   return apiClient.get('/staff/bookings', { params });
 }
 
@@ -19,7 +11,6 @@ export function fetchStaffBookings(options = {}) {
 export function fetchStaffBookingDetail(bookingCode, source) {
   const encoded = encodeURIComponent(String(bookingCode ?? '').trim());
   const params = source ? { source } : undefined;
-  if (isStaffMockEnabled()) return mockFetchStaffBookingDetail(decodeURIComponent(encoded));
   return apiClient.get(`/staff/bookings/${encoded}`, { params });
 }
 
@@ -27,14 +18,12 @@ export function fetchStaffBookingDetail(bookingCode, source) {
 export function collectStaffBooking(bookingCode, idempotencyKey) {
   const encoded = encodeURIComponent(String(bookingCode ?? '').trim());
   const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined;
-  if (isStaffMockEnabled()) return mockCollectStaffBooking(decodeURIComponent(encoded));
   return apiClient.post(`/staff/bookings/${encoded}/collect`, null, { headers });
 }
 
 /** Tải luồng byte PDF vé khổ nhiệt 80mm để mở tab xem trước/in hoặc lưu file. */
 export function fetchStaffBookingPdfBlob(bookingCode) {
   const encoded = encodeURIComponent(String(bookingCode ?? '').trim());
-  if (isStaffMockEnabled()) return mockFetchStaffBookingPdf(decodeURIComponent(encoded));
   return apiClient.get(`/staff/bookings/${encoded}/pdf`, {
     responseType: 'blob',
     headers: { Accept: 'application/pdf' },
