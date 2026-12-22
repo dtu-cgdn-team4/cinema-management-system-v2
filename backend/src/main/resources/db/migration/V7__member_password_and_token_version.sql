@@ -1,0 +1,5 @@
+ALTER TABLE nguoi_dung
+    ADD COLUMN yeu_cau_doi_mk BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE nguoi_dung
+    ADD COLUMN token_version INT NOT NULL DEFAULT 0;

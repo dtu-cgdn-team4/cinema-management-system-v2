@@ -24,7 +24,8 @@ public record LoginResponse(
             Role role,
             String roleCode,
             Long cinemaId,
-            Integer loyaltyPoints
+            Integer loyaltyPoints,
+            boolean yeuCauDoiMk
     ) {
         public UserInfoResponse(
                 Long id,
@@ -37,7 +38,8 @@ public record LoginResponse(
                 Long cinemaId,
                 Integer loyaltyPoints
         ) {
-            this(id, username, fullName, email, phoneNumber, null, null, null, role, roleCode, cinemaId, loyaltyPoints);
+            this(id, username, fullName, email, phoneNumber, null, null, null, role, roleCode, cinemaId,
+                    loyaltyPoints, false);
         }
 
         public UserInfoResponse(
@@ -52,7 +54,8 @@ public record LoginResponse(
                 Long cinemaId,
                 Integer loyaltyPoints
         ) {
-            this(id, username, fullName, email, phoneNumber, null, null, avatarUrl, role, roleCode, cinemaId, loyaltyPoints);
+            this(id, username, fullName, email, phoneNumber, null, null, avatarUrl, role, roleCode, cinemaId,
+                    loyaltyPoints, false);
         }
     }
 }

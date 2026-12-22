@@ -80,6 +80,12 @@ public class User {
     @Column(name = "bi_khoa", nullable = false)
     private Boolean locked = false;
 
+    @Column(name = "yeu_cau_doi_mk", nullable = false)
+    private Boolean requirePasswordChange = false;
+
+    @Column(name = "token_version", nullable = false)
+    private Integer tokenVersion = 0;
+
     @JdbcTypeCode(SqlTypes.TINYINT)
     @Column(name = "trang_thai", nullable = false)
     private Integer status = RecordStatus.ACTIVE.getCode();
@@ -105,6 +111,12 @@ public class User {
         }
         if (locked == null) {
             locked = false;
+        }
+        if (requirePasswordChange == null) {
+            requirePasswordChange = false;
+        }
+        if (tokenVersion == null) {
+            tokenVersion = 0;
         }
         if (status == null) {
             status = RecordStatus.ACTIVE.getCode();
@@ -250,6 +262,22 @@ public class User {
 
     public void setLocked(Boolean locked) {
         this.locked = locked;
+    }
+
+    public Boolean getRequirePasswordChange() {
+        return requirePasswordChange;
+    }
+
+    public void setRequirePasswordChange(Boolean requirePasswordChange) {
+        this.requirePasswordChange = requirePasswordChange;
+    }
+
+    public Integer getTokenVersion() {
+        return tokenVersion;
+    }
+
+    public void setTokenVersion(Integer tokenVersion) {
+        this.tokenVersion = tokenVersion;
     }
 
     public Integer getStatus() {
