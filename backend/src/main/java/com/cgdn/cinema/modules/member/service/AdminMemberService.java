@@ -73,7 +73,9 @@ public class AdminMemberService {
         MemberTab selectedTab = tab == null ? MemberTab.ALL : tab;
         Page<User> result = userRepository.findAll(
                 MemberSpecification.forSearch(selectedTab, keyword, maxFailedAttempts),
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
+                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "status")
+                        .and(Sort.by(Sort.Direction.ASC, "locked"))
+                        .and(Sort.by(Sort.Direction.DESC, "id"))));
         List<MemberListItemResponse> items = result.getContent().stream().map(this::toListItem).toList();
         return new PageResponse<>(items, result.getNumber(), result.getSize(), result.getTotalElements(),
                 result.getTotalPages(), result.isLast());

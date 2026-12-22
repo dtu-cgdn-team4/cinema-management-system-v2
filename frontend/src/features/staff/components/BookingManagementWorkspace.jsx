@@ -130,9 +130,9 @@ export default function BookingManagementWorkspace({
       {/* Card bảng chính */}
       <section className="mt-6 overflow-visible rounded-xl border border-[#e7e9ed] bg-white">
         {/* Thanh tìm kiếm + lọc rạp (Admin) / Quét mã QR (Staff) + Dropdown lọc trạng thái */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-            <div className="relative min-w-[260px] flex-1 max-w-[560px]">
+        <div className="flex flex-col items-stretch gap-3 px-3 py-3 sm:px-5 sm:py-4 md:flex-row md:flex-wrap md:items-center md:justify-between">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+            <div className="relative w-full min-w-0 flex-1 sm:min-w-[260px] sm:max-w-[560px]">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6b7280]" />
               <input
                 ref={resolvedSearchRef}
@@ -163,7 +163,7 @@ export default function BookingManagementWorkspace({
               <button
                 type="button"
                 onClick={() => setIsQrModalOpen(true)}
-                className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-[#dc2626] px-4 text-[14px] font-semibold text-white transition hover:bg-red-700"
+                className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#dc2626] px-4 text-[14px] font-semibold text-white transition hover:bg-red-700 sm:w-auto"
               >
                 <QrCode className="h-4 w-4" />
                 <span>Quét mã QR</span>
@@ -171,14 +171,14 @@ export default function BookingManagementWorkspace({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
             {isAdmin && (
-              <div className="relative">
+              <div className="relative w-full md:w-auto">
                 <select
                   aria-label="Chọn rạp"
                   value={cinemaId}
                   onChange={(e) => handleCinemaChange(e.target.value)}
-                  className="h-10 min-w-[200px] cursor-pointer appearance-none rounded-lg border border-[#d1d5db] bg-white pr-9 pl-3.5 text-[13px] font-medium text-[#374151] transition hover:border-slate-400 focus:border-[#dc2626] focus:outline-none"
+                  className="h-10 w-full min-w-0 cursor-pointer appearance-none rounded-lg border border-[#d1d5db] bg-white pr-9 pl-3.5 text-[13px] font-medium text-[#374151] transition hover:border-slate-400 focus:border-[#dc2626] focus:outline-none md:min-w-[200px]"
                 >
                   <option value="">Tất cả rạp</option>
                   {cinemas.map((cinema) => (
@@ -192,13 +192,13 @@ export default function BookingManagementWorkspace({
             )}
 
             {/* Bộ lọc trạng thái dropdown khớp Figma 2179:3498 */}
-            <div ref={filterRef} className="relative">
+            <div ref={filterRef} className="relative w-full md:w-auto">
               <button
                 type="button"
                 aria-haspopup="listbox"
                 aria-expanded={isStatusMenuOpen}
                 onClick={() => setIsStatusMenuOpen((prev) => !prev)}
-                className={`flex h-10 w-[212px] items-center justify-between rounded-lg border bg-white px-3.5 text-[13px] font-medium text-[#374151] transition ${
+                className={`flex h-10 w-full items-center justify-between rounded-lg border bg-white px-3.5 text-[13px] font-medium text-[#374151] transition md:w-[212px] ${
                   isStatusMenuOpen ? 'border-[#dc2626]' : 'border-[#d1d5db] hover:border-slate-400'
                 }`}
               >
@@ -210,7 +210,7 @@ export default function BookingManagementWorkspace({
                 <ul
                   role="listbox"
                   aria-label="Lọc theo trạng thái vé"
-                  className="absolute right-0 z-30 mt-1.5 w-[212px] overflow-hidden rounded-xl border border-[#e7e9ed] bg-white py-1 shadow-xl"
+                  className="absolute right-0 z-30 mt-1.5 w-full overflow-hidden rounded-xl border border-[#e7e9ed] bg-white py-1 shadow-xl md:w-[212px]"
                 >
                   {STATUS_FILTER_OPTIONS.map((option) => {
                     const selected = option.key === statusFilter;

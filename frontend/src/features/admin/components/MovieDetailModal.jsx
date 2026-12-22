@@ -6,7 +6,7 @@
  */
 import { useEffect } from 'react';
 import { formatDate } from '../../../utils/format';
-import { handleMovieImageError } from '@/utils/imageFallback';
+import { handleMovieImageError, sanitizeMovieImageUrl } from '@/utils/imageFallback';
 import {
   AGE_RATING_META,
   MOVIE_STATUS,
@@ -41,6 +41,7 @@ export default function MovieDetailModal({
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
   };
   const isStopped = movie.status === MOVIE_STATUS.NGUNG_CHIEU;
+  const safePosterUrl = sanitizeMovieImageUrl(movie.posterUrl);
 
   return (
     <div
@@ -97,7 +98,7 @@ export default function MovieDetailModal({
           {/* Left Column: Poster & Quick specs */}
           <div className="sm:col-span-1">
             <img
-              src={movie.posterUrl}
+              src={safePosterUrl}
               alt={`Poster ${movie.title}`}
               onError={handleMovieImageError}
               className="w-full rounded-xl border border-slate-200 object-cover shadow-sm aspect-[2/3]"

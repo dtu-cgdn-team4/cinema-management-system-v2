@@ -18,7 +18,7 @@ const ADMIN_NAV_ITEMS = [
   { key: 'bookings', label: 'Đặt vé', icon: Ticket, path: '/admin/bookings' },
   { key: 'promotions', label: 'Khuyến mãi', icon: Ticket, path: '/admin/promotions' },
   { key: 'rooms', label: 'Phòng chiếu', icon: Armchair },
-  { key: 'members', label: 'Thành viên', icon: Users },
+  { key: 'members', label: 'Thành viên', icon: Users, path: '/admin/members' },
   { key: 'employees', label: 'Nhân viên', icon: ContactRound, path: '/admin/employees' },
   { key: 'reports', label: 'Thống kê', icon: ChartNoAxesCombined, path: '/admin/reports/movies' },
 ];
