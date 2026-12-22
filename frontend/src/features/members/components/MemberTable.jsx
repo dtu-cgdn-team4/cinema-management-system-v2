@@ -27,6 +27,15 @@ function TableSkeleton() {
 }
 
 export default function MemberTable({ members, isLoading, error, onRetry, onView, onEdit, onLock, onUnlock, onReset }) {
+  const orderedMembers = [...members].sort((left, right) => {
+    const statusRank = (member) => {
+      if (member.accountStatus === 2) return 2;
+      if (member.temporarilyLocked) return 1;
+      return 0;
+    };
+    return statusRank(left) - statusRank(right) || right.id - left.id;
+  });
+
   return (
     <div className="no-scrollbar min-h-0 flex-1 overflow-auto overscroll-contain">
       <table className="w-full min-w-[940px] table-fixed border-collapse text-left">
@@ -37,7 +46,7 @@ export default function MemberTable({ members, isLoading, error, onRetry, onView
             <tr><td colSpan={8} className="px-4 py-14 text-center"><p className="font-semibold text-slate-800">Không tải được danh sách thành viên</p><p className="mt-1 text-xs text-slate-500">{error}</p><button type="button" onClick={onRetry} className="mt-3 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Thử lại</button></td></tr>
           ) : members.length === 0 ? (
             <tr><td colSpan={8} className="px-4 py-14 text-center"><p className="font-semibold text-slate-800">Chưa có thành viên phù hợp</p><p className="mt-1 text-xs text-slate-500">Thử từ khóa khác hoặc chọn trạng thái khác.</p></td></tr>
-          ) : members.map((member) => (
+          ) : orderedMembers.map((member) => (
             <tr key={member.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/80">
               <td className="px-3 py-3.5 pl-4 font-semibold text-blue-700">{member.memberCode}</td>
               <td className="truncate px-2 py-3.5 font-semibold text-slate-800" title={member.fullName}>{member.fullName || '—'}</td>
