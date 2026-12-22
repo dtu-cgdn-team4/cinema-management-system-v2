@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -39,4 +40,8 @@ public class PointHistory {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "loai")
     private PointType type;
+
+    /** CSDL tự điền lúc thêm dòng. */
+    @Column(name = "ngay_tao", insertable = false, updatable = false)
+    private LocalDateTime createdAt;
 }
