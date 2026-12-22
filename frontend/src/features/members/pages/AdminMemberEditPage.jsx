@@ -28,6 +28,19 @@ function SectionHeading({ icon: Icon, title, description, tone = 'slate' }) {
   );
 }
 
+function MemberAccountInfo({ member }) {
+  return (
+    <section className="shrink-0 rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-5">
+      <h2 className="text-sm font-bold text-slate-900">Thông tin tài khoản</h2>
+      <p className="mt-1 text-xs text-slate-500">Username cố định sau khi tạo; mật khẩu không hiển thị thô — cấp lại ở khối Đặt lại mật khẩu bên dưới.</p>
+      <label className="mt-4 block text-[11px] font-semibold text-slate-700">Username
+        <span className="relative block"><input value={member.username || ''} readOnly aria-readonly="true" className={`${INPUT_CLASS} bg-slate-50 pr-9 text-slate-600`} /><LockKeyhole className="absolute right-3 top-[17px] h-3.5 w-3.5 text-slate-500" /></span>
+      </label>
+      <p className="mt-1.5 text-[10px] text-slate-500">Không thể thay đổi username</p>
+    </section>
+  );
+}
+
 function ConfirmMemberActionModal({ action, member, busy, onClose, onConfirm }) {
   if (!action) return null;
   const configs = {
@@ -72,10 +85,9 @@ function MemberProfileForm({ member, saving, error, onCancel, onSave }) {
 
   return (
     <section className="shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <SectionHeading icon={UserRound} title="Thông tin hồ sơ" description="Tài khoản và CMND/CCCD chỉ có thể xem, không thể chỉnh sửa." />
+      <SectionHeading icon={UserRound} title="Thông tin hồ sơ" description="Cập nhật thông tin cá nhân và email của thành viên." />
       <form onSubmit={(event) => { event.preventDefault(); onSave(values); }}>
         <div className="grid gap-x-4 gap-y-3 px-4 py-4 sm:grid-cols-2 sm:px-5">
-          <FormField label="Tài khoản"><span className="relative block"><input value={member.username || ''} readOnly className={`${INPUT_CLASS} bg-slate-50 pr-9 text-slate-500`} /><LockKeyhole className="absolute right-3 top-[17px] h-3.5 w-3.5 text-slate-400" /></span></FormField>
           <FormField label="CMND/CCCD"><span className="relative block"><input value={member.citizenId || ''} readOnly className={`${INPUT_CLASS} bg-slate-50 pr-9 text-slate-500`} /><LockKeyhole className="absolute right-3 top-[17px] h-3.5 w-3.5 text-slate-400" /></span></FormField>
           <FormField label="Họ tên" required><input required maxLength={100} value={values.fullName} onChange={(event) => update('fullName', event.target.value)} disabled={saving} className={INPUT_CLASS} /></FormField>
           <FormField label="Ngày sinh" required><span className="relative block"><input required type="date" value={values.dateOfBirth} onChange={(event) => update('dateOfBirth', event.target.value)} disabled={saving} className={`${INPUT_CLASS} pr-9`} /><CalendarDays className="pointer-events-none absolute right-3 top-[17px] h-3.5 w-3.5 text-slate-500" /></span></FormField>
@@ -172,6 +184,7 @@ export default function AdminMemberEditPage() {
         </header>
         {loading ? <div className="grid min-h-56 flex-1 place-items-center rounded-xl border border-slate-200 bg-white text-xs text-slate-500"><LoaderCircle className="mr-2 inline h-4 w-4 animate-spin" />Đang tải hồ sơ...</div> : loadError || !member ? <div role="alert" className="rounded-xl border border-red-200 bg-white p-6 text-sm text-red-700">{loadError || 'Không tìm thấy thành viên.'}</div> : (
           <>
+            <MemberAccountInfo member={member} />
             <MemberProfileForm key={member.id} member={member} saving={busy} error={formError} onCancel={requestCancel} onSave={requestSave} />
             <section className="shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
               <SectionHeading icon={Shield} title="Bảo mật & Trạng thái" description="Quản lý quyền truy cập và trạng thái đăng nhập của thành viên." />
