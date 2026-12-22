@@ -15,6 +15,7 @@ import AdminMovieListPage from "@/features/admin/pages/AdminMovieListPage";
 import AdminMovieCreatePage from "@/features/admin/pages/AdminMovieCreatePage";
 import AdminMovieEditPage from "@/features/admin/pages/AdminMovieEditPage";
 import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListPage";
+import AdminMemberListPage from "@/features/members/pages/AdminMemberListPage";
 import AdminBookingListPage from "@/features/admin/pages/AdminBookingListPage";
 import StaffBookingListPage from "@/features/staff/pages/StaffBookingListPage";
 import { canPerformCounterActions, isAdminRole } from "@/features/staff/utils/staffBookingFormat";
@@ -191,6 +192,15 @@ export default function AppRoutes() {
         element={
           <AdminRoute>
             <AdminMovieEditPage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/members"
+        element={
+          <AdminRoute>
+            <AdminMemberListPage />
           </AdminRoute>
         }
       />
