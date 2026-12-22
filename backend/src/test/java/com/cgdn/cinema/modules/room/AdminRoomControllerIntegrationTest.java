@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -30,11 +31,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** API admin danh sách phòng chiếu (SRS 6.12.1) chạy trên H2 với schema Flyway thật, kể cả V10. */
+/** API admin quản lý phòng chiếu (SRS 6.12) chạy trên H2 với schema Flyway thật, kể cả V10. */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:admin_room_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;"
                 + "CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1",
@@ -52,6 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AdminRoomControllerIntegrationTest {
 
     private static final String ROOMS = "/api/v1/admin/rooms";
+    private static final String NO_CREATE_PERMISSION = "Bạn không có quyền thêm phòng chiếu.";
 
     @MockitoBean
     private FirebaseAuth firebaseAuth;
@@ -103,6 +106,8 @@ class AdminRoomControllerIntegrationTest {
         customerToken = token(user("khach_room", "khach_room@cinema.vn", "0905100003", "048100000003",
                 Role.KHACH_HANG, null));
     }
+
+    // ---------- 6.12.1 danh sách ----------
 
     @Test
     void list_returnsActiveRoomsWithCodeCinemaAndSeatCount() throws Exception {
@@ -268,8 +273,114 @@ class AdminRoomControllerIntegrationTest {
                 Long.class, showtimeId, seatId)).isEqualTo(50000L);
     }
 
+    // ---------- 6.12.3 thêm phòng ----------
+
     @Test
-    void nonAdminGets403_andAnonymousGets401() throws Exception {
+    void create_success_trimsNameGeneratesCodeAndAllRegularSeats() throws Exception {
+        mockMvc.perform(post(ROOMS).header(HttpHeaders.AUTHORIZATION, bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody(cinemaA, "  Phòng 9  ", 8, 12)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code", is(201)))
+                .andExpect(jsonPath("$.message", is("Thêm phòng chiếu thành công")))
+                .andExpect(jsonPath("$.data.tenPhong", is("Phòng 9")))
+                .andExpect(jsonPath("$.data.rapId", is(cinemaA.intValue())))
+                .andExpect(jsonPath("$.data.tenRap", is("Galaxy Landmark 81")))
+                .andExpect(jsonPath("$.data.soHang", is(8)))
+                .andExpect(jsonPath("$.data.soCot", is(12)))
+                .andExpect(jsonPath("$.data.tongSoGhe", is(96)));
+
+        Long id = jdbc.queryForObject("SELECT id FROM phong_chieu WHERE ten_phong = 'Phòng 9'", Long.class);
+        assertThat(jdbc.queryForObject("SELECT ma_phong FROM phong_chieu WHERE id = ?", String.class, id))
+                .isEqualTo(code(id));
+        assertThat(jdbc.queryForObject("SELECT trang_thai FROM phong_chieu WHERE id = ?", Integer.class, id))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ghe WHERE phong_chieu_id = ? AND loai_ghe = 'THUONG' "
+                + "AND trang_thai = 1", Integer.class, id)).isEqualTo(96);
+        assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT ten_hang) FROM ghe WHERE phong_chieu_id = ?",
+                Integer.class, id)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("SELECT MIN(ten_hang) || MAX(ten_hang) FROM ghe WHERE phong_chieu_id = ?",
+                String.class, id)).isEqualTo("AH");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ghe WHERE phong_chieu_id = ? AND so_ghe = vi_tri_cot "
+                + "AND so_ghe BETWEEN 1 AND 12", Integer.class, id)).isEqualTo(96);
+    }
+
+    @Test
+    void create_acceptsBoundaryDimensions() throws Exception {
+        mockMvc.perform(post(ROOMS).header(HttpHeaders.AUTHORIZATION, bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(createBody(cinemaA, "Nhỏ nhất", 1, 1)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.tongSoGhe", is(1)));
+        mockMvc.perform(post(ROOMS).header(HttpHeaders.AUTHORIZATION, bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(createBody(cinemaA, "Lớn nhất", 26, 50)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.tongSoGhe", is(1300)));
+        assertThat(jdbc.queryForObject("SELECT MAX(ten_hang) FROM ghe", String.class)).isEqualTo("Z");
+        mockMvc.perform(post(ROOMS).header(HttpHeaders.AUTHORIZATION, bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody(cinemaA, "x".repeat(50), 1, 1)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void create_rejectsOutOfRangeAndMissingFieldsWithPerFieldErrors() throws Exception {
+        createExpectFieldError(cinemaA, "Phòng", 0, 10, "soHang");
+        createExpectFieldError(cinemaA, "Phòng", 27, 10, "soHang");
+        createExpectFieldError(cinemaA, "Phòng", 5, 0, "soGheMoiHang");
+        createExpectFieldError(cinemaA, "Phòng", 5, 51, "soGheMoiHang");
+        createExpectFieldError(cinemaA, "   ", 5, 10, "tenPhong");
+        createExpectFieldError(cinemaA, "x".repeat(51), 5, 10, "tenPhong");
+        createExpectFieldError(null, "Phòng", 5, 10, "rapId");
+
+        mockMvc.perform(post(ROOMS).header(HttpHeaders.AUTHORIZATION, bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.rapId").exists())
+                .andExpect(jsonPath("$.errors.tenPhong").exists())
+                .andExpect(jsonPath("$.errors.soHang").exists())
+                .andExpect(jsonPath("$.errors.soGheMoiHang").exists());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM phong_chieu", Integer.class)).isZero();
+    }
+
+    @Test
+    void create_duplicateNameInSameCinemaIgnoringCaseIsConflictButOtherCinemaIsAllowed() throws Exception {
+        insertRoom(cinemaA, "Phòng VIP", 1, 1, 1);
+
+        mockMvc.perform(post(ROOMS).header(HttpHeaders.AUTHORIZATION, bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(createBody(cinemaA, " phòng vip ", 2, 2)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errors.tenPhong").exists());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM phong_chieu", Integer.class)).isEqualTo(1);
+
+        mockMvc.perform(post(ROOMS).header(HttpHeaders.AUTHORIZATION, bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(createBody(cinemaB, "Phòng VIP", 2, 2)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void create_rejectsUnknownAndInactiveCinema() throws Exception {
+        mockMvc.perform(post(ROOMS).header(HttpHeaders.AUTHORIZATION, bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(createBody(999999L, "Phòng", 2, 2)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.errors.rapId").exists());
+        mockMvc.perform(post(ROOMS).header(HttpHeaders.AUTHORIZATION, bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(createBody(inactiveCinema, "Phòng", 2, 2)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.rapId").exists());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM phong_chieu", Integer.class)).isZero();
+    }
+
+    // ---------- phân quyền ----------
+
+    @Test
+    void create_nonAdminGets403WithExactMessage_andNothingIsSaved() throws Exception {
+        for (String token : List.of(staffToken, customerToken)) {
+            mockMvc.perform(post(ROOMS).header(HttpHeaders.AUTHORIZATION, bearer(token))
+                            .contentType(MediaType.APPLICATION_JSON).content(createBody(cinemaA, "Phòng", 2, 2)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message", is(NO_CREATE_PERMISSION)));
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM phong_chieu", Integer.class)).isZero();
+    }
+
+    @Test
+    void otherEndpoints_nonAdminGetGeneric403_andAnonymousGets401() throws Exception {
         Long room = insertRoom(cinemaA, "Phòng 1", 1, 1, 1);
         for (String token : List.of(staffToken, customerToken)) {
             mockMvc.perform(get(ROOMS).header(HttpHeaders.AUTHORIZATION, bearer(token)))
@@ -280,11 +391,37 @@ class AdminRoomControllerIntegrationTest {
             putSeats(room, token, seatsBody(Map.of(seatIds(room).get(0), "VIP"))).andExpect(status().isForbidden());
         }
         mockMvc.perform(get(ROOMS)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post(ROOMS).contentType(MediaType.APPLICATION_JSON).content(createBody(cinemaA, "P", 1, 1)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // ---------- helpers ----------
+
+    private ResultActions search(String keyword) throws Exception {
+        return mockMvc.perform(get(ROOMS).param("keyword", keyword)
+                .header(HttpHeaders.AUTHORIZATION, bearer(adminToken)));
     }
 
     private ResultActions putSeats(Long roomId, String token, String body) throws Exception {
         return mockMvc.perform(put(ROOMS + "/" + roomId + "/seats").header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private void createExpectFieldError(Long cinemaId, String name, int rows, int cols, String field)
+            throws Exception {
+        mockMvc.perform(post(ROOMS).header(HttpHeaders.AUTHORIZATION, bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(createBody(cinemaId, name, rows, cols)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors." + field).exists());
+    }
+
+    private String createBody(Long cinemaId, String name, int rows, int cols) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("rapId", cinemaId);
+        body.put("tenPhong", name);
+        body.put("soHang", rows);
+        body.put("soGheMoiHang", cols);
+        return objectMapper.writeValueAsString(body);
     }
 
     private String seatsBody(Map<Long, String> types) throws Exception {
@@ -296,11 +433,6 @@ class AdminRoomControllerIntegrationTest {
     private List<Long> seatIds(Long roomId) {
         return jdbc.queryForList("SELECT id FROM ghe WHERE phong_chieu_id = ? ORDER BY ten_hang, vi_tri_cot",
                 Long.class, roomId);
-    }
-
-    private ResultActions search(String keyword) throws Exception {
-        return mockMvc.perform(get(ROOMS).param("keyword", keyword)
-                .header(HttpHeaders.AUTHORIZATION, bearer(adminToken)));
     }
 
     private static String code(Long id) {
