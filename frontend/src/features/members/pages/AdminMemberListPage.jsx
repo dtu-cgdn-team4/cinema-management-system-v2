@@ -188,7 +188,7 @@ export default function AdminMemberListPage() {
 
   return (
     <AdminLayout activeNavKey="members" breadcrumbs={[{ label: 'Thành viên' }, { label: 'Danh sách thành viên' }]}>
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
+      <main className="no-scrollbar flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
         <div className="mb-4 shrink-0">
           <div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-bold tracking-tight text-slate-900">Quản lý thành viên</h1><span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{counts.ALL} thành viên</span></div>
           <p className="mt-1 text-sm text-slate-500">Tra cứu hồ sơ và quản lý trạng thái tài khoản thành viên Galaxy Cinema.</p>
