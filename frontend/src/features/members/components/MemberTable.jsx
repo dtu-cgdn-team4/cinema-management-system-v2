@@ -35,7 +35,7 @@ function TableSkeleton() {
 
 export default function MemberTable({ members, isLoading, error, onRetry, onView, onEdit, onLock, onUnlock, onReset }) {
   return (
-    <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
+    <div className="overflow-x-auto">
       <table className="w-full min-w-[940px] table-fixed border-collapse text-left">
         <colgroup><col className="w-[7%]" /><col className="w-[13%]" /><col className="w-[12%]" /><col className="w-[17%]" /><col className="w-[12%]" /><col className="w-[16%]" /><col className="w-[12%]" /><col className="w-[21%]" /></colgroup>
         <thead className="sticky top-0 z-10 bg-slate-50"><tr className="h-10 text-[10px] font-semibold text-slate-500">{['Mã TV', 'Họ tên', 'CMND/CCCD', 'Email', 'SĐT', 'Địa chỉ', 'Trạng thái', 'Thao tác'].map((label) => <th key={label} className="px-2 first:pl-4 last:pr-4">{label}</th>)}</tr></thead>
