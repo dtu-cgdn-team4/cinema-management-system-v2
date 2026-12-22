@@ -17,6 +17,7 @@ import AdminMovieEditPage from "@/features/admin/pages/AdminMovieEditPage";
 import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListPage";
 import AdminBookingListPage from "@/features/admin/pages/AdminBookingListPage";
 import StaffBookingListPage from "@/features/staff/pages/StaffBookingListPage";
+import StaffPosPage from "@/features/staff/pages/StaffPosPage";
 import { canPerformCounterActions, isAdminRole } from "@/features/staff/utils/staffBookingFormat";
 import AdminEmployeeCreatePage from "@/features/employees/pages/AdminEmployeeCreatePage";
 import AdminCustomerPromotePage from "@/features/employees/pages/AdminCustomerPromotePage";
@@ -61,10 +62,10 @@ const AdminRoute = ({ children }) => {
           Khu vực quản trị chỉ dành cho tài khoản Quản trị viên (ADMIN).
         </p>
         <Link
-          to="/lich-chieu"
+          to="/trang-chu"
           className="rounded-lg bg-[#ca3538] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#b02e31]"
         >
-          Về trang lịch chiếu
+          Về trang chủ
         </Link>
       </div>
     );
@@ -290,6 +291,14 @@ export default function AppRoutes() {
         element={
           <StaffRoute>
             <StaffBookingListPage />
+          </StaffRoute>
+        }
+      />
+      <Route
+        path="/staff/pos"
+        element={
+          <StaffRoute>
+            <StaffPosPage />
           </StaffRoute>
         }
       />
