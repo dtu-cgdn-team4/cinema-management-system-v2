@@ -14,4 +14,6 @@ public interface SeatRepository extends JpaRepository<Seat, Long> {
     List<Object[]> countByRoom(@Param("roomIds") Collection<Long> roomIds, @Param("status") int status);
 
     List<Seat> findByRoomIdAndStatusOrderByRowNameAscGridColumnAsc(Long roomId, int status);
+
+    List<Seat> findByRoomIdAndIdIn(Long roomId, Collection<Long> ids);
 }
