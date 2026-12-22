@@ -18,6 +18,7 @@ import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListP
 import AdminMemberListPage from "@/features/members/pages/AdminMemberListPage";
 import AdminBookingListPage from "@/features/admin/pages/AdminBookingListPage";
 import StaffBookingListPage from "@/features/staff/pages/StaffBookingListPage";
+import StaffPosPage from "@/features/staff/pages/StaffPosPage";
 import { canPerformCounterActions, isAdminRole } from "@/features/staff/utils/staffBookingFormat";
 import AdminEmployeeCreatePage from "@/features/employees/pages/AdminEmployeeCreatePage";
 import AdminCustomerPromotePage from "@/features/employees/pages/AdminCustomerPromotePage";
@@ -32,6 +33,9 @@ import HomePage from "@/features/home/pages/HomePage";
 import MovieDetailPage from "@/features/moviedetail/pages/MovieDetailPage";
 import PromotionListPage from "@/features/promotions/pages/PromotionListPage";
 import PromotionDetailPage from "@/features/promotions/pages/PromotionDetailPage";
+import AdminPromotionListPage from "@/features/promotions/pages/AdminPromotionListPage";
+import AdminPromotionCreatePage from "@/features/promotions/pages/AdminPromotionCreatePage";
+import AdminPromotionEditPage from "@/features/promotions/pages/AdminPromotionEditPage";
 
 /** Bảo vệ các route quản trị: yêu cầu đã đăng nhập và có quyền ADMIN. */
 const AdminRoute = ({ children }) => {
@@ -59,10 +63,10 @@ const AdminRoute = ({ children }) => {
           Khu vực quản trị chỉ dành cho tài khoản Quản trị viên (ADMIN).
         </p>
         <Link
-          to="/lich-chieu"
+          to="/trang-chu"
           className="rounded-lg bg-[#ca3538] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#b02e31]"
         >
-          Về trang lịch chiếu
+          Về trang chủ
         </Link>
       </div>
     );
@@ -265,12 +269,46 @@ export default function AppRoutes() {
         }
       />
 
+      {/* Tuyến đường phân hệ Quản lý khuyến mãi & mã giảm giá dành cho Quản trị viên (Task 6.15) */}
+      <Route
+        path="/admin/promotions"
+        element={
+          <AdminRoute>
+            <AdminPromotionListPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/promotions/new"
+        element={
+          <AdminRoute>
+            <AdminPromotionCreatePage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/promotions/:id/edit"
+        element={
+          <AdminRoute>
+            <AdminPromotionEditPage />
+          </AdminRoute>
+        }
+      />
+
       {/* Tuyến đường phân hệ Quản lý đặt vé dành cho Nhân viên quầy vé */}
       <Route
         path="/staff/bookings"
         element={
           <StaffRoute>
             <StaffBookingListPage />
+          </StaffRoute>
+        }
+      />
+      <Route
+        path="/staff/pos"
+        element={
+          <StaffRoute>
+            <StaffPosPage />
           </StaffRoute>
         }
       />

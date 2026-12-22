@@ -1,4 +1,6 @@
 import apiClient from '../../../services/apiClient';
+import { isStaffMockEnabled } from '@/features/staff/api/staffMockMode';
+import { isMockStaffUsername, mockLoginStaff } from '@/features/staff/api/staffMockData';
 
 export const checkRegisterAvailability = ({ username, email, phoneNumber }) =>
   apiClient.post('/auth/register/availability', {
@@ -57,6 +59,9 @@ export const authApi = {
 
   /** Đăng nhập bằng username / email và mật khẩu. */
   login: (credentials) => {
+    if (isStaffMockEnabled() && isMockStaffUsername(credentials?.username)) {
+      return mockLoginStaff(credentials);
+    }
     return apiClient.post('/auth/login', credentials);
   },
 

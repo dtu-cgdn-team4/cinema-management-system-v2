@@ -11,7 +11,7 @@ export default function SeatBox({ as: Tag = 'span', variant, className = '', chi
   const [box, cushion] = VARIANTS[variant];
   return (
     <Tag
-      className={`relative grid h-8 w-9.5 shrink-0 place-items-center rounded border text-[10px] leading-3 transition ${box} ${className}`}
+      className={`relative grid h-7 w-[clamp(24px,7vw,38px)] shrink-0 place-items-center rounded border text-[9px] leading-3 transition sm:h-8 sm:w-9.5 sm:text-[10px] ${box} ${className}`}
       {...props}
     >
       {children}
