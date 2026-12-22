@@ -22,6 +22,7 @@ import com.cgdn.cinema.security.CustomUserDetails;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -66,6 +67,19 @@ public class StaffBookingService {
             Long requestedCinemaId,
             int page,
             int size) {
+        return getBookings(principal, keyword, status, requestedCinemaId, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public StaffBookingListResponse getBookings(
+            CustomUserDetails principal,
+            String keyword,
+            PickupStatusFilter status,
+            Long requestedCinemaId,
+            LocalDate paidDate,
+            LocalDate showtimeDate,
+            int page,
+            int size) {
         Long cinemaScope = resolveCinemaScope(principal, requestedCinemaId);
         if (page < 0 || size < 1 || size > 100 || status == null) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST,
@@ -74,8 +88,11 @@ public class StaffBookingService {
 
         LocalDateTime now = nowVietnam();
         var counts = repository.countBookings(cinemaScope, now);
-        var items = repository.findBookings(cinemaScope, keyword, status, now, page, size)
-                .map(summary -> toListItem(summary, now));
+        var bookingPage = paidDate == null && showtimeDate == null
+                ? repository.findBookings(cinemaScope, keyword, status, now, page, size)
+                : repository.findBookings(cinemaScope, keyword, status, now,
+                        paidDate, showtimeDate, page, size);
+        var items = bookingPage.map(summary -> toListItem(summary, now));
 
         return new StaffBookingListResponse(
                 PageResponse.from(items),

@@ -9,11 +9,11 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import BrandLogo from './BrandLogo';
 
 const ADMIN_NAV_ITEMS = [
-  { key: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
+  { key: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard, path: '/admin/dashboard' },
   { key: 'movies', label: 'Phim', icon: Clapperboard, path: '/admin/movies' },
   { key: 'bookings', label: 'Đặt vé', icon: Ticket, path: '/admin/bookings' },
   { key: 'rooms', label: 'Phòng chiếu', icon: Armchair },
@@ -29,8 +29,6 @@ function getActiveNavKey(pathname) {
 }
 
 export default function AdminSidebar({ activeKey, isMobile = false, onClose }) {
-  const navigate = useNavigate();
-
   return (
     <>
       <div>
@@ -64,25 +62,31 @@ export default function AdminSidebar({ activeKey, isMobile = false, onClose }) {
                     : 'cursor-not-allowed text-slate-600'
               }`;
 
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  disabled={!item.path}
-                  title={item.path ? undefined : 'Chưa có trang quản trị cho mục này'}
-                  onClick={() => {
-                    if (item.path) {
-                      onClose?.();
-                      navigate(item.path);
-                    }
-                  }}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={className}
-                >
+              const content = (
                   <span className="flex items-center gap-2.5">
                     <Icon className="h-4 w-4 shrink-0" />
                     <span>{item.label}</span>
                   </span>
+              );
+              return item.path ? (
+                <Link
+                  key={item.key}
+                  to={item.path}
+                  onClick={onClose}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`${className} cursor-pointer`}
+                >
+                  {content}
+                </Link>
+              ) : (
+                <button
+                  key={item.key}
+                  type="button"
+                  disabled
+                  title="Chưa có trang quản trị cho mục này"
+                  className={className}
+                >
+                  {content}
                 </button>
               );
             })}

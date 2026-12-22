@@ -20,6 +20,7 @@ import { canPerformCounterActions, isAdminRole } from "@/features/staff/utils/st
 import AdminEmployeeCreatePage from "@/features/employees/pages/AdminEmployeeCreatePage";
 import AdminCustomerPromotePage from "@/features/employees/pages/AdminCustomerPromotePage";
 import AdminMovieReportPage from "@/features/admin/pages/AdminMovieReportPage";
+import AdminDashboardPage from "@/features/admin/pages/AdminDashboardPage";
 import AdminEmployeeEditPage from "@/features/employees/pages/AdminEmployeeEditPage";
 import { useAuth } from "@/context/AuthContext";
 import MovieListPage from "@/features/movies/pages/MovieListPage";
@@ -149,6 +150,23 @@ export default function AppRoutes() {
       <Route path="/payment/vnpay/return" element={<PaymentReturnPage />} />
 
       {/* Tuyến đường phân hệ Quản lý phim dành cho Quản trị viên */}
+      <Route
+        path="/admin"
+        element={
+          <AdminRoute>
+            <AdminDashboardPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/dashboard"
+        element={
+          <AdminRoute>
+            <AdminDashboardPage />
+          </AdminRoute>
+        }
+      />
+
       <Route
         path="/admin/movies"
         element={
