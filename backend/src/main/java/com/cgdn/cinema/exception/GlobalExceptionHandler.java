@@ -39,6 +39,7 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
     private static final String REGISTRATION_PATH = "/api/v1/auth/register";
     private static final String COMPLETE_PROFILE_PATH = "/api/v1/auth/complete-profile";
     private static final String ADMIN_EMPLOYEES_PREFIX = "/api/v1/admin/employees";
+    private static final String ADMIN_ROOMS_PATH = "/api/v1/admin/rooms";
     private static final String REGISTRATION_VALIDATION_MESSAGE = "Dữ liệu đăng ký không hợp lệ.";
     private final ObjectMapper objectMapper;
 
@@ -47,7 +48,7 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
         ErrorCode code = ex.getErrorCode();
         // Lỗi đăng ký vẫn trả errors theo tên trường; các API đăng nhập giữ errorCode như trên develop.
         if (ex.field() != null) {
-            if (isAdminEmployees(request)) {
+            if (usesFieldErrors(request)) {
                 return ResponseEntity.status(code.getStatus())
                         .body(ApiResponse.errorWithErrors(code.getStatus().value(), code.getCode(),
                                 ex.getMessage(), Map.of(ex.field(), ex.getMessage())));
@@ -76,7 +77,7 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
                     .body(ApiResponse.error(400, REGISTRATION_VALIDATION_MESSAGE, fieldErrors));
         }
         ErrorCode code = ErrorCode.VALIDATION_ERROR;
-        if (COMPLETE_PROFILE_PATH.equals(request.getRequestURI()) || isAdminEmployees(request)) {
+        if (COMPLETE_PROFILE_PATH.equals(request.getRequestURI()) || usesFieldErrors(request)) {
             return ResponseEntity.status(code.getStatus())
                     .body(ApiResponse.errorWithErrors(
                             code.getStatus().value(), code.getCode(), code.getMessage(), fieldErrors));
@@ -177,6 +178,12 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
 
     private boolean isRegistration(HttpServletRequest request) {
         return request != null && REGISTRATION_PATH.equals(request.getRequestURI());
+    }
+
+    /** Các API admin trả lỗi theo từng trường trong `errors`. */
+    private boolean usesFieldErrors(HttpServletRequest request) {
+        return isAdminEmployees(request) || (request != null && request.getRequestURI() != null
+                && request.getRequestURI().startsWith(ADMIN_ROOMS_PATH));
     }
 
     private boolean isAdminEmployees(HttpServletRequest request) {

@@ -29,6 +29,10 @@ public class Room {
     @JoinColumn(name = "rap_id")
     private Cinema cinema;
 
+    /** Mã hiển thị dạng PC0001; null với phòng chưa được gán mã (dữ liệu mẫu). */
+    @Column(name = "ma_phong")
+    private String code;
+
     @Column(name = "ten_phong")
     private String name;
 
