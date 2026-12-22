@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Info, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, KeyRound, LockKeyhole, UnlockKeyhole, XCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import AdminLayout from '@/layouts/AdminLayout';
 import MemberDetailModal from '../components/MemberDetailModal';
@@ -29,12 +29,18 @@ function Toast({ toast }) {
 
 function ConfirmActionModal({ state, busy, onClose, onConfirm }) {
   if (!state) return null;
+  const Icon = state.type === 'reset' ? KeyRound : state.type === 'unlock' ? UnlockKeyhole : state.type === 'lock' ? LockKeyhole : AlertTriangle;
+  const iconClass = state.type === 'reset' ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-[#E5252A]';
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/45 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-      <section role="alertdialog" aria-modal="true" className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-2xl">
-        <h2 className="font-semibold text-slate-900">{state.title}</h2>
-        <p className="mt-2 text-sm leading-5 text-slate-600">{state.message}</p>
-        <div className="mt-5 flex justify-end gap-2"><button type="button" disabled={busy} onClick={onClose} className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700">Hủy</button><button type="button" disabled={busy} onClick={onConfirm} className="rounded-lg bg-[#E5252A] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-60">{busy ? 'Đang xử lý...' : state.confirmLabel}</button></div>
+      <section role="alertdialog" aria-modal="true" aria-labelledby="member-action-confirm-title" className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+        <div className="px-5 py-5">
+          <span className={`grid h-10 w-10 place-items-center rounded-lg ${iconClass}`}><Icon className="h-4 w-4" /></span>
+          <h2 id="member-action-confirm-title" className="mt-3 text-base font-bold text-slate-900">{state.title}</h2>
+          <p className="mt-2 text-xs leading-5 text-slate-600">{state.message}</p>
+          {state.type === 'reset' && <p className="mt-3 flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] leading-4 text-amber-800"><Info className="h-4 w-4 shrink-0" />Lưu ý: Không gỡ trạng thái khóa nếu do Admin khóa.</p>}
+        </div>
+        <footer className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3"><button type="button" disabled={busy} onClick={onClose} className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-[11px] font-semibold text-slate-700">Hủy bỏ</button><button type="button" disabled={busy} onClick={onConfirm} className="rounded-md bg-[#E5252A] px-3.5 py-2 text-[11px] font-semibold text-white disabled:opacity-60">{busy ? 'Đang xử lý...' : state.confirmLabel}</button></footer>
       </section>
     </div>
   );

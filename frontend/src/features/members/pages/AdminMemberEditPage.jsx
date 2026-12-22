@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CalendarDays, Check, Info, KeyRound, LoaderCircle, LockKeyhole, Shield, UserRound } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CalendarDays, Check, Info, KeyRound, LoaderCircle, LockKeyhole, Save, Shield, UserRound } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import AdminLayout from '@/layouts/AdminLayout';
 import MemberStatusBadge from '../components/MemberStatusBadge';
@@ -28,20 +28,31 @@ function SectionHeading({ icon: Icon, title, description, tone = 'slate' }) {
   );
 }
 
-function ConfirmResetModal({ member, busy, onClose, onConfirm }) {
-  if (!member) return null;
+function ConfirmMemberActionModal({ action, member, busy, onClose, onConfirm }) {
+  if (!action) return null;
+  const configs = {
+    reset: { title: 'Xác nhận đặt lại mật khẩu?', description: <>Bạn chắc chắn muốn đặt lại mật khẩu cho <strong>{member.fullName} ({member.memberCode})</strong>? Mật khẩu tạm sẽ gửi tới <strong>{member.email}</strong> và thu hồi phiên đăng nhập cũ.</>, confirmLabel: 'Xác nhận & Gửi email', icon: KeyRound, tone: 'red' },
+    lock: { title: 'Xác nhận khóa tài khoản?', description: <>Bạn chắc chắn muốn khóa tài khoản <strong>{member.fullName} ({member.memberCode})</strong>? Thành viên sẽ không thể đăng nhập.</>, confirmLabel: 'Khóa tài khoản', icon: LockKeyhole, tone: 'red' },
+    unlock: { title: 'Xác nhận mở khóa tài khoản?', description: <>Bạn chắc chắn muốn mở khóa tài khoản <strong>{member.fullName} ({member.memberCode})</strong> để thành viên có thể đăng nhập lại?</>, confirmLabel: 'Mở khóa tài khoản', icon: LockKeyhole, tone: 'green' },
+    save: { title: 'Xác nhận lưu thay đổi?', description: 'Bạn chắc chắn muốn lưu những thay đổi thông tin thành viên này?', confirmLabel: 'Lưu thay đổi', icon: Save, tone: 'red' },
+    cancel: { title: 'Xác nhận hủy thay đổi?', description: 'Những thông tin đã chỉnh sửa nhưng chưa lưu sẽ bị mất. Bạn có muốn hủy và rời khỏi trang này không?', confirmLabel: 'Hủy thay đổi', icon: AlertTriangle, tone: 'red' },
+  };
+  const config = configs[action.type];
+  const Icon = config.icon;
+  const iconStyle = config.tone === 'green' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-[#E5252A]';
+  const confirmStyle = config.tone === 'green' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-[#E5252A] hover:bg-red-700';
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/45 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-      <section role="alertdialog" aria-modal="true" aria-labelledby="member-reset-title" className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+      <section role="alertdialog" aria-modal="true" aria-labelledby="member-action-title" className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
         <div className="px-5 py-5">
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-red-50 text-[#E5252A]"><KeyRound className="h-4 w-4" /></span>
-          <h2 id="member-reset-title" className="mt-3 text-base font-bold text-slate-900">Xác nhận đặt lại mật khẩu?</h2>
-          <p className="mt-2 text-xs leading-5 text-slate-600">Mật khẩu tạm sẽ được gửi đến <strong>{member.email}</strong> và thu hồi phiên đăng nhập hiện tại.</p>
-          {member.accountStatus === 2 && <p className="mt-3 flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] leading-4 text-amber-800"><Info className="h-4 w-4 shrink-0" />Tài khoản đang bị Admin khóa sẽ vẫn bị khóa sau khi đặt lại mật khẩu.</p>}
+          <span className={`grid h-10 w-10 place-items-center rounded-lg ${iconStyle}`}><Icon className="h-4 w-4" /></span>
+          <h2 id="member-action-title" className="mt-3 text-base font-bold text-slate-900">{config.title}</h2>
+          <p className="mt-2 text-xs leading-5 text-slate-600">{config.description}</p>
+          {action.type === 'reset' && <p className="mt-3 flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] leading-4 text-amber-800"><Info className="h-4 w-4 shrink-0" />Lưu ý: Không gỡ trạng thái khóa nếu do Admin khóa.</p>}
         </div>
         <footer className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
-          <button type="button" disabled={busy} onClick={onClose} className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-[11px] font-semibold text-slate-700">Hủy bỏ</button>
-          <button type="button" disabled={busy} onClick={onConfirm} className="inline-flex items-center gap-1.5 rounded-md bg-[#E5252A] px-3.5 py-2 text-[11px] font-semibold text-white disabled:opacity-60">{busy && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}Xác nhận &amp; Gửi email</button>
+          <button type="button" disabled={busy} onClick={onClose} className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-[11px] font-semibold text-slate-700">{action.type === 'cancel' ? 'Tiếp tục chỉnh sửa' : 'Hủy bỏ'}</button>
+          <button type="button" disabled={busy} onClick={onConfirm} className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-[11px] font-semibold text-white disabled:opacity-60 ${confirmStyle}`}>{busy && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}{config.confirmLabel}</button>
         </footer>
       </section>
     </div>
@@ -101,7 +112,7 @@ export default function AdminMemberEditPage() {
   const [loadError, setLoadError] = useState('');
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState(null);
   const [toast, setToast] = useState('');
 
   useEffect(() => {
@@ -114,48 +125,37 @@ export default function AdminMemberEditPage() {
     return () => { active = false; };
   }, [id]);
 
-  const goBack = () => navigate('/admin/members');
-  const save = async (payload) => {
+  const requestCancel = () => setConfirmAction({ type: 'cancel' });
+  const requestSave = (payload) => setConfirmAction({ type: 'save', payload });
+  const requestLockStatusChange = () => setConfirmAction({ type: member.accountStatus === 2 ? 'unlock' : 'lock' });
+  const performAction = async () => {
+    if (confirmAction?.type === 'cancel') {
+      setConfirmAction(null);
+      navigate('/admin/members');
+      return;
+    }
     setBusy(true);
     setFormError('');
     try {
-      const updated = await updateMember(id, payload);
-      setMember(updated);
-      setToast('Đã cập nhật thông tin thành viên.');
+      if (confirmAction.type === 'save') {
+        const updated = await updateMember(id, confirmAction.payload);
+        setMember(updated);
+        setToast('Đã cập nhật thông tin thành viên.');
+      } else if (confirmAction.type === 'reset') {
+        await resetMemberPassword(id);
+        const updated = await fetchMemberDetail(id);
+        setMember(updated);
+        setToast(`Đã gửi mật khẩu tạm đến ${updated.email}.`);
+      } else {
+        const updated = confirmAction.type === 'lock' ? await lockMember(id) : await unlockMember(id);
+        setMember(updated);
+        setToast(updated.accountStatus === 2 ? 'Đã khóa tài khoản thành viên.' : 'Đã mở khóa tài khoản thành viên.');
+      }
+      setConfirmAction(null);
       window.setTimeout(() => setToast(''), 3500);
     } catch (error) {
       setFormError(await getMemberErrorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const resetPassword = async () => {
-    setBusy(true);
-    try {
-      await resetMemberPassword(id);
-      const updated = await fetchMemberDetail(id);
-      setMember(updated);
-      setResetOpen(false);
-      setToast(`Đã gửi mật khẩu tạm đến ${updated.email}.`);
-      window.setTimeout(() => setToast(''), 3500);
-    } catch (error) {
-      setFormError(await getMemberErrorMessage(error));
-      setResetOpen(false);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const changeLockStatus = async () => {
-    setBusy(true);
-    try {
-      const updated = member.accountStatus === 2 ? await unlockMember(id) : await lockMember(id);
-      setMember(updated);
-      setToast(updated.accountStatus === 2 ? 'Đã khóa tài khoản thành viên.' : 'Đã mở khóa tài khoản thành viên.');
-      window.setTimeout(() => setToast(''), 3500);
-    } catch (error) {
-      setFormError(await getMemberErrorMessage(error));
+      setConfirmAction(null);
     } finally {
       setBusy(false);
     }
@@ -168,21 +168,21 @@ export default function AdminMemberEditPage() {
       <main className="no-scrollbar flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
           <div><div className="flex flex-wrap items-center gap-3"><h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Sửa tài khoản thành viên</h1>{member && <MemberStatusBadge member={member} />}</div><p className="mt-1 text-xs text-slate-500">Cập nhật hồ sơ và quản lý bảo mật cho thành viên {member?.memberCode || ''}.</p></div>
-          <button type="button" onClick={goBack} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"><ArrowLeft className="h-3.5 w-3.5" />Quay lại</button>
+          <button type="button" onClick={requestCancel} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"><ArrowLeft className="h-3.5 w-3.5" />Quay lại</button>
         </header>
         {loading ? <div className="grid min-h-56 flex-1 place-items-center rounded-xl border border-slate-200 bg-white text-xs text-slate-500"><LoaderCircle className="mr-2 inline h-4 w-4 animate-spin" />Đang tải hồ sơ...</div> : loadError || !member ? <div role="alert" className="rounded-xl border border-red-200 bg-white p-6 text-sm text-red-700">{loadError || 'Không tìm thấy thành viên.'}</div> : (
           <>
-            <MemberProfileForm key={member.id} member={member} saving={busy} error={formError} onCancel={goBack} onSave={save} />
+            <MemberProfileForm key={member.id} member={member} saving={busy} error={formError} onCancel={requestCancel} onSave={requestSave} />
             <section className="shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
               <SectionHeading icon={Shield} title="Bảo mật & Trạng thái" description="Quản lý quyền truy cập và trạng thái đăng nhập của thành viên." />
-              <SecurityRow icon={KeyRound} title="Mật khẩu" description="Đặt lại mật khẩu cho tài khoản thành viên." note="Lưu ý: Không gỡ trạng thái khóa nếu tài khoản bị quản trị viên khóa." action={<button type="button" disabled={busy} onClick={() => setResetOpen(true)} className="h-8 rounded-md border border-slate-200 bg-white px-3 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Đặt lại mật khẩu</button>} />
-              <SecurityRow icon={LockKeyhole} title="Trạng thái tài khoản" description={member.accountStatus === 2 ? 'Tài khoản bị quản trị viên khóa và thành viên không thể đăng nhập.' : 'Thành viên sẽ không thể đăng nhập sau khi tài khoản bị khóa.'} tone={member.accountStatus === 2 ? 'red' : 'slate'} action={<button type="button" disabled={busy} onClick={changeLockStatus} className={`h-8 rounded-md px-3 text-[10px] font-semibold text-white disabled:opacity-50 ${member.accountStatus === 2 ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-[#E5252A] hover:bg-red-700'}`}>{member.accountStatus === 2 ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}</button>} />
+              <SecurityRow icon={KeyRound} title="Mật khẩu" description="Đặt lại mật khẩu cho tài khoản thành viên." note="Lưu ý: Không gỡ trạng thái khóa nếu tài khoản bị quản trị viên khóa." action={<button type="button" disabled={busy} onClick={() => setConfirmAction({ type: 'reset' })} className="h-8 rounded-md border border-slate-200 bg-white px-3 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Đặt lại mật khẩu</button>} />
+              <SecurityRow icon={LockKeyhole} title="Trạng thái tài khoản" description={member.accountStatus === 2 ? 'Tài khoản bị quản trị viên khóa và thành viên không thể đăng nhập.' : 'Thành viên sẽ không thể đăng nhập sau khi tài khoản bị khóa.'} tone={member.accountStatus === 2 ? 'red' : 'slate'} action={<button type="button" disabled={busy} onClick={requestLockStatusChange} className={`h-8 rounded-md px-3 text-[10px] font-semibold text-white disabled:opacity-50 ${member.accountStatus === 2 ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-[#E5252A] hover:bg-red-700'}`}>{member.accountStatus === 2 ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}</button>} />
             </section>
           </>
         )}
       </main>
       {toast && <div role="status" className="fixed right-4 top-20 z-[80] rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800 shadow-lg"><Check className="mr-2 inline h-4 w-4" />{toast}</div>}
-      <ConfirmResetModal member={resetOpen ? member : null} busy={busy} onClose={() => setResetOpen(false)} onConfirm={resetPassword} />
+      <ConfirmMemberActionModal action={confirmAction} member={member} busy={busy} onClose={() => setConfirmAction(null)} onConfirm={performAction} />
     </AdminLayout>
   );
 }
