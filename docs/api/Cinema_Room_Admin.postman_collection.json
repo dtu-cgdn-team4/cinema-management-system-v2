@@ -1,0 +1,379 @@
+{
+  "info": {
+    "_postman_id": "a7c1d8e2-6b12-4f90-9a3e-612000000001",
+    "name": "Cinema Management - Admin Room API (6.12)",
+    "description": "Bộ test Postman rút gọn gồm 10 kịch bản phổ biến nhất cho chức năng Quản lý phòng chiếu (6.12), kèm 2 bước đăng nhập tự lấy token. Dùng với dữ liệu mẫu mặc định: admin/123456, staff_landmark/123456. Bấm Run collection để chạy lần lượt từ trên xuống dưới.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "adminToken", "value": "", "type": "string" },
+    { "key": "staffToken", "value": "", "type": "string" },
+    { "key": "createdRoomId", "value": "", "type": "string" },
+    { "key": "createdSeatId", "value": "", "type": "string" },
+    { "key": "tempRoomName", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "0. Đăng nhập lấy Token",
+      "item": [
+        {
+          "name": "0.1 Đăng nhập Admin (tự lưu adminToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json().data.accessToken;",
+                  "pm.test('Có token Admin', () => pm.expect(token).to.be.a('string').and.not.empty);",
+                  "pm.collectionVariables.set('adminToken', token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"123456\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "0.2 Đăng nhập Nhân viên (tự lưu staffToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json().data.accessToken;",
+                  "pm.test('Có token Nhân viên', () => pm.expect(token).to.be.a('string').and.not.empty);",
+                  "pm.collectionVariables.set('staffToken', token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"staff_landmark\",\n  \"password\": \"123456\"\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 kịch bản phổ biến",
+      "item": [
+        {
+          "name": "1. Chưa đăng nhập xem danh sách phòng (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 - yêu cầu đăng nhập', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/rooms",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "rooms"]
+            }
+          }
+        },
+        {
+          "name": "2. Nhân viên bấm thêm phòng (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Thông báo không có quyền', () => {",
+                  "  pm.expect(pm.response.json().message).to.eql('Bạn không có quyền thêm phòng chiếu.');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{staffToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"rapId\": 1,\n  \"tenPhong\": \"Phòng test quyền\",\n  \"soHang\": 2,\n  \"soGheMoiHang\": 3\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/rooms",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "rooms"]
+            }
+          }
+        },
+        {
+          "name": "3. Admin xem danh sách phòng chiếu (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "pm.test('Có danh sách phòng', () => pm.expect(data).to.be.an('array').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/rooms",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "rooms"]
+            }
+          }
+        },
+        {
+          "name": "4. Admin tìm phòng theo mã PC0001 (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "pm.test('Trả về đúng PC0001', () => {",
+                  "  pm.expect(data).to.have.lengthOf(1);",
+                  "  pm.expect(data[0].maPhong).to.eql('PC0001');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/rooms?keyword=PC0001",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "rooms"],
+              "query": [{ "key": "keyword", "value": "PC0001" }]
+            }
+          }
+        },
+        {
+          "name": "5. Admin bỏ trống / nhập sai số hàng, số ghế (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "const errors = pm.response.json().errors;",
+                  "pm.test('Báo lỗi từng trường', () => {",
+                  "  ['rapId', 'tenPhong', 'soHang', 'soGheMoiHang'].forEach(f => pm.expect(errors).to.have.property(f));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"rapId\": null,\n  \"tenPhong\": \"   \",\n  \"soHang\": 27,\n  \"soGheMoiHang\": 51\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/rooms",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "rooms"]
+            }
+          }
+        },
+        {
+          "name": "6. Admin tạo phòng trùng tên trong cùng rạp (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Báo trùng tên phòng', () => {",
+                  "  pm.expect(pm.response.json().errorCode).to.eql('ROOM_NAME_EXISTS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"rapId\": 1,\n  \"tenPhong\": \"  cinema 01 (2d standard)  \",\n  \"soHang\": 5,\n  \"soGheMoiHang\": 8\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/rooms",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "rooms"]
+            }
+          }
+        },
+        {
+          "name": "7. Admin tạo phòng mới hợp lệ 2×3 (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('tempRoomName', 'Phong Demo ' + Date.now().toString().slice(-6));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Thêm phòng chiếu thành công & đủ 6 ghế', () => {",
+                  "  pm.expect(json.message).to.eql('Thêm phòng chiếu thành công');",
+                  "  pm.expect(json.data.tongSoGhe).to.eql(6);",
+                  "});",
+                  "pm.collectionVariables.set('createdRoomId', String(json.data.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"rapId\": 1,\n  \"tenPhong\": \"  {{tempRoomName}}  \",\n  \"soHang\": 2,\n  \"soGheMoiHang\": 3\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/rooms",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "rooms"]
+            }
+          }
+        },
+        {
+          "name": "8. Admin xem sơ đồ ghế phòng vừa tạo (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const seats = pm.response.json().data.seats;",
+                  "pm.test('Đủ 6 ghế mặc định Thường', () => {",
+                  "  pm.expect(seats).to.have.lengthOf(6);",
+                  "  seats.forEach(s => pm.expect(s.loaiGhe).to.eql('THUONG'));",
+                  "});",
+                  "pm.collectionVariables.set('createdSeatId', String(seats[0].id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/rooms/{{createdRoomId}}/seats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "rooms", "{{createdRoomId}}", "seats"]
+            }
+          }
+        },
+        {
+          "name": "9. Admin đổi ghế A1 từ Thường sang VIP (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const seatId = pm.collectionVariables.get('createdSeatId');",
+                  "const updated = pm.response.json().data.seats.find(s => String(s.id) === seatId);",
+                  "pm.test('Ghế A1 đã đổi sang VIP', () => pm.expect(updated.loaiGhe).to.eql('VIP'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"seats\": [\n    { \"id\": {{createdSeatId}}, \"loaiGhe\": \"VIP\" }\n  ]\n}" },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/rooms/{{createdRoomId}}/seats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "rooms", "{{createdRoomId}}", "seats"]
+            }
+          }
+        },
+        {
+          "name": "10. Admin mở phòng không tồn tại (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Báo không tìm thấy phòng', () => {",
+                  "  pm.expect(pm.response.json().errorCode).to.eql('ROOM_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/rooms/99999/seats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "rooms", "99999", "seats"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

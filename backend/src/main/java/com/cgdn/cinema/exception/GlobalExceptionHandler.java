@@ -146,8 +146,9 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
-        return toResponse(ErrorCode.FORBIDDEN);
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(
+            AccessDeniedException ex, HttpServletRequest request) {
+        return toResponse(isCreateRoom(request) ? ErrorCode.ROOM_CREATE_FORBIDDEN : ErrorCode.FORBIDDEN);
     }
 
     @ExceptionHandler(Exception.class)
@@ -167,7 +168,7 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
     public void handle(HttpServletRequest request,
                        HttpServletResponse response,
                        AccessDeniedException accessDeniedException) throws IOException {
-        writeSecurityError(response, ErrorCode.FORBIDDEN);
+        writeSecurityError(response, isCreateRoom(request) ? ErrorCode.ROOM_CREATE_FORBIDDEN : ErrorCode.FORBIDDEN);
     }
 
     private ResponseEntity<ApiResponse<Void>> toResponse(ErrorCode code) {
@@ -178,6 +179,12 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
 
     private boolean isRegistration(HttpServletRequest request) {
         return request != null && REGISTRATION_PATH.equals(request.getRequestURI());
+    }
+
+    /** Thêm phòng chiếu bị từ chối quyền có thông báo riêng theo SRS 6.12.3. */
+    private boolean isCreateRoom(HttpServletRequest request) {
+        return request != null && "POST".equalsIgnoreCase(request.getMethod())
+                && ADMIN_ROOMS_PATH.equals(request.getRequestURI());
     }
 
     /** Các API admin trả lỗi theo từng trường trong `errors`. */
