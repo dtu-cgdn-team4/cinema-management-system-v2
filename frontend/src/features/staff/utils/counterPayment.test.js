@@ -57,3 +57,22 @@ test('rejects checkout if another session changed the held seats', async () => {
   const api = { hold: async () => {}, checkout: async () => ({ seats: [{ seatId: 99 }] }) };
   await assert.rejects(holdAndCheckout(api, 8, [{ id: 3 }]), /Danh sách ghế/);
 });
+
+import { buildCashChips, formatCountdown, getCashState } from './counterPayment.js';
+
+test('getCashState distinguishes empty, shortfall, and enough cash', () => {
+  assert.deepEqual(getCashState('', 180000), { status: 'empty', received: 0, shortfall: 0, change: 0 });
+  assert.deepEqual(getCashState('150000', 180000), { status: 'short', received: 150000, shortfall: 30000, change: 0 });
+  assert.deepEqual(getCashState('200000', 180000), { status: 'enough', received: 200000, shortfall: 0, change: 20000 });
+});
+
+test('buildCashChips returns exact due plus 3 higher denominations', () => {
+  assert.deepEqual(buildCashChips(180000), [180000, 200000, 300000, 500000]);
+  assert.deepEqual(buildCashChips(1200000), [1200000, 1300000, 1400000, 2000000]);
+});
+
+test('formatCountdown formats MM:SS and clamps at 00:00', () => {
+  const base = new Date('2026-12-23T10:00:00Z').getTime();
+  assert.equal(formatCountdown('2026-12-23T10:05:09Z', base), '05:09');
+  assert.equal(formatCountdown('2026-12-23T09:59:50Z', base), '00:00');
+});

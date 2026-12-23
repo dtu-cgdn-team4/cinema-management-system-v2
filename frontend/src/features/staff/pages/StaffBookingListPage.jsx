@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import useStaffBookings from '../hooks/useStaffBookings';
 import { canPerformCounterActions, isAdminRole } from '../utils/staffBookingFormat';
 import BookingManagementWorkspace from '../components/BookingManagementWorkspace';
 import StaffTopbar from '../components/StaffTopbar';
-import StaffSidebar from '../components/StaffSidebar';
+import StaffSidebar, { StaffMobileSidebar } from '../components/StaffSidebar';
 
 /**
  * Trang Quản lý đặt vé cho Nhân viên quầy vé (Mục 6.10.1.1 & 6.10.1.2).
@@ -15,6 +15,7 @@ export default function StaffBookingListPage() {
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const searchInputRef = useRef(null);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const isAdmin = isAdminRole(user);
   const canCounter = canPerformCounterActions(user);
@@ -28,20 +29,27 @@ export default function StaffBookingListPage() {
 
 
   return (
-    <div className="flex min-h-screen bg-[#f5f6f8] font-sans text-[#202631]">
-      <StaffSidebar activeKey={searchParams.get('mode') === 'lookup' ? 'lookup' : 'history'} />
+    <div className="flex h-screen min-h-0 overflow-hidden bg-[#f5f6f8] font-sans text-[#202631]">
+      <StaffSidebar activeKey="history" />
+      <StaffMobileSidebar
+        isOpen={isMobileMenuOpen}
+        activeKey="history"
+        onClose={() => setIsMobileMenuOpen(false)}
+      />
 
       {/* Vùng nội dung chính */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
         {/* Topbar */}
         <StaffTopbar
           breadcrumbs={['Quản lý đặt vé', 'Danh sách đặt vé']}
           searchInputRef={searchInputRef}
+          onMenuOpen={() => setIsMobileMenuOpen(true)}
+          isMobileMenuOpen={isMobileMenuOpen}
           onNotificationClick={() => bookingsState.showToast('info', 'Hiện chưa có thông báo mới từ quầy vé.')}
         />
 
         {/* Nội dung danh sách đặt vé */}
-        <main className="flex-1 px-8 py-6">
+        <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8">
           <BookingManagementWorkspace
             bookingsState={bookingsState}
             isAdmin={isAdmin}

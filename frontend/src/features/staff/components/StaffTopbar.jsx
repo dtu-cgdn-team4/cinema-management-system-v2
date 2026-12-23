@@ -1,10 +1,16 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, ChevronDown, ChevronRight, LogOut } from 'lucide-react';
+import { Bell, ChevronDown, ChevronRight, LogOut, Menu } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { isAdminRole } from '../utils/staffBookingFormat';
 
-export default function StaffTopbar({ breadcrumbs, searchInputRef, onNotificationClick }) {
+export default function StaffTopbar({
+  breadcrumbs,
+  searchInputRef,
+  onNotificationClick,
+  onMenuOpen,
+  isMobileMenuOpen = false,
+}) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -13,19 +19,37 @@ export default function StaffTopbar({ breadcrumbs, searchInputRef, onNotificatio
   const roleSubtitle = isAdminRole(user) ? 'Quản trị viên' : 'Nhân viên quầy vé';
 
   return (
-    <header className="relative z-20 flex h-[72px] shrink-0 items-center justify-between border-b border-[#e7e9ed] bg-white px-4 sm:px-8">
-      <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-[13px]">
-        {breadcrumbs.map((item, index) => (
-          <span key={item} className="flex shrink-0 items-center gap-2">
-            {index > 0 && <ChevronRight className="h-3.5 w-3.5 text-[#9ca3af]" />}
-            <span className={index === breadcrumbs.length - 1 ? 'font-semibold text-[#202631]' : 'font-medium text-[#667080]'}>{item}</span>
-          </span>
-        ))}
-      </nav>
+    <header className="relative z-20 flex h-[72px] shrink-0 items-center justify-between border-b border-[#e7e9ed] bg-white px-4 sm:px-6 lg:px-8">
+      <div className="flex min-w-0 items-center gap-2.5">
+        {onMenuOpen && (
+          <button
+            type="button"
+            onClick={onMenuOpen}
+            aria-label="Mở menu nhân viên"
+            aria-expanded={isMobileMenuOpen}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#e7e9ed] text-[#374151] transition hover:bg-slate-100 lg:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+        )}
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-[13px]">
+          {breadcrumbs.map((item, index) => {
+            const isLast = index === breadcrumbs.length - 1;
+            return (
+              <span key={item} className={`${isLast ? 'flex' : 'hidden sm:flex'} min-w-0 items-center gap-2`}>
+                {index > 0 && <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-[#9ca3af] ${isLast ? 'hidden sm:block' : ''}`} />}
+                <span className={`truncate ${isLast ? 'font-semibold text-[#202631]' : 'font-medium text-[#667080]'}`}>{item}</span>
+              </span>
+            );
+          })}
+        </nav>
+      </div>
       <div className="ml-3 flex shrink-0 items-center gap-2 sm:gap-4">
-        <button type="button" onClick={() => searchInputRef?.current?.focus()} className="hidden h-10 w-[264px] items-center justify-between rounded-lg border border-[#e7e9ed] bg-[#f8fafc] px-3 text-[13px] text-[#9ca3af] transition hover:border-slate-300 md:flex">
-          <span>Tìm kiếm hệ thống...</span><span className="text-[12px] font-medium">⌘K</span>
-        </button>
+        {searchInputRef && (
+          <button type="button" onClick={() => searchInputRef.current?.focus()} className="hidden h-10 w-[264px] items-center justify-between rounded-lg border border-[#e7e9ed] bg-[#f8fafc] px-3 text-[13px] text-[#9ca3af] transition hover:border-slate-300 lg:flex">
+            <span>Tìm kiếm hệ thống...</span><span className="text-[12px] font-medium">⌘K</span>
+          </button>
+        )}
         <button type="button" aria-label="Thông báo" onClick={onNotificationClick} className="relative rounded-lg p-2 text-[#374151] transition hover:bg-slate-100">
           <Bell className="h-5 w-5" /><span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#dc2626]" />
         </button>
