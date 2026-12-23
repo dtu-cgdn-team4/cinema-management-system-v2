@@ -44,6 +44,8 @@ export default function StaffPosPage() {
   const lock = useRef(false);
   const seatRequest = useRef(0);
   const heldShowtime = useRef(null);
+  const searchInputRef = useRef(null);
+  const [notice, setNotice] = useState('');
   const [movies, setMovies] = useState([]);
   const [schedule, setSchedule] = useState([]);
   const [activeShowtime, setActiveShowtime] = useState(null);
@@ -62,20 +64,47 @@ export default function StaffPosPage() {
   useEffect(() => {
     let alive = true;
     getStaffPosMovies()
-      .then((list) => { if (alive) setMovies(list); })
-      .catch((err) => alive && setError(errorMessage(err)))
-      .finally(() => alive && setLoading(false));
+      .then((list) => {
+        if (!alive) return;
+        setMovies(list);
+        if (!list.length) setLoading(false);
+      })
+      .catch((err) => {
+        if (!alive) return;
+        setError(errorMessage(err));
+        setLoading(false);
+      });
     return () => { alive = false; };
   }, []);
 
   useEffect(() => {
     if (!movies.length) return undefined;
     let alive = true;
-    Promise.all(movies.filter((movie) => !movie.releaseDate || movie.releaseDate <= date)
-      .map((movie) => getStaffPosShowtimes(movie.id, { date }).then((showtimes) => ({ movie, showtimes }))))
-      .then((rows) => { if (alive) setSchedule(rows.filter((row) => row.showtimes.length)); })
-      .catch((err) => alive && setError(errorMessage(err)))
-      .finally(() => alive && setLoading(false));
+    Promise.allSettled(
+      movies
+        .filter((movie) => !movie.releaseDate || movie.releaseDate <= date)
+        .map((movie) => getStaffPosShowtimes(movie.id, { date }).then((showtimes) => ({ movie, showtimes }))),
+    ).then((results) => {
+      if (!alive) return;
+      const fulfilledRows = [];
+      let firstError = null;
+      results.forEach((res) => {
+        if (res.status === 'fulfilled') {
+          if (res.value.showtimes.length) fulfilledRows.push(res.value);
+        } else if (!firstError) {
+          firstError = res.reason;
+        }
+      });
+      setSchedule(fulfilledRows);
+      if (firstError) {
+        setError(
+          fulfilledRows.length
+            ? 'Một số phim chưa tải được suất chiếu. Vui lòng thử lại nếu cần.'
+            : errorMessage(firstError),
+        );
+      }
+      setLoading(false);
+    });
     return () => { alive = false; };
   }, [date, movies, refreshTick]);
 
@@ -222,6 +251,8 @@ export default function StaffPosPage() {
     setCheckout(null);
     setHeldIds(new Set());
     setPaymentHeader(DEFAULT_PAYMENT_HEADER);
+    setSchedule([]);
+    setNotice('');
     setError('');
     if (movies.length > 0) setLoading(true);
     setRefreshTick((tick) => tick + 1);
@@ -241,10 +272,18 @@ export default function StaffPosPage() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
         <StaffTopbar
           breadcrumbs={breadcrumbs}
+          searchInputRef={step === 1 ? searchInputRef : undefined}
+          onNotificationClick={() => setNotice('Hệ thống bán vé tại quầy đang hoạt động ổn định.')}
           onMenuOpen={() => setIsMobileMenuOpen(true)}
           isMobileMenuOpen={isMobileMenuOpen}
         />
         <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8">
+          {notice && (
+            <div role="status" className="mb-4 flex items-center justify-between gap-3 rounded-[10px] border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-800">
+              <span>{notice}</span>
+              <button type="button" onClick={() => setNotice('')} className="font-semibold hover:underline">Đóng</button>
+            </div>
+          )}
           <h1 className="text-[24px] leading-tight font-semibold text-[#202631] sm:text-[30px]">{pageTitle}</h1>
           <p className="mt-1.5 text-[14px] text-[#667085]">{pageSubtitle}</p>
           <div className="mt-5 grid max-w-[796px] grid-cols-2 gap-3 sm:grid-cols-4">
@@ -266,7 +305,11 @@ export default function StaffPosPage() {
                   <StaffDatePicker
                     value={date}
                     onChange={(nextDate) => {
-                      if (movies.length > 0) setLoading(true);
+                      if (movies.length > 0) {
+                        setSchedule([]);
+                        setLoading(true);
+                      }
+                      setNotice('');
                       setError('');
                       setActiveShowtime(null);
                       setFormatFilter('');
@@ -277,6 +320,7 @@ export default function StaffPosPage() {
                 <label className="min-w-0 flex-1 text-[12px] font-semibold text-[#667085]">
                   Tìm kiếm phim
                   <input
+                    ref={searchInputRef}
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Nhập tên phim cần bán..."

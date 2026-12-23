@@ -299,6 +299,9 @@ export default function AdminMovieEditPage() {
     if (!form.trailerUrl.trim()) errors.trailerUrl = 'Vui lòng nhập đường dẫn trailer.';
     if (form.theLoaiIds.length === 0) errors.theLoaiIds = 'Vui lòng chọn ít nhất một thể loại.';
     if (!form.noiDung.trim()) errors.noiDung = 'Vui lòng nhập nội dung phim.';
+    if (initialSchedulesSignature && initialSchedulesSignature !== '[]' && roomSchedules.length === 0) {
+      errors.lichChieu = 'Không thể xóa toàn bộ lịch chiếu hiện có. Vui lòng giữ lại ít nhất một suất chiếu.';
+    }
     return errors;
   };
 

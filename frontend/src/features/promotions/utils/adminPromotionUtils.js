@@ -89,6 +89,13 @@ export function extractPromotionFieldErrors(err) {
   if (details && typeof details === 'object') {
     return details;
   }
+  if (
+    err?.response?.data?.errorCode === 'VALIDATION_ERROR' &&
+    err?.response?.data?.data &&
+    typeof err.response.data.data === 'object'
+  ) {
+    return err.response.data.data;
+  }
   return {};
 }
 
@@ -120,8 +127,8 @@ export function validatePromotionForm(form, { imageFile, requireImage = true } =
   }
 
   const valueNum = Number(form.discountValue);
-  if (!form.discountValue || Number.isNaN(valueNum) || valueNum <= 0) {
-    errors.discountValue = 'Mức giảm giá phải lớn hơn 0.';
+  if (!form.discountValue || Number.isNaN(valueNum) || valueNum < 1) {
+    errors.discountValue = 'Mức giảm giá phải từ 1 trở lên.';
   } else if (form.discountType === 'PHAN_TRAM' && valueNum > 100) {
     errors.discountValue = 'Mức giảm theo phần trăm không được vượt quá 100%.';
   }
