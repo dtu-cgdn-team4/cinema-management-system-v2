@@ -58,6 +58,8 @@ export default function StaffDatePicker({ value, onChange }) {
     setIsOpen(false);
   };
 
+  const isToday = value === toDateKey(new Date());
+
   return (
     <div ref={rootRef} className="relative mt-1.5">
       <button
@@ -65,12 +67,13 @@ export default function StaffDatePicker({ value, onChange }) {
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((open) => !open)}
-        className="flex h-[38px] w-full items-center justify-between rounded-lg border border-[#e4e7ec] bg-white px-2.5 text-left text-xs font-medium text-[#202631] hover:border-slate-300 focus:border-red-400 focus:outline-none"
+        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-[#e4e7ec] bg-white px-2.5 text-left text-xs font-medium text-[#202631] hover:border-slate-300 focus:border-red-400 focus:outline-none"
       >
-        <span>{formatDate(value)}</span><CalendarDays size={15} className="text-[#667085]" />
+        <span className="truncate">{formatDate(value)}{isToday ? ' (Hôm nay)' : ''}</span>
+        <CalendarDays size={15} className="shrink-0 text-[#667085]" />
       </button>
       {isOpen && (
-        <div role="dialog" aria-label="Chọn ngày chiếu" className="absolute top-full left-0 z-40 mt-1 w-[280px] rounded-xl border border-[#e4e7ec] bg-white p-3 shadow-xl">
+        <div role="dialog" aria-label="Chọn ngày chiếu" className="absolute top-full left-0 z-40 mt-1 w-[280px] max-w-[calc(100vw-2rem)] rounded-xl border border-[#e4e7ec] bg-white p-3 shadow-xl">
           <div className="flex items-center justify-between">
             <button type="button" aria-label="Tháng trước" onClick={() => changeMonth(-1)} className="grid h-8 w-8 place-items-center rounded-lg text-[#475467] hover:bg-slate-100"><ChevronLeft size={17} /></button>
             <p className="text-sm font-semibold text-[#202631]">Tháng {visibleMonth.getMonth() + 1}, {visibleMonth.getFullYear()}</p>
