@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Armchair, CheckCircle2, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AdminLayout from '@/layouts/AdminLayout';
 import { useAuth } from '@/context/AuthContext';
 import { errorMessage } from '@/services/apiClient';
 import { fetchActiveCinemas, fetchAdminRooms } from '../api/adminRoomApi';
-import { isAdminUser, MAX_KEYWORD_LENGTH, NO_CREATE_PERMISSION_MSG } from '../utils/roomHelpers';
+import {
+  groupCinemasByCity,
+  isAdminUser,
+  MAX_KEYWORD_LENGTH,
+  NO_CREATE_PERMISSION_MSG,
+} from '../utils/roomHelpers';
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
 
@@ -27,6 +32,7 @@ export default function AdminRoomListPage() {
   const [toast, setToast] = useState(() => location.state?.toast ?? null);
   const [refreshKey, setRefreshKey] = useState(0);
   const toastTimerRef = useRef(null);
+  const cinemaGroups = useMemo(() => groupCinemasByCity(cinemas), [cinemas]);
 
   useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
 
@@ -226,10 +232,14 @@ export default function AdminRoomListPage() {
                 className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 outline-none transition focus:border-[#E11D48]"
               >
                 <option value="">Tất cả rạp</option>
-                {cinemas.map((cinema) => (
-                  <option key={cinema.id} value={String(cinema.id)}>
-                    {cinema.name}
-                  </option>
+                {cinemaGroups.map((group) => (
+                  <optgroup key={group.city} label={group.city}>
+                    {group.cinemas.map((cinema) => (
+                      <option key={cinema.id} value={String(cinema.id)}>
+                        {cinema.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
 
