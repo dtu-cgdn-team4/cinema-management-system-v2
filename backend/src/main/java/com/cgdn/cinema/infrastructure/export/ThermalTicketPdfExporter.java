@@ -48,6 +48,7 @@ public class ThermalTicketPdfExporter {
     private static final Color MUTED_GRAY = new Color(90, 96, 110);
     private static final Color BORDER_GRAY = new Color(210, 214, 222);
     private static final Color SEAT_BG = new Color(245, 246, 250);
+    private static final Color REPRINT_RED = new Color(220, 38, 38);
 
     private final byte[] regularFontBytes;
     private final byte[] boldFontBytes;
@@ -59,6 +60,11 @@ public class ThermalTicketPdfExporter {
 
     /** Sinh PDF khổ 80mm cho đơn đặt vé; mỗi ghế trong đơn là một trang vé riêng. */
     public byte[] export(Detail detail) {
+        return export(detail, 0);
+    }
+
+    /** Sinh PDF khổ 80mm kèm nhãn bản in lại nếu {@code reprintNumber > 0}. */
+    public byte[] export(Detail detail, int reprintNumber) {
         if (detail == null || detail.seats().isEmpty()) {
             throw new BusinessException(ErrorCode.PDF_EXPORT_FAILED);
         }
@@ -79,7 +85,8 @@ public class ThermalTicketPdfExporter {
                         new Font(regularBase, 7.5f, Font.NORMAL, MUTED_GRAY),
                         new Font(boldBase, 7.5f),
                         new Font(boldBase, 16f),
-                        new Font(regularBase, 7f));
+                        new Font(regularBase, 7f),
+                        new Font(boldBase, 8.5f, Font.NORMAL, REPRINT_RED));
 
                 List<SeatItem> seats = detail.seats();
                 int totalSeats = seats.size();
@@ -87,7 +94,8 @@ public class ThermalTicketPdfExporter {
                     if (i > 0) {
                         document.newPage();
                     }
-                    renderTicketPage(document, detail, seats.get(i), i + 1, totalSeats, fonts);
+                    renderTicketPage(document, detail, seats.get(i), i + 1, totalSeats,
+                            reprintNumber, fonts);
                 }
             }
             return out.toByteArray();
@@ -106,6 +114,7 @@ public class ThermalTicketPdfExporter {
             SeatItem seat,
             int index,
             int totalSeats,
+            int reprintNumber,
             TicketFonts fonts) throws DocumentException, IOException {
         Summary summary = detail.summary();
         addCenteredParagraph(document,
@@ -116,7 +125,12 @@ public class ThermalTicketPdfExporter {
         }
 
         addDivider(document);
-        addCenteredParagraph(document, "VÉ XEM PHIM / MOVIE TICKET", fonts.sectionTitle(), 6f);
+        addCenteredParagraph(document, "VÉ XEM PHIM / MOVIE TICKET", fonts.sectionTitle(),
+                reprintNumber > 0 ? 2f : 6f);
+        if (reprintNumber > 0) {
+            addCenteredParagraph(document, "BẢN IN LẠI LẦN " + reprintNumber,
+                    fonts.reprintBanner(), 6f);
+        }
 
         PdfPTable infoTable = new PdfPTable(new float[]{1.05f, 1.55f});
         infoTable.setWidthPercentage(100f);
@@ -250,6 +264,7 @@ public class ThermalTicketPdfExporter {
             Font label,
             Font value,
             Font seatCode,
-            Font codeFooter) {
+            Font codeFooter,
+            Font reprintBanner) {
     }
 }

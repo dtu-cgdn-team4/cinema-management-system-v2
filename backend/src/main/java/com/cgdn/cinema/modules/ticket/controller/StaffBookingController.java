@@ -3,9 +3,13 @@ package com.cgdn.cinema.modules.ticket.controller;
 import com.cgdn.cinema.common.response.ApiResponse;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
+import com.cgdn.cinema.modules.ticket.dto.request.ReprintTicketRequest;
+import com.cgdn.cinema.modules.ticket.dto.request.SeatCheckinRequest;
 import com.cgdn.cinema.modules.ticket.dto.response.CollectBookingResponse;
 import com.cgdn.cinema.modules.ticket.dto.response.StaffBookingDetailResponse;
 import com.cgdn.cinema.modules.ticket.dto.response.StaffBookingListResponse;
+import com.cgdn.cinema.modules.ticket.dto.response.TicketCheckinLookupResponse;
+import com.cgdn.cinema.modules.ticket.dto.response.TicketCheckinResponse;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PickupStatusFilter;
 import com.cgdn.cinema.modules.ticket.service.StaffBookingService;
 import com.cgdn.cinema.security.CustomUserDetails;
@@ -13,6 +17,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.Locale;
 import org.springframework.http.CacheControl;
@@ -25,6 +30,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -60,6 +66,25 @@ public class StaffBookingController {
                         paidDate, showtimeDate, page, size));
     }
 
+    @GetMapping("/checkin/lookup")
+    @PreAuthorize("hasRole('STAFF')")
+    @Operation(summary = "Tra cứu mã QR và trạng thái soát vé từng ghế trước khi vào rạp")
+    public ApiResponse<TicketCheckinLookupResponse> lookupCheckinByQr(
+            @AuthenticationPrincipal CustomUserDetails principal,
+            @RequestParam("code") String code) {
+        return ApiResponse.success(service.lookupCheckinByQr(principal, code));
+    }
+
+    @PostMapping("/checkin")
+    @PreAuthorize("hasRole('STAFF')")
+    @Operation(summary = "Xác nhận soát vé vào rạp 1 lần dùng theo từng ghế")
+    public ApiResponse<TicketCheckinResponse> checkInSeats(
+            @AuthenticationPrincipal CustomUserDetails principal,
+            @Valid @RequestBody SeatCheckinRequest request) {
+        return ApiResponse.success("Soát vé vào rạp thành công",
+                service.checkInSeats(principal, request));
+    }
+
     @GetMapping("/{bookingCode}")
     @Operation(summary = "Xem chi tiết đơn đặt vé để đối chiếu QR và xem trước vé PDF")
     public ApiResponse<StaffBookingDetailResponse> getBookingDetail(
@@ -93,9 +118,26 @@ public class StaffBookingController {
     public ResponseEntity<byte[]> exportBookingPdf(
             @AuthenticationPrincipal CustomUserDetails principal,
             @PathVariable("bookingCode") String bookingCode) {
-        byte[] pdfBytes = service.exportBookingPdf(principal, bookingCode);
+        return pdfResponse(service.exportBookingPdf(principal, bookingCode), "ve-", bookingCode);
+    }
+
+    @PostMapping("/{bookingCode}/reprint-pdf")
+    @PreAuthorize("hasRole('STAFF')")
+    @Operation(summary = "In lại vé PDF 80mm có lý do bắt buộc và ghi nhận lịch sử cảnh báo")
+    public ResponseEntity<byte[]> reprintBookingPdf(
+            @AuthenticationPrincipal CustomUserDetails principal,
+            @PathVariable("bookingCode") String bookingCode,
+            @Valid @RequestBody ReprintTicketRequest request) {
+        return pdfResponse(
+                service.reprintBookingPdf(principal, bookingCode, request),
+                "ve-reprint-",
+                bookingCode);
+    }
+
+    private ResponseEntity<byte[]> pdfResponse(
+            byte[] pdfBytes, String prefix, String bookingCode) {
         String safeCode = bookingCode.trim().replaceAll("[^a-zA-Z0-9_-]", "");
-        String filename = "ve-" + (safeCode.isEmpty() ? "ticket" : safeCode) + ".pdf";
+        String filename = prefix + (safeCode.isEmpty() ? "ticket" : safeCode) + ".pdf";
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_PDF);

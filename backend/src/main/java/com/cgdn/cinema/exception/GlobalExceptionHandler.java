@@ -74,15 +74,18 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
         }
         if (isRegistration(request)) {
             return ResponseEntity.badRequest()
+                    .contentType(MediaType.APPLICATION_JSON)
                     .body(ApiResponse.error(400, REGISTRATION_VALIDATION_MESSAGE, fieldErrors));
         }
         ErrorCode code = ErrorCode.VALIDATION_ERROR;
         if (COMPLETE_PROFILE_PATH.equals(request.getRequestURI()) || usesFieldErrors(request)) {
             return ResponseEntity.status(code.getStatus())
+                    .contentType(MediaType.APPLICATION_JSON)
                     .body(ApiResponse.errorWithErrors(
                             code.getStatus().value(), code.getCode(), code.getMessage(), fieldErrors));
         }
         return ResponseEntity.status(code.getStatus())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.error(code.getStatus().value(), code.getCode(), code.getMessage(), fieldErrors));
     }
 

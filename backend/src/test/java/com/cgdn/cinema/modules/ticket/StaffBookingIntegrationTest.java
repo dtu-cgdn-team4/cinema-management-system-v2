@@ -8,6 +8,7 @@ import com.cgdn.cinema.security.CustomUserDetails;
 import com.cgdn.cinema.security.JwtTokenProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -35,6 +36,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -177,6 +179,7 @@ class StaffBookingIntegrationTest {
                 NOW.minusDays(1), NOW.minusDays(1),
                 NOW.minusHours(2), NOW.minusHours(2),
                 NOW.minusHours(1), NOW.minusHours(1));
+        jdbc.update("update dat_ve set so_lan_in_ve = 1 where id = 6003");
 
         jdbc.update("""
                 insert into ghe_suat_chieu (suat_chieu_id, ghe_id, nguoi_dung_id, dat_ve_id, gia, trang_thai_ghe) values
@@ -368,14 +371,23 @@ class StaffBookingIntegrationTest {
         LocalDateTime collectedAfterPendingPdf = jdbc.queryForObject(
                 "select nhan_ve_luc from dat_ve where id = 6001", LocalDateTime.class);
         assertThat(collectedAfterPendingPdf).isNull();
+        Integer printCount6001 = jdbc.queryForObject(
+                "select so_lan_in_ve from dat_ve where id = 6001", Integer.class);
+        assertThat(printCount6001).isEqualTo(1);
 
+        // Lần gọi GET /pdf thứ 2 bị chặn, bắt buộc dùng /reprint-pdf kèm lý do
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .accept(MediaType.APPLICATION_PDF))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("TICKET_REPRINT_REASON_REQUIRED"));
+
+        // Đơn 6003 (đã COLLECTED trước đó) được backfill so_lan_in_ve = 1 nên GET /pdf cũng yêu cầu lý do
         mvc.perform(get("/api/v1/staff/bookings/VE-20261125-03/pdf")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
-                .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
-        LocalDateTime collectedAfterReprint = jdbc.queryForObject(
-                "select nhan_ve_luc from dat_ve where id = 6003", LocalDateTime.class);
-        assertThat(collectedAfterReprint).isEqualTo(NOW.minusMinutes(20));
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .accept(MediaType.APPLICATION_PDF))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("TICKET_REPRINT_REASON_REQUIRED"));
 
         mvc.perform(get("/api/v1/staff/bookings/VE-20261124-09/pdf")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
@@ -384,12 +396,314 @@ class StaffBookingIntegrationTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.errorCode").value("BOOKING_EXPIRED"));
 
-        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01/pdf")
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-02/pdf")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
                         .header(HttpHeaders.ORIGIN, "http://localhost:5174"))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
                         containsString(HttpHeaders.CONTENT_DISPOSITION)));
+    }
+
+    @Test
+    void enforcesReprintReasonLogsHistoryAlertsAndAdminVerification() throws Exception {
+        // Vé chưa in lần đầu không thể dùng endpoint in lại
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/reprint-pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reasonCode":"KET_GIAY"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"));
+
+        // In lần đầu vé 6001 & 6002
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-01/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/staff/bookings/VE-20261125-02/pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isOk());
+
+        // Lý do KHAC thiếu mô tả -> 400
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/reprint-pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reasonCode":"KHAC","reasonDetail":"ngan"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"));
+
+        // In lại lần 1 cho 6001 -> chưa cảnh báo bất thường, PDF có nhãn BẢN IN LẠI LẦN 1
+        MvcResult reprint1 = mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/reprint-pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reasonCode":"KET_GIAY","reasonDetail":"Máy in kẹt cuộn giấy"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andReturn();
+        try (PdfReader reader = new PdfReader(reprint1.getResponse().getContentAsByteArray())) {
+            String pageText = new PdfTextExtractor(reader).getTextFromPage(1);
+            assertThat(pageText).contains("BẢN IN LẠI LẦN 1");
+        }
+
+        // In lại lần 2 cho 6001 -> kích hoạt DON_VE_VUOT_NGUONG
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/reprint-pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reasonCode":"MO_QR"}
+                                """))
+                .andExpect(status().isOk());
+
+        // In lại lần 1 cho 6002 (lần thứ 3 trong ngày của nhân viên 101) -> kích hoạt NHAN_VIEN_VUOT_NGUONG
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-02/reprint-pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reasonCode":"KHACH_MAT_RACH_VE"}
+                                """))
+                .andExpect(status().isOk());
+
+        // Staff gọi API Admin bị chặn 403
+        mvc.perform(get("/api/v1/admin/bookings/reprints")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token))
+                .andExpect(status().isForbidden());
+
+        // Admin xem lịch sử & cảnh báo (kiểm tra rõ alertType & tìm kiếm SĐT có khoảng trắng)
+        mvc.perform(get("/api/v1/admin/bookings/reprints")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .param("onlyAlerts", "true")
+                        .param("keyword", "0905 123 456"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.counts.totalReprints").value(3))
+                .andExpect(jsonPath("$.data.counts.unverifiedAlerts").value(2))
+                .andExpect(jsonPath("$.data.counts.flaggedStaffToday").value(1))
+                .andExpect(jsonPath("$.data.reprints.content", hasSize(1)))
+                .andExpect(jsonPath("$.data.reprints.content[0].alertType").value("DON_VE_VUOT_NGUONG"));
+
+        mvc.perform(get("/api/v1/admin/bookings/reprints")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .param("onlyAlerts", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reprints.content", hasSize(2)))
+                .andExpect(jsonPath("$.data.reprints.content[0].alertType").value("NHAN_VIEN_VUOT_NGUONG"))
+                .andExpect(jsonPath("$.data.reprints.content[1].alertType").value("DON_VE_VUOT_NGUONG"));
+
+        // Kiểm tra Accept: application/pdf khi lỗi validation vẫn trả 400 JSON (không bị 406)
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-01/reprint-pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .accept(MediaType.APPLICATION_PDF)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reasonCode":""}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+
+        Long firstAlertId = jdbc.queryForObject(
+                "select id from lich_su_in_lai_ve where canh_bao_bat_thuong = true order by id desc limit 1",
+                Long.class);
+        // Staff bị chặn 403 khi đánh dấu xác minh
+        mvc.perform(patch("/api/v1/admin/bookings/reprints/" + firstAlertId + "/verify")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"note":"staff self verify"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(patch("/api/v1/admin/bookings/reprints/" + firstAlertId + "/verify")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"note":"Đã gọi xác minh khách hàng An"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.verified").value(true))
+                .andExpect(jsonPath("$.data.verifyNote").value("Đã gọi xác minh khách hàng An"));
+    }
+
+    @Test
+    void enforcesSingleUsePerSeatQrCheckinAndBlocksReuse() throws Exception {
+        // Vé ONLINE 6001 (F5, F6) chưa collect vẫn được soát QR vào rạp theo từng ghế
+        mvc.perform(get("/api/v1/staff/bookings/checkin/lookup")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("code", "VE-20261125-01-F5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bookingCode").value("VE-20261125-01"))
+                .andExpect(jsonPath("$.data.scannedSeatCode").value("F5"))
+                .andExpect(jsonPath("$.data.alreadyUsed").value(false))
+                .andExpect(jsonPath("$.data.seats", hasSize(2)));
+
+        // Xác nhận soát ghế F5
+        mvc.perform(post("/api/v1/staff/bookings/checkin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bookingCode":"VE-20261125-01","seatCodes":["F5"]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.checkedInSeats", contains("F5")))
+                .andExpect(jsonPath("$.data.totalCheckedInSeats").value(1));
+
+        // Quét lại QR ghế F5 lần 2 -> lookup báo alreadyUsed=true & POST /checkin chặn 409
+        mvc.perform(get("/api/v1/staff/bookings/checkin/lookup")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("code", "VE-20261125-01-F5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.alreadyUsed").value(true));
+
+        mvc.perform(post("/api/v1/staff/bookings/checkin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bookingCode":"VE-20261125-01","seatCodes":["F5"]}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("TICKET_SEAT_ALREADY_CHECKED_IN"))
+                .andExpect(jsonPath("$.message", containsString("F5")))
+                .andExpect(jsonPath("$.message", containsString("Minh Anh")));
+
+        // Ghế F6 cùng đơn vẫn soát vào rạp bình thường; nhưng gửi cả ["F6", "F5"] nếu 1 ghế lỗi thì rollback sạch
+        mvc.perform(post("/api/v1/staff/bookings/checkin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bookingCode":"VE-20261125-01","seatCodes":["F6"]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalCheckedInSeats").value(2));
+
+        // Kiểm tra seatCodes có phần tử null -> 400 VALIDATION_ERROR (không NPE thành 400 INVALID_REQUEST)
+        mvc.perform(post("/api/v1/staff/bookings/checkin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bookingCode":"VE-20261125-02","seatCodes":[null]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+
+        // Kiểm tra rollback nguyên tử khi soát nhiều ghế mà có ghế đã bị soát (đưa F5 về đã soát, giữ D4 hoặc test trực tiếp trên 6001)
+        jdbc.update("update ghe_suat_chieu set soat_ve_luc = null, soat_ve_boi_id = null where dat_ve_id = 6001 and ghe_id = 5001");
+        mvc.perform(post("/api/v1/staff/bookings/checkin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bookingCode":"VE-20261125-01","seatCodes":["F5","F6"]}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("TICKET_SEAT_ALREADY_CHECKED_IN"));
+        LocalDateTime f5AfterFailedBatch = jdbc.queryForObject(
+                "select soat_ve_luc from ghe_suat_chieu where dat_ve_id = 6001 and ghe_id = 5001",
+                LocalDateTime.class);
+        assertThat(f5AfterFailedBatch).isNull();
+        // Soát lại F5 đơn lẻ để đưa đơn 6001 về trạng thái đã dùng hết cả 2 ghế cho assertion dưới
+        mvc.perform(post("/api/v1/staff/bookings/checkin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bookingCode":"VE-20261125-01","seatCodes":["F5"]}
+                                """))
+                .andExpect(status().isOk());
+
+        // Quét QR cả đơn lúc này báo alreadyUsed=true
+        mvc.perform(get("/api/v1/staff/bookings/checkin/lookup")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("code", "VE-20261125-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.alreadyUsed").value(true));
+
+        // Vé hết hạn -> lookup báo expired=true, POST checkin trả 409 BOOKING_EXPIRED
+        mvc.perform(get("/api/v1/staff/bookings/checkin/lookup")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("code", "VE-20261124-09-F5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.expired").value(true));
+
+        mvc.perform(post("/api/v1/staff/bookings/checkin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bookingCode":"VE-20261124-09","seatCodes":["F5"]}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_EXPIRED"));
+
+        // Rạp khác & Admin/Customer đều bị chặn đúng RBAC cho các endpoint mới
+        mvc.perform(get("/api/v1/staff/bookings/checkin/lookup")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .param("code", "VE-HCM-01-A1"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("QR_CODE_INVALID"));
+
+        mvc.perform(post("/api/v1/staff/bookings/checkin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bookingCode":"VE-HCM-01","seatCodes":["A1"]}
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_NOT_FOUND"));
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-HCM-01/reprint-pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffCinema1Token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reasonCode":"KET_GIAY"}
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("BOOKING_NOT_FOUND"));
+
+        mvc.perform(post("/api/v1/staff/bookings/checkin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bookingCode":"VE-20261125-02","seatCodes":["D4"]}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/v1/staff/bookings/checkin/lookup")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .param("code", "VE-20261125-02"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-02/reprint-pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reasonCode":"KET_GIAY"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/v1/staff/bookings/checkin/lookup")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken)
+                        .param("code", "VE-20261125-02"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/v1/staff/bookings/checkin")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"bookingCode":"VE-20261125-02","seatCodes":["D4"]}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/v1/staff/bookings/VE-20261125-02/reprint-pdf")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reasonCode":"KET_GIAY"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/v1/admin/bookings/reprints")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken))
+                .andExpect(status().isForbidden());
     }
 
     @Test
