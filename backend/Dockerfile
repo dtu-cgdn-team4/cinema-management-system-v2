@@ -3,12 +3,11 @@
 FROM maven:3.9-eclipse-temurin-17-alpine AS builder
 WORKDIR /app
 
-# Cache Maven dependencies before copying source
+# Cache Maven repository across builds via BuildKit (skip go-offline which re-checks unused BOMs)
 COPY pom.xml .
-RUN mvn dependency:go-offline -B
-
 COPY src ./src
-RUN mvn package -DskipTests -B
+RUN --mount=type=cache,id=galaxy-cinema-maven,target=/root/.m2,sharing=locked \
+    mvn package -DskipTests -B
 
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
