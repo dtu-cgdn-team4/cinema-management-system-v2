@@ -3,9 +3,15 @@ import { CheckCircle2 } from 'lucide-react';
 import { errorMessage } from '@/services/apiClient';
 import { formatDate, formatTime, formatVnd } from '@/utils/format';
 import { getStaffPosMovies, getStaffPosSeatMap, getStaffPosShowtimes, holdCounterSeats, checkoutCounter } from '../api/staffPosApi';
-import { fetchStaffBookingPdfBlob, extractStaffErrorMessage } from '../api/staffBookingApi';
+import {
+  extractStaffErrorInfo,
+  extractStaffErrorMessage,
+  fetchStaffBookingPdfBlob,
+  reprintStaffBookingPdfBlob,
+} from '../api/staffBookingApi';
 import { holdAndCheckout } from '../utils/counterPayment';
 import SeatMap from '@/features/booking/components/SeatMap';
+import ReprintReasonModal from '../components/ReprintReasonModal';
 import StaffTopbar from '../components/StaffTopbar';
 import StaffSidebar, { StaffMobileSidebar } from '../components/StaffSidebar';
 import StaffDatePicker from '../components/StaffDatePicker';
@@ -35,6 +41,15 @@ const DEFAULT_PAYMENT_HEADER = {
 const formatSeatList = (seats) =>
   seats.map((seat) => (seat.type === 'VIP' ? `${seat.label} (VIP)` : seat.label)).join(', ');
 
+const downloadPdfBlob = (blob, bookingCode) => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${bookingCode}.pdf`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+};
+
 export default function StaffPosPage() {
   const [date, setDate] = useState(todayKey);
   const [query, setQuery] = useState('');
@@ -54,6 +69,10 @@ export default function StaffPosPage() {
   const [heldIds, setHeldIds] = useState(new Set());
   const [step, setStep] = useState(1);
   const [completedBooking, setCompletedBooking] = useState(null);
+  const [printCount, setPrintCount] = useState(0);
+  const [reprintTarget, setReprintTarget] = useState(null);
+  const [isReprinting, setIsReprinting] = useState(false);
+  const [reprintError, setReprintError] = useState('');
   const [paymentHeader, setPaymentHeader] = useState(DEFAULT_PAYMENT_HEADER);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -225,19 +244,56 @@ export default function StaffPosPage() {
     loadSeats(showtime.id);
   };
   const printTicket = async () => {
-    if (lock.current) return;
+    const code = completedBooking?.bookingCode;
+    if (lock.current || !code) return;
+    if (printCount >= 1) {
+      setReprintError('');
+      setReprintTarget({ bookingCode: code, printCount });
+      return;
+    }
     lock.current = true;
     setError('');
     try {
-      const blob = await fetchStaffBookingPdfBlob(completedBooking.bookingCode);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = completedBooking.bookingCode + '.pdf';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (err) { setError(await extractStaffErrorMessage(err)); }
-    finally { lock.current = false; }
+      const blob = await fetchStaffBookingPdfBlob(code);
+      downloadPdfBlob(blob, code);
+      setPrintCount(1);
+      setNotice(`Đã xuất vé PDF lần đầu cho đơn ${code}.`);
+    } catch (err) {
+      const { errorCode, message } = await extractStaffErrorInfo(err);
+      if (errorCode === 'TICKET_REPRINT_REASON_REQUIRED') {
+        setPrintCount(1);
+        setReprintError('');
+        setReprintTarget({ bookingCode: code, printCount: 1 });
+        return;
+      }
+      setError(message);
+    } finally {
+      lock.current = false;
+    }
+  };
+
+  const closeReprintModal = () => {
+    if (isReprinting) return;
+    setReprintTarget(null);
+    setReprintError('');
+  };
+
+  const submitReprintPdf = async ({ reasonCode, reasonDetail }) => {
+    const code = reprintTarget?.bookingCode;
+    if (!code || isReprinting) return;
+    setIsReprinting(true);
+    setReprintError('');
+    try {
+      const blob = await reprintStaffBookingPdfBlob(code, { reasonCode, reasonDetail });
+      downloadPdfBlob(blob, code);
+      setPrintCount((count) => Math.max(1, count) + 1);
+      setReprintTarget(null);
+      setNotice(`Đã in lại vé ${code} (đã ghi nhận lý do vào lịch sử).`);
+    } catch (err) {
+      setReprintError(await extractStaffErrorMessage(err));
+    } finally {
+      setIsReprinting(false);
+    }
   };
 
   const startNewSale = () => {
@@ -248,6 +304,9 @@ export default function StaffPosPage() {
     setSeatMap(null);
     setSelected([]);
     setCompletedBooking(null);
+    setPrintCount(0);
+    setReprintTarget(null);
+    setReprintError('');
     setCheckout(null);
     setHeldIds(new Set());
     setPaymentHeader(DEFAULT_PAYMENT_HEADER);
@@ -558,6 +617,9 @@ export default function StaffPosPage() {
               onComplete={(booking) => {
                 heldShowtime.current = null;
                 setCompletedBooking(booking);
+                setPrintCount(0);
+                setReprintTarget(null);
+                setReprintError('');
                 setStep(4);
               }}
             />
@@ -581,7 +643,7 @@ export default function StaffPosPage() {
                     onClick={printTicket}
                     className="min-w-[180px] rounded-[10px] bg-[#ea384d] px-6 py-3 text-[14px] font-semibold text-white transition hover:bg-[#d92d42] disabled:opacity-50"
                   >
-                    In vé
+                    {printCount >= 1 ? 'In lại vé (cần lý do)' : 'In vé'}
                   </button>
                   <button
                     type="button"
@@ -650,6 +712,14 @@ export default function StaffPosPage() {
           )}
         </main>
       </div>
+      <ReprintReasonModal
+        key={reprintTarget?.bookingCode ?? 'closed-pos-reprint'}
+        target={reprintTarget}
+        isSubmitting={isReprinting}
+        errorMessage={reprintError}
+        onClose={closeReprintModal}
+        onSubmit={submitReprintPdf}
+      />
     </div>
   );
 }
