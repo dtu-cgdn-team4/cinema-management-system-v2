@@ -84,6 +84,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/admin/**", "/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/staff/bookings/*/collect").hasRole("STAFF")
                         .requestMatchers(HttpMethod.GET, "/api/v1/staff/bookings/*/pdf").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/staff/bookings/*/reprint-pdf").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/staff/bookings/checkin/lookup").hasRole("STAFF")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/staff/bookings/checkin").hasRole("STAFF")
                         .requestMatchers("/api/v1/staff/**", "/api/v1/counter/**").hasAnyRole("STAFF", "ADMIN")
                         .anyRequest().authenticated())
                 .addFilterAfter(

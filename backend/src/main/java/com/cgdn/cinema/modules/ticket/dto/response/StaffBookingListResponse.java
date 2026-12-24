@@ -28,7 +28,8 @@ public record StaffBookingListResponse(
             String currency,
             PickupStatus pickupStatus,
             LocalDateTime paidAt,
-            LocalDateTime collectedAt) {
+            LocalDateTime collectedAt,
+            int printCount) {
 
         public Item {
             seats = seats == null ? List.of() : List.copyOf(seats);

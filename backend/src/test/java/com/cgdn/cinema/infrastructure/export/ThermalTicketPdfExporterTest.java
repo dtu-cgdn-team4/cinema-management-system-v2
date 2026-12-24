@@ -7,6 +7,7 @@ import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PaymentIt
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.SeatItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Summary;
 import com.lowagie.text.pdf.PdfReader;
+import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -64,6 +65,13 @@ class ThermalTicketPdfExporterTest {
             assertThat(reader.getNumberOfPages()).isEqualTo(2);
             assertThat(reader.getPageSize(1).getWidth()).isBetween(225f, 228f);
             assertThat(reader.getPageSize(2).getWidth()).isBetween(225f, 228f);
+        }
+
+        byte[] reprintPdf = exporter.export(detail, 2);
+        try (PdfReader reader = new PdfReader(reprintPdf)) {
+            assertThat(reader.getNumberOfPages()).isEqualTo(2);
+            String page1Text = new PdfTextExtractor(reader).getTextFromPage(1);
+            assertThat(page1Text).contains("BẢN IN LẠI LẦN 2");
         }
     }
 

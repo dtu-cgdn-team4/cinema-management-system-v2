@@ -104,7 +104,9 @@ class CounterTransferIntegrationTest {
                 });
         mvc.perform(get("/api/v1/staff/bookings/" + paid.bookingCode()).with(user(staff)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.channel").value("TAI_QUAY"));
-        mvc.perform(get(paid.pdfUrl()).with(user(staff))).andExpect(status().isOk());
+        mvc.perform(get(paid.pdfUrl()).with(user(staff)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("TICKET_REPRINT_REASON_REQUIRED"));
         assertThat(jdbc.queryForObject("select count(*) from dat_ve where nhan_vien_id = ?",
                 Integer.class, employee.getId())).isEqualTo(1);
         jdbc.update("update nguoi_dung set rap_id = ? where id = ?", 2L, employee.getId());
