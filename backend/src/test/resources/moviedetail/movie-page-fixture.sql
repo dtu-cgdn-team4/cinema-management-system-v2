@@ -52,6 +52,7 @@ VALUES
     (9607, 9302, 9510, 'DA_THANH_TOAN', NULL),
     (9608, 9310, 9510, 'DA_THANH_TOAN', NULL);
 
-INSERT INTO bang_gia (thu_trong_tuan, loai_ghe, gia)
-VALUES (1, 'VIP', 70001), (2, 'VIP', 70002), (3, 'VIP', 70003), (4, 'VIP', 70004),
-       (5, 'VIP', 70005), (6, 'VIP', 70006), (7, 'VIP', 70007);
+INSERT INTO bang_gia (thu_trong_tuan, loai_ghe, gia, ngay_ap_dung)
+VALUES (1, 'VIP', 70001, '1'), (2, 'VIP', 70002, '2'), (3, 'VIP', 70003, '3'),
+       (4, 'VIP', 70004, '4'), (5, 'VIP', 70005, '5'), (6, 'VIP', 70006, '6'),
+       (7, 'VIP', 70007, '7');

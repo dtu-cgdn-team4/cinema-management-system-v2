@@ -53,7 +53,7 @@ public class SeatMapService {
         return new SeatMapResponse(
                 movieService.getMovie(showtime.movieId()),
                 showtime,
-                pricingService.getPricesForDay(showtime.startTime().getDayOfWeek()),
+                pricingService.getPricesForShowtime(showtime.startTime(), showtime.format()),
                 AppConstants.MAX_SEATS_PER_BOOKING,
                 rows.entrySet().stream().map(e -> new SeatMapResponse.Row(e.getKey(), e.getValue())).toList());
     }
