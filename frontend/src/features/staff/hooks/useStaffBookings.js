@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCinemas } from '@/features/cinemas/api/cinemaApi';
 import {
   collectStaffBooking,
+  extractStaffErrorInfo,
   extractStaffErrorMessage,
   fetchStaffBookingDetail,
   fetchStaffBookings,
   fetchStaffBookingPdfBlob,
+  reprintStaffBookingPdfBlob,
 } from '../api/staffBookingApi';
 import { parseQrBookingCode } from '../utils/staffBookingFormat';
 
@@ -51,10 +53,14 @@ export default function useStaffBookings({ isAdmin = false } = {}) {
   const [loadError, setLoadError] = useState('');
 
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+  const [isCheckinModalOpen, setIsCheckinModalOpen] = useState(false);
   const [previewDetail, setPreviewDetail] = useState(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [isConfirmingCollect, setIsConfirmingCollect] = useState(false);
   const [exportingCode, setExportingCode] = useState('');
+  const [reprintTarget, setReprintTarget] = useState(null);
+  const [isReprinting, setIsReprinting] = useState(false);
+  const [reprintError, setReprintError] = useState('');
   const [toast, setToast] = useState(null);
 
   const toastTimerRef = useRef(null);
@@ -200,6 +206,16 @@ export default function useStaffBookings({ isAdmin = false } = {}) {
   const confirmCollectAndExport = useCallback(async () => {
     if (isAdmin || !previewDetail?.bookingCode || isConfirmingCollect) return;
     const code = previewDetail.bookingCode;
+    const currentPrintCount = Number(previewDetail.printCount ?? 0);
+
+    // Vé đã in ít nhất 1 lần: buộc nhập lý do in lại thay vì gọi GET /pdf
+    if (previewDetail.pickupStatus === 'COLLECTED' && currentPrintCount >= 1) {
+      setPreviewDetail(null);
+      setReprintError('');
+      setReprintTarget({ bookingCode: code, printCount: currentPrintCount });
+      return;
+    }
+
     let collectionConfirmed = false;
     setIsConfirmingCollect(true);
     try {
@@ -230,15 +246,22 @@ export default function useStaffBookings({ isAdmin = false } = {}) {
         'success',
         previewDetail.pickupStatus === 'PENDING'
           ? 'Đã xác nhận nhận vé và xuất file PDF thành công!'
-          : `Đã xuất lại file PDF vé ${code} thành công!`,
+          : `Đã xuất file PDF vé ${code} thành công!`,
       );
     } catch (err) {
-      const msg = await extractStaffErrorMessage(err);
+      const { errorCode, message } = await extractStaffErrorInfo(err);
+      if (errorCode === 'TICKET_REPRINT_REASON_REQUIRED') {
+        setPreviewDetail(null);
+        setReprintError('');
+        setReprintTarget({ bookingCode: code, printCount: Math.max(1, currentPrintCount) });
+        reloadBookings();
+        return;
+      }
       showToast(
         'error',
         collectionConfirmed
-          ? `Đã xác nhận nhận vé nhưng không thể tải PDF. ${msg} Vui lòng bấm "In lại PDF" để thử lại.`
-          : msg,
+          ? `Đã xác nhận nhận vé nhưng không thể tải PDF. ${message} Vui lòng bấm "In vé PDF" để thử lại.`
+          : message,
       );
       reloadBookings();
     } finally {
@@ -247,20 +270,74 @@ export default function useStaffBookings({ isAdmin = false } = {}) {
   }, [isAdmin, previewDetail, isConfirmingCollect, reloadBookings, showToast]);
 
   const reprintBookingPdf = useCallback(
-    async (bookingCode) => {
-      if (isAdmin || !bookingCode || exportingCode) return;
+    async (bookingCode, printCount = 0) => {
+      if (isAdmin || !bookingCode || exportingCode || isReprinting) return;
+      if (Number(printCount) >= 1) {
+        setReprintError('');
+        setReprintTarget({ bookingCode, printCount: Number(printCount) });
+        return;
+      }
       setExportingCode(bookingCode);
       try {
         const pdfBlob = await fetchStaffBookingPdfBlob(bookingCode);
         openOrDownloadPdf(pdfBlob, bookingCode);
+        reloadBookings();
         showToast('success', `Đã xuất file PDF cho vé ${bookingCode}.`);
       } catch (err) {
-        showToast('error', await extractStaffErrorMessage(err));
+        const { errorCode, message } = await extractStaffErrorInfo(err);
+        if (errorCode === 'TICKET_REPRINT_REASON_REQUIRED') {
+          setReprintError('');
+          setReprintTarget({ bookingCode, printCount: 1 });
+          reloadBookings();
+          return;
+        }
+        showToast('error', message);
       } finally {
         setExportingCode('');
       }
     },
-    [isAdmin, exportingCode, showToast],
+    [isAdmin, exportingCode, isReprinting, reloadBookings, showToast],
+  );
+
+  const closeReprintModal = useCallback(() => {
+    if (isReprinting) return;
+    setReprintTarget(null);
+    setReprintError('');
+  }, [isReprinting]);
+
+  const submitReprintPdf = useCallback(
+    async ({ reasonCode, reasonDetail }) => {
+      if (isAdmin || !reprintTarget?.bookingCode || isReprinting) return;
+      const code = reprintTarget.bookingCode;
+      setIsReprinting(true);
+      setReprintError('');
+      try {
+        const pdfBlob = await reprintStaffBookingPdfBlob(code, { reasonCode, reasonDetail });
+        openOrDownloadPdf(pdfBlob, code);
+        setReprintTarget(null);
+        reloadBookings();
+        showToast('success', `Đã in lại vé ${code} (đã ghi nhận lý do vào lịch sử).`);
+      } catch (err) {
+        setReprintError(await extractStaffErrorMessage(err));
+      } finally {
+        setIsReprinting(false);
+      }
+    },
+    [isAdmin, reprintTarget, isReprinting, reloadBookings, showToast],
+  );
+
+  const handleSeatCheckedIn = useCallback(
+    (result) => {
+      reloadBookings();
+      const seatLabel = (result?.checkedInSeats ?? []).join(', ');
+      showToast(
+        'success',
+        seatLabel
+          ? `Đã soát vé vào rạp thành công (Ghế ${seatLabel}).`
+          : 'Đã soát vé vào rạp thành công.',
+      );
+    },
+    [reloadBookings, showToast],
   );
 
   return {
@@ -278,13 +355,18 @@ export default function useStaffBookings({ isAdmin = false } = {}) {
     isLoading,
     loadError,
     isQrModalOpen,
+    isCheckinModalOpen,
     previewDetail,
     isLoadingDetail,
     isConfirmingCollect,
     exportingCode,
+    reprintTarget,
+    isReprinting,
+    reprintError,
     toast,
     setPage,
     setIsQrModalOpen,
+    setIsCheckinModalOpen,
     showToast,
     handleKeywordChange,
     handleStatusChange,
@@ -297,5 +379,8 @@ export default function useStaffBookings({ isAdmin = false } = {}) {
     handleQrScanCode,
     confirmCollectAndExport,
     reprintBookingPdf,
+    closeReprintModal,
+    submitReprintPdf,
+    handleSeatCheckedIn,
   };
 }
