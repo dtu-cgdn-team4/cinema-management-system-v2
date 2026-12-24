@@ -40,6 +40,8 @@ import PromotionDetailPage from "@/features/promotions/pages/PromotionDetailPage
 import AdminPromotionListPage from "@/features/promotions/pages/AdminPromotionListPage";
 import AdminPromotionCreatePage from "@/features/promotions/pages/AdminPromotionCreatePage";
 import AdminPromotionEditPage from "@/features/promotions/pages/AdminPromotionEditPage";
+import AdminTicketPriceListPage from "@/features/pricing/pages/AdminTicketPriceListPage";
+import AdminTicketPriceEditPage from "@/features/pricing/pages/AdminTicketPriceEditPage";
 
 /** Bảo vệ các route quản trị: yêu cầu đã đăng nhập và có quyền ADMIN. */
 const AdminRoute = ({ children }) => {
@@ -330,6 +332,23 @@ export default function AppRoutes() {
         element={
           <AdminRoute>
             <AdminPromotionEditPage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/ticket-prices"
+        element={
+          <AdminRoute>
+            <AdminTicketPriceListPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/ticket-prices/:id/edit"
+        element={
+          <AdminRoute>
+            <AdminTicketPriceEditPage />
           </AdminRoute>
         }
       />
