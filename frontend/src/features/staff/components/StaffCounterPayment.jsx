@@ -262,6 +262,11 @@ export default function StaffCounterPayment({
     });
     updateTransfer(result);
   });
+  const openTransfer = () => {
+    setError('');
+    setPage('TRANSFER');
+    if (!transfer) startTransfer();
+  };
   const checkTransferStatus = () => run(async () => {
     if (!transfer?.reference) return;
     const result = await getCounterTransfer(transfer.reference);
@@ -295,7 +300,7 @@ export default function StaffCounterPayment({
       <button
         type="button"
         disabled={busy}
-        onClick={() => goTo('TRANSFER')}
+        onClick={openTransfer}
         className="font-semibold underline hover:text-[#92400e]"
       >
         Mở lại mã QR
@@ -382,7 +387,7 @@ export default function StaffCounterPayment({
               <button
                 type="button"
                 disabled={busy || expired}
-                onClick={() => goTo('TRANSFER')}
+                onClick={openTransfer}
                 className="flex items-start gap-3 rounded-[10px] border border-[#e4e7ec] bg-white p-3.5 text-left transition hover:border-[#fecdd3] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#f5f6f8] text-[#202631]">
@@ -468,7 +473,7 @@ export default function StaffCounterPayment({
                 <button
                   type="button"
                   disabled={busy || cashAttempted}
-                  onClick={() => goTo('TRANSFER')}
+                  onClick={openTransfer}
                   className="rounded-[10px] border border-[#e4e7ec] bg-[#eef0f3] px-5 py-3 text-[14px] font-semibold text-[#181d27] transition hover:bg-[#e4e7ec] disabled:opacity-50"
                 >
                   Đổi sang QR
@@ -528,7 +533,7 @@ export default function StaffCounterPayment({
                 ) : (
                   <div className="mx-auto mt-2.5 flex min-h-[168px] flex-col items-center justify-center gap-2.5 rounded-lg border border-dashed border-[#d0d5dd] bg-[#f9fafb] p-3">
                     <QrCode className="h-8 w-8 text-[#98a2b3]" />
-                    <p className="text-xs text-[#667085]">Nhấn Tạo mã QR ở bên dưới để hiển thị mã chuyển khoản.</p>
+                    <p className="text-xs text-[#667085]">{busy ? 'Đang tạo mã chuyển khoản...' : 'Mã QR sẽ hiển thị tự động sau khi khởi tạo thanh toán.'}</p>
                   </div>
                 )}
               </div>
@@ -619,16 +624,16 @@ export default function StaffCounterPayment({
                   >
                     Kiểm tra giao dịch
                   </button>
-                ) : (
+                ) : error ? (
                   <button
                     type="button"
                     disabled={busy || (expired && !transferAttempted)}
                     onClick={startTransfer}
                     className="min-w-[190px] rounded-[10px] bg-[#ea384d] px-6 py-3 text-[14px] font-semibold text-white transition hover:bg-[#d92d42] disabled:cursor-not-allowed disabled:bg-[#d0d5dd] disabled:text-[#667085]"
                   >
-                    {transferAttempted ? 'Thử lại giao dịch' : 'Tạo mã QR'}
+                    Thử tạo lại mã QR
                   </button>
-                )}
+                ) : null}
               </div>
             )}
 
