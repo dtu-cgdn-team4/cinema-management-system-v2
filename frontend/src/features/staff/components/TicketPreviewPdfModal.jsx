@@ -67,11 +67,14 @@ export default function TicketPreviewPdfModal({
 
   const cinemaName = detail.cinema?.name || 'GALAXY CINEMA';
   const cinemaBadgeLetter = cinemaName.trim().charAt(0).toUpperCase() || 'G';
+  const requiresReprintReason = isCollected && Number(detail.printCount ?? 0) >= 1;
   const primaryButtonText = isConfirming
     ? 'Đang xử lý...'
-    : isCollected
-      ? 'In lại PDF'
-      : 'Xác nhận & Xuất PDF';
+    : requiresReprintReason
+      ? 'In lại PDF (cần lý do)'
+      : isCollected
+        ? 'Xuất PDF'
+        : 'Xác nhận & Xuất PDF';
 
   return (
     <div
@@ -118,7 +121,9 @@ export default function TicketPreviewPdfModal({
           {/* Cảnh báo trạng thái đặc biệt */}
           {isCollected && (
             <div className="mb-3 rounded-lg border border-[#86efac] bg-[#dcfce7]/70 px-3.5 py-2 text-xs font-medium text-[#15803d]">
-              Đơn này đã được nhận vé ({formatCollectedShort(detail.collectedAt)}). Bạn vẫn có thể in lại bản PDF.
+              {requiresReprintReason
+                ? `Đơn này đã nhận vé (${formatCollectedShort(detail.collectedAt)}) và đã in ${detail.printCount} lần. Bấm "In lại PDF" để nhập lý do kiểm soát.`
+                : `Đơn này đã được nhận vé (${formatCollectedShort(detail.collectedAt)}). Bạn có thể xuất bản PDF lần đầu.`}
             </div>
           )}
           {isExpired && (

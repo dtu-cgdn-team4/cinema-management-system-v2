@@ -176,3 +176,51 @@ export function buildStaffBookingsQueryParams({
   if (showtimeDate) params.showtimeDate = showtimeDate;
   return params;
 }
+
+export const REPRINT_REASON_OPTIONS = [
+  { code: 'KET_GIAY', label: 'Kẹt giấy / lỗi máy in' },
+  { code: 'MO_QR', label: 'Mờ chữ / mờ mã QR' },
+  { code: 'KHACH_MAT_RACH_VE', label: 'Khách làm mất / rách vé' },
+  { code: 'KHAC', label: 'Lý do khác' },
+];
+
+const REPRINT_REASON_LABELS = Object.fromEntries(
+  REPRINT_REASON_OPTIONS.map((opt) => [opt.code, opt.label]),
+);
+
+const ALERT_TYPE_LABELS = {
+  NHAN_VIEN_VUOT_NGUONG: 'Nhân viên vượt ngưỡng ngày',
+  DON_VE_VUOT_NGUONG: 'Đơn in lại nhiều lần',
+  CA_HAI: 'Vượt ngưỡng nhân viên & đơn',
+};
+
+export function getReprintReasonLabel(code) {
+  return REPRINT_REASON_LABELS[code] || code || '--';
+}
+
+export function getAlertTypeLabel(alertType) {
+  return ALERT_TYPE_LABELS[alertType] || 'Bất thường';
+}
+
+/** Kiểm tra lý do in lại trước khi gửi API; trả về chuỗi lỗi hoặc '' nếu hợp lệ. */
+export function validateReprintReason(reasonCode, reasonDetail = '') {
+  if (!reasonCode || !REPRINT_REASON_LABELS[reasonCode]) {
+    return 'Vui lòng chọn lý do in lại vé.';
+  }
+  const detail = String(reasonDetail ?? '').trim();
+  if (reasonCode === 'KHAC' && detail.length < 5) {
+    return 'Vui lòng nhập lý do chi tiết ít nhất 5 ký tự.';
+  }
+  if (detail.length > 500) {
+    return 'Ghi chú lý do không được vượt quá 500 ký tự.';
+  }
+  return '';
+}
+
+/** Định dạng đầy đủ "HH:mm dd/MM/yyyy" cho thời điểm soát vé hoặc in lại. */
+export function formatDateTimeFull(isoString) {
+  if (!isoString) return '--';
+  const timePart = formatTime(isoString);
+  const datePart = formatDate(isoString);
+  return timePart && datePart ? `${timePart} ${datePart}` : '--';
+}

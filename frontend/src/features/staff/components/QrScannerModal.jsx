@@ -3,7 +3,14 @@ import jsQR from 'jsqr';
 import { ImageUp, Search, X } from 'lucide-react';
 
 /** Modal quét mã QR từ camera (kèm upload ảnh QR hoặc nhập mã nhanh khi máy không có webcam). */
-export default function QrScannerModal({ isOpen, onClose, onScanCode, onFallbackPhoneSearch }) {
+export default function QrScannerModal({
+  isOpen,
+  onClose,
+  onScanCode,
+  onFallbackPhoneSearch,
+  title = 'Quét mã QR đặt vé',
+  subtitle = 'Đưa mã QR trên điện thoại khách hàng vào khung hình',
+}) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
@@ -203,7 +210,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanCode, onFallback
         {/* Header */}
         <div className="flex h-16 items-center justify-between border-b border-[#f1f5f9] px-6">
           <h2 id="qr-modal-title" className="text-[18px] font-bold text-[#202631]">
-            {isError ? 'Quét mã QR thất bại' : 'Quét mã QR đặt vé'}
+            {isError ? 'Quét mã QR thất bại' : title}
           </h2>
           <button
             type="button"
@@ -289,9 +296,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanCode, onFallback
             </div>
           ) : (
             <div className="mt-4 text-center">
-              <p className="text-[13px] font-medium text-[#475569]">
-                Đưa mã QR trên điện thoại khách hàng vào khung hình
-              </p>
+              <p className="text-[13px] font-medium text-[#475569]">{subtitle}</p>
               <p className="mt-0.5 text-[12px] text-[#64748b]">
                 để hệ thống tự động tra cứu thông tin vé
               </p>
@@ -337,13 +342,23 @@ export default function QrScannerModal({ isOpen, onClose, onScanCode, onFallback
         <div className="flex items-center justify-between border-t border-[#f1f5f9] bg-[#f8fafc] px-6 py-4">
           {isError ? (
             <>
-              <button
-                type="button"
-                onClick={onFallbackPhoneSearch}
-                className="h-10 rounded-lg border border-[#cbd5e1] bg-white px-4 text-[13px] font-semibold text-[#334155] transition hover:bg-slate-100"
-              >
-                Tìm bằng SĐT
-              </button>
+              {onFallbackPhoneSearch ? (
+                <button
+                  type="button"
+                  onClick={onFallbackPhoneSearch}
+                  className="h-10 rounded-lg border border-[#cbd5e1] bg-white px-4 text-[13px] font-semibold text-[#334155] transition hover:bg-slate-100"
+                >
+                  Tìm bằng SĐT
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="h-10 rounded-lg border border-[#cbd5e1] bg-white px-4 text-[13px] font-semibold text-[#334155] transition hover:bg-slate-100"
+                >
+                  Đóng
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleRetry}
