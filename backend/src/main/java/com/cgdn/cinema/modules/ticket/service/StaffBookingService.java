@@ -26,7 +26,6 @@ import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Detail;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PickupStatus;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PickupStatusFilter;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.ReprintAlertType;
-import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.ReprintLogItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.ReprintReasonCode;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.SeatItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Summary;
@@ -39,6 +38,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -49,6 +49,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Nghiệp vụ tra cứu vé, kiểm soát in lại, soát vé QR 1 lần dùng và xuất PDF 80mm. */
@@ -299,7 +300,7 @@ public class StaffBookingService {
     }
 
     /** In lại vé PDF khổ 80mm kèm lý do bắt buộc, ghi lịch sử CSDL và cảnh báo bất thường. */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public byte[] reprintBookingPdf(
             CustomUserDetails principal, String bookingCode, ReprintTicketRequest request) {
         Long cinemaScope = requireStaffCinemaScope(principal);
@@ -309,6 +310,9 @@ public class StaffBookingService {
         }
         ReprintReasonCode reasonCode = parseReasonCode(request.reasonCode());
         String reasonDetail = normalizeReasonDetail(reasonCode, request.reasonDetail());
+
+        // Khóa dòng nhân viên trước để tuần tự hóa kiểm tra ngưỡng cảnh báo ngày khi bấm song song
+        repository.lockUserForReprint(principal.getId());
 
         Detail detail = loadDetailOrThrow(bookingCode, cinemaScope);
         Summary summary = detail.summary();
@@ -455,6 +459,8 @@ public class StaffBookingService {
             }
             targetSeats.add(seat);
         }
+        // Sắp xếp theo ID cố định để mọi transaction luôn lấy row lock cùng thứ tự, tránh deadlock
+        targetSeats.sort(Comparator.comparingLong(SeatItem::showtimeSeatId));
 
         for (SeatItem seat : targetSeats) {
             int updated = repository.checkInSeatAtomically(
@@ -509,7 +515,7 @@ public class StaffBookingService {
         var summaryCounts = repository.countReprintSummary(
                 cinemaId, dayStart, dayStart.plusDays(1), STAFF_DAILY_REPRINT_ALERT_THRESHOLD);
         return new AdminReprintListResponse(
-                PageResponse.from(logs.map(this::toAdminReprintItem)),
+                PageResponse.from(logs),
                 new SummaryCounts(
                         summaryCounts.totalReprints(),
                         summaryCounts.unverifiedAlerts(),
@@ -525,8 +531,6 @@ public class StaffBookingService {
     public AdminReprintItem verifyReprintLog(
             CustomUserDetails principal, long reprintId, VerifyReprintRequest request) {
         requireAdmin(principal);
-        repository.findReprintLogById(reprintId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.REPRINT_LOG_NOT_FOUND));
         String note = request != null && request.note() != null && !request.note().isBlank()
                 ? request.note().trim()
                 : null;
@@ -542,7 +546,6 @@ public class StaffBookingService {
         log.info("AUDIT_REPRINT_VERIFIED reprintId={} adminId={} adminUsername={} verifiedAt={}",
                 reprintId, principal.getId(), principal.getUsername(), now);
         return repository.findReprintLogById(reprintId)
-                .map(this::toAdminReprintItem)
                 .orElseThrow(() -> new BusinessException(ErrorCode.REPRINT_LOG_NOT_FOUND));
     }
 
@@ -662,34 +665,6 @@ public class StaffBookingService {
         return new BusinessException(
                 ErrorCode.TICKET_SEAT_ALREADY_CHECKED_IN,
                 "Ghế " + seat.seatCode() + " đã được soát vào rạp lúc " + timeText + byText + ".");
-    }
-
-    private AdminReprintItem toAdminReprintItem(ReprintLogItem logItem) {
-        return new AdminReprintItem(
-                logItem.id(),
-                logItem.bookingCode(),
-                logItem.movieTitle(),
-                logItem.showtimeStartsAt(),
-                logItem.roomName(),
-                logItem.cinemaId(),
-                logItem.cinemaName(),
-                logItem.seats(),
-                logItem.customerName(),
-                logItem.customerPhone(),
-                logItem.customerEmail(),
-                logItem.staffId(),
-                logItem.staffUsername(),
-                logItem.staffFullName(),
-                logItem.reprintNumber(),
-                logItem.reasonCode(),
-                logItem.reasonDetail(),
-                logItem.reprintedAt(),
-                logItem.abnormalAlert(),
-                logItem.alertType(),
-                logItem.verified(),
-                logItem.verifiedByName(),
-                logItem.verifiedAt(),
-                logItem.verifyNote());
     }
 
     private Long resolveCinemaScope(CustomUserDetails principal, Long requestedCinemaId) {

@@ -132,46 +132,6 @@ public final class StaffBookingReadModel {
         }
     }
 
-    public record ReprintLogItem(
-            long id,
-            long bookingId,
-            String bookingCode,
-            String movieTitle,
-            LocalDateTime showtimeStartsAt,
-            String roomName,
-            long cinemaId,
-            String cinemaName,
-            List<String> seats,
-            String customerName,
-            String customerPhone,
-            String customerEmail,
-            long staffId,
-            String staffUsername,
-            String staffFullName,
-            int reprintNumber,
-            String reasonCode,
-            String reasonDetail,
-            LocalDateTime reprintedAt,
-            boolean abnormalAlert,
-            String alertType,
-            boolean verified,
-            String verifiedByName,
-            LocalDateTime verifiedAt,
-            String verifyNote) {
-
-        public ReprintLogItem {
-            seats = seats == null ? List.of() : List.copyOf(seats);
-        }
-
-        public ReprintLogItem withSeats(List<String> seatCodes) {
-            return new ReprintLogItem(id, bookingId, bookingCode, movieTitle, showtimeStartsAt,
-                    roomName, cinemaId, cinemaName, seatCodes, customerName, customerPhone,
-                    customerEmail, staffId, staffUsername, staffFullName, reprintNumber,
-                    reasonCode, reasonDetail, reprintedAt, abnormalAlert, alertType, verified,
-                    verifiedByName, verifiedAt, verifyNote);
-        }
-    }
-
     public record ReprintSummaryCounts(
             long totalReprints,
             long unverifiedAlerts,

@@ -2,6 +2,8 @@ package com.cgdn.cinema.modules.ticket.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /** Yêu cầu xác nhận soát vé QR 1 lần dùng cho từng ghế trong đơn. */
@@ -12,6 +14,8 @@ public record SeatCheckinRequest(
         List<@NotBlank(message = "Mã ghế không hợp lệ.") String> seatCodes) {
 
     public SeatCheckinRequest {
-        seatCodes = seatCodes == null ? List.of() : List.copyOf(seatCodes);
+        seatCodes = seatCodes == null
+                ? List.of()
+                : Collections.unmodifiableList(new ArrayList<>(seatCodes));
     }
 }

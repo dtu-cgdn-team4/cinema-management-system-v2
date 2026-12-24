@@ -8,11 +8,11 @@ import com.cgdn.cinema.infrastructure.export.ThermalTicketPdfExporter;
 import com.cgdn.cinema.modules.ticket.dto.request.ReprintTicketRequest;
 import com.cgdn.cinema.modules.ticket.dto.request.SeatCheckinRequest;
 import com.cgdn.cinema.modules.ticket.dto.request.VerifyReprintRequest;
+import com.cgdn.cinema.modules.ticket.dto.response.AdminReprintListResponse.AdminReprintItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Counts;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Detail;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PickupStatus;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PickupStatusFilter;
-import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.ReprintLogItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.ReprintSummaryCounts;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.SeatItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Summary;
@@ -264,6 +264,7 @@ class StaffBookingServiceTest {
         byte[] bytes = service.reprintBookingPdf(
                 staff, "VE-01", new ReprintTicketRequest("KHAC", "Khách làm ướt vé giấy"));
         assertThat(bytes).containsExactly(9, 9);
+        verify(repository).lockUserForReprint(2L);
         verify(repository).insertReprintLog(
                 10L, 2L, 1L, 2, "KHAC", "Khách làm ướt vé giấy",
                 NOW_VN, true, "CA_HAI");
@@ -309,17 +310,18 @@ class StaffBookingServiceTest {
         assertThat(res.counts().unverifiedAlerts()).isEqualTo(1);
         assertThat(res.staffDailyThreshold()).isEqualTo(3);
 
-        ReprintLogItem logItem = new ReprintLogItem(
-                55L, 10L, "VE-01", "Đào", NOW_VN.plusHours(1), "Phòng 01", 1L, "Rạp 1",
+        AdminReprintItem logItem = new AdminReprintItem(
+                55L, "VE-01", "Đào", NOW_VN.plusHours(1), "Phòng 01", 1L, "Rạp 1",
                 List.of("F5"), "An", "0905123456", "an@example.test", 2L, "staff1", "Minh Anh",
                 2, "KET_GIAY", null, NOW_VN.minusMinutes(10), true, "DON_VE_VUOT_NGUONG",
                 true, "Quản Trị", NOW_VN, "Đã gọi khách");
-        when(repository.findReprintLogById(55L)).thenReturn(Optional.of(logItem));
         when(repository.markReprintVerified(55L, 1L, NOW_VN, "Đã gọi khách")).thenReturn(1);
+        when(repository.findReprintLogById(55L)).thenReturn(Optional.of(logItem));
 
         var verified = service.verifyReprintLog(admin, 55L, new VerifyReprintRequest("  Đã gọi khách  "));
         assertThat(verified.verified()).isTrue();
         assertThat(verified.verifyNote()).isEqualTo("Đã gọi khách");
+        verify(repository, times(1)).findReprintLogById(55L);
     }
 
     @Test

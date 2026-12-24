@@ -48,5 +48,13 @@ public record AdminReprintListResponse(
         public AdminReprintItem {
             seats = seats == null ? List.of() : List.copyOf(seats);
         }
+
+        public AdminReprintItem withSeats(List<String> seatCodes) {
+            return new AdminReprintItem(id, bookingCode, movieTitle, showtimeStartsAt, roomName,
+                    cinemaId, cinemaName, seatCodes, customerName, customerPhone, customerEmail,
+                    staffId, staffUsername, staffFullName, reprintNumber, reasonCode, reasonDetail,
+                    reprintedAt, abnormalAlert, alertType, verified, verifiedByName,
+                    verifiedAt, verifyNote);
+        }
     }
 }

@@ -117,6 +117,13 @@ class ThermalTicketPdfExporterTest {
         try (PdfReader reader = new PdfReader(pdfBytes)) {
             assertThat(reader.getNumberOfPages()).isEqualTo(2);
         }
+
+        byte[] longReprintPdf = exporter.export(detail, 2);
+        try (PdfReader reader = new PdfReader(longReprintPdf)) {
+            assertThat(reader.getNumberOfPages()).isEqualTo(2);
+            assertThat(new PdfTextExtractor(reader).getTextFromPage(1))
+                    .contains("BẢN IN LẠI LẦN 2");
+        }
     }
 
     @Test

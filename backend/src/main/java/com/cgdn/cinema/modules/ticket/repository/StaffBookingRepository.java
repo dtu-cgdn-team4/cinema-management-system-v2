@@ -1,10 +1,10 @@
 package com.cgdn.cinema.modules.ticket.repository;
 
+import com.cgdn.cinema.modules.ticket.dto.response.AdminReprintListResponse.AdminReprintItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Counts;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Detail;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PaymentItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PickupStatusFilter;
-import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.ReprintLogItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.ReprintSummaryCounts;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.SeatItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Summary;
@@ -423,9 +423,17 @@ public class StaffBookingRepository {
                 .findFirst();
     }
 
+    /** Khóa dòng nhân viên trong transaction để đếm ngưỡng in lại trong ngày an toàn. */
+    public void lockUserForReprint(long staffId) {
+        jdbcTemplate.query(
+                "select id from nguoi_dung where id = :staffId for update",
+                new MapSqlParameterSource("staffId", staffId),
+                (rs, rowNum) -> rs.getLong("id"));
+    }
+
     /** Truy vấn phân trang lịch sử in lại vé kèm bộ lọc cho Admin. */
     @Transactional(readOnly = true)
-    public Page<ReprintLogItem> findReprintLogs(
+    public Page<AdminReprintItem> findReprintLogs(
             Long cinemaId,
             Long staffId,
             Boolean onlyAlerts,
@@ -448,16 +456,17 @@ public class StaffBookingRepository {
 
         params.addValue("limit", pageable.getPageSize())
                 .addValue("offset", pageable.getOffset());
-        List<ReprintLogItem> rows = jdbcTemplate.query(
+        List<ReprintRow> rows = jdbcTemplate.query(
                 "select " + REPRINT_LOG_COLUMNS + REPRINT_LOG_FROM + filterSql
                         + " order by r.thoi_diem_in_lai desc, r.id desc limit :limit offset :offset",
                 params,
-                (rs, rowNum) -> readReprintLogItem(rs));
+                (rs, rowNum) -> readReprintRow(rs));
 
         Map<Long, List<String>> seatsByBooking = loadSeatCodes(
-                rows.stream().map(ReprintLogItem::bookingId).distinct().toList());
-        List<ReprintLogItem> enriched = rows.stream()
-                .map(item -> item.withSeats(seatsByBooking.getOrDefault(item.bookingId(), List.of())))
+                rows.stream().map(ReprintRow::bookingId).distinct().toList());
+        List<AdminReprintItem> enriched = rows.stream()
+                .map(row -> row.item().withSeats(
+                        seatsByBooking.getOrDefault(row.bookingId(), List.of())))
                 .toList();
         return new PageImpl<>(enriched, pageable, total);
     }
@@ -479,13 +488,19 @@ public class StaffBookingRepository {
             cinemaClause.append(" and rap_id = :cinemaId ");
         }
 
-        Long totalReprints = jdbcTemplate.queryForObject(
-                "select count(*) from lich_su_in_lai_ve where 1 = 1" + cinemaClause,
-                params, Long.class);
-        Long unverifiedAlerts = jdbcTemplate.queryForObject(
-                "select count(*) from lich_su_in_lai_ve where canh_bao_bat_thuong = true"
-                        + " and da_xac_minh = false" + cinemaClause,
-                params, Long.class);
+        long[] totals = jdbcTemplate.queryForObject("""
+                select count(*) as total_reprints,
+                       coalesce(sum(case
+                           when canh_bao_bat_thuong = true and da_xac_minh = false then 1 else 0
+                       end), 0) as unverified_alerts
+                from lich_su_in_lai_ve
+                where 1 = 1
+                """ + cinemaClause,
+                params,
+                (rs, rowNum) -> new long[]{
+                        rs.getLong("total_reprints"),
+                        rs.getLong("unverified_alerts")
+                });
         Long flaggedStaffToday = jdbcTemplate.queryForObject(
                 "select count(*) from (select nhan_vien_id from lich_su_in_lai_ve"
                         + " where thoi_diem_in_lai >= :dayStart and thoi_diem_in_lai < :dayEnd"
@@ -493,24 +508,25 @@ public class StaffBookingRepository {
                         + " group by nhan_vien_id having count(*) >= :threshold) flagged",
                 params, Long.class);
         return new ReprintSummaryCounts(
-                totalReprints != null ? totalReprints : 0L,
-                unverifiedAlerts != null ? unverifiedAlerts : 0L,
+                totals != null ? totals[0] : 0L,
+                totals != null ? totals[1] : 0L,
                 flaggedStaffToday != null ? flaggedStaffToday : 0L);
     }
 
     /** Tìm một bản ghi lịch sử in lại vé theo ID. */
     @Transactional(readOnly = true)
-    public Optional<ReprintLogItem> findReprintLogById(long reprintId) {
-        List<ReprintLogItem> rows = jdbcTemplate.query(
+    public Optional<AdminReprintItem> findReprintLogById(long reprintId) {
+        List<ReprintRow> rows = jdbcTemplate.query(
                 "select " + REPRINT_LOG_COLUMNS + REPRINT_LOG_FROM + " and r.id = :reprintId",
                 new MapSqlParameterSource("reprintId", reprintId),
-                (rs, rowNum) -> readReprintLogItem(rs));
+                (rs, rowNum) -> readReprintRow(rs));
         if (rows.isEmpty()) {
             return Optional.empty();
         }
-        ReprintLogItem item = rows.get(0);
-        Map<Long, List<String>> seatsByBooking = loadSeatCodes(List.of(item.bookingId()));
-        return Optional.of(item.withSeats(seatsByBooking.getOrDefault(item.bookingId(), List.of())));
+        ReprintRow row = rows.get(0);
+        Map<Long, List<String>> seatsByBooking = loadSeatCodes(List.of(row.bookingId()));
+        return Optional.of(row.item().withSeats(
+                seatsByBooking.getOrDefault(row.bookingId(), List.of())));
     }
 
     /** Đánh dấu Admin đã xác minh cảnh báo in lại vé. */
@@ -557,23 +573,30 @@ public class StaffBookingRepository {
         }
         if (keyword != null && !keyword.isBlank()) {
             String trimmed = keyword.trim();
+            String compact = trimmed.replaceAll("[\\s\\-.]", "");
             params.addValue("reprintKw", "%" + escapeLike(trimmed) + "%");
-            sql.append("""
+            StringBuilder kwSql = new StringBuilder("""
                      and (
                          lower(b.ma_dat_ve) like lower(:reprintKw) escape '!'
                          or lower(coalesce(staff.ho_ten, '')) like lower(:reprintKw) escape '!'
                          or lower(staff.tai_khoan) like lower(:reprintKw) escape '!'
-                         or lower(coalesce(b.sdt_nguoi_nhan, customer.so_dien_thoai, ''))
-                            like lower(:reprintKw) escape '!'
-                     )
                     """);
+            if (!compact.isEmpty()) {
+                params.addValue("reprintPhoneKw", "%" + escapeLike(compact) + "%");
+                kwSql.append("""
+                         or replace(replace(replace(
+                             coalesce(b.sdt_nguoi_nhan, customer.so_dien_thoai, ''),
+                             ' ', ''), '-', ''), '.', '') like :reprintPhoneKw escape '!'
+                        """);
+            }
+            kwSql.append(" )\n");
+            sql.append(kwSql);
         }
     }
 
-    private ReprintLogItem readReprintLogItem(ResultSet rs) throws SQLException {
-        return new ReprintLogItem(
+    private ReprintRow readReprintRow(ResultSet rs) throws SQLException {
+        AdminReprintItem item = new AdminReprintItem(
                 rs.getLong("reprint_id"),
-                rs.getLong("booking_id"),
                 rs.getString("booking_code"),
                 rs.getString("movie_title"),
                 rs.getObject("showtime_starts_at", LocalDateTime.class),
@@ -597,6 +620,10 @@ public class StaffBookingRepository {
                 rs.getString("verified_by_name"),
                 rs.getObject("verified_at", LocalDateTime.class),
                 rs.getString("verify_note"));
+        return new ReprintRow(rs.getLong("booking_id"), item);
+    }
+
+    private record ReprintRow(long bookingId, AdminReprintItem item) {
     }
 
     private Map<Long, List<String>> loadSeatCodes(List<Long> bookingIds) {

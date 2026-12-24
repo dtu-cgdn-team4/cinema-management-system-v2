@@ -3,10 +3,10 @@
 ALTER TABLE dat_ve
     ADD COLUMN so_lan_in_ve INT NOT NULL DEFAULT 0;
 
--- Backfill các đơn đã nhận vé trước đó coi như đã in lần đầu để lần in tiếp theo bắt buộc nhập lý do
+-- Backfill các đơn đã nhận vé hoặc bán tại quầy trước đó coi như đã in lần đầu để lần in tiếp theo bắt buộc nhập lý do
 UPDATE dat_ve
 SET so_lan_in_ve = 1
-WHERE nhan_ve_luc IS NOT NULL
+WHERE (nhan_ve_luc IS NOT NULL OR kenh = 'TAI_QUAY')
   AND so_lan_in_ve = 0;
 
 ALTER TABLE ghe_suat_chieu
@@ -35,12 +35,14 @@ CREATE TABLE lich_su_in_lai_ve (
     ghi_chu_xac_minh    VARCHAR(500) NULL,
     ngay_tao            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_cap_nhat       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT uq_lsil_dat_ve_lan UNIQUE (dat_ve_id, lan_in_lai),
     CONSTRAINT fk_lsil_dat_ve FOREIGN KEY (dat_ve_id) REFERENCES dat_ve (id),
     CONSTRAINT fk_lsil_nhan_vien FOREIGN KEY (nhan_vien_id) REFERENCES nguoi_dung (id),
     CONSTRAINT fk_lsil_rap FOREIGN KEY (rap_id) REFERENCES rap (id),
     CONSTRAINT fk_lsil_xac_minh_boi FOREIGN KEY (xac_minh_boi_id) REFERENCES nguoi_dung (id)
 );
 
+CREATE INDEX idx_lsil_thoi_diem ON lich_su_in_lai_ve (thoi_diem_in_lai, id);
 CREATE INDEX idx_lsil_rap_thoi_diem ON lich_su_in_lai_ve (rap_id, thoi_diem_in_lai);
 CREATE INDEX idx_lsil_nv_thoi_diem ON lich_su_in_lai_ve (nhan_vien_id, thoi_diem_in_lai);
 CREATE INDEX idx_lsil_dat_ve ON lich_su_in_lai_ve (dat_ve_id);

@@ -118,15 +118,7 @@ public class StaffBookingController {
     public ResponseEntity<byte[]> exportBookingPdf(
             @AuthenticationPrincipal CustomUserDetails principal,
             @PathVariable("bookingCode") String bookingCode) {
-        byte[] pdfBytes = service.exportBookingPdf(principal, bookingCode);
-        String safeCode = bookingCode.trim().replaceAll("[^a-zA-Z0-9_-]", "");
-        String filename = "ve-" + (safeCode.isEmpty() ? "ticket" : safeCode) + ".pdf";
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_PDF);
-        headers.setContentDisposition(ContentDisposition.inline().filename(filename).build());
-        headers.setCacheControl(CacheControl.noStore());
-        return ResponseEntity.ok().headers(headers).body(pdfBytes);
+        return pdfResponse(service.exportBookingPdf(principal, bookingCode), "ve-", bookingCode);
     }
 
     @PostMapping("/{bookingCode}/reprint-pdf")
@@ -136,9 +128,16 @@ public class StaffBookingController {
             @AuthenticationPrincipal CustomUserDetails principal,
             @PathVariable("bookingCode") String bookingCode,
             @Valid @RequestBody ReprintTicketRequest request) {
-        byte[] pdfBytes = service.reprintBookingPdf(principal, bookingCode, request);
+        return pdfResponse(
+                service.reprintBookingPdf(principal, bookingCode, request),
+                "ve-reprint-",
+                bookingCode);
+    }
+
+    private ResponseEntity<byte[]> pdfResponse(
+            byte[] pdfBytes, String prefix, String bookingCode) {
         String safeCode = bookingCode.trim().replaceAll("[^a-zA-Z0-9_-]", "");
-        String filename = "ve-reprint-" + (safeCode.isEmpty() ? "ticket" : safeCode) + ".pdf";
+        String filename = prefix + (safeCode.isEmpty() ? "ticket" : safeCode) + ".pdf";
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_PDF);
