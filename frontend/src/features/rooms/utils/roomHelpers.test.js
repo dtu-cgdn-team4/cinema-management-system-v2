@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   buildPreviewMatrix,
   computeTotalSeats,
+  groupCinemasByCity,
   groupSeatsByRow,
+  listPendingSeatChanges,
   summarizeSeatCounts,
   togglePendingRow,
   togglePendingSeat,
@@ -159,4 +161,37 @@ test('buildPreviewMatrix dựng lưới xem trước hợp lệ và thu gọn kh
   assert.equal(buildPreviewMatrix(27, 10), null);
   assert.equal(buildPreviewMatrix(5, 51), null);
   assert.equal(buildPreviewMatrix('', '10'), null);
+});
+
+test('groupCinemasByCity gom rạp theo thành phố và fallback về Khác', () => {
+  const grouped = groupCinemasByCity([
+    { id: 1, name: 'Landmark 81', city: 'TP. Hồ Chí Minh' },
+    { id: 3, name: 'Đà Nẵng Center', city: 'Đà Nẵng' },
+    { id: 2, name: 'Nguyễn Du', city: 'TP. Hồ Chí Minh' },
+    { id: 9, name: 'Rạp mới', city: '' },
+  ]);
+  assert.deepEqual(
+    grouped.map((g) => ({ city: g.city, ids: g.cinemas.map((c) => c.id) })),
+    [
+      { city: 'Đà Nẵng', ids: [3] },
+      { city: 'Khác', ids: [9] },
+      { city: 'TP. Hồ Chí Minh', ids: [1, 2] },
+    ],
+  );
+});
+
+test('listPendingSeatChanges trả đúng danh sách ghế chờ đổi kèm loại cũ và mới', () => {
+  const seats = [
+    { id: 1, tenHang: 'A', soGhe: 1, loaiGhe: 'THUONG' },
+    { id: 2, tenHang: 'A', soGhe: 2, loaiGhe: 'VIP' },
+    { id: 3, tenHang: 'B', soGhe: 1, loaiGhe: 'THUONG' },
+  ];
+  const changes = listPendingSeatChanges(seats, { 1: 'VIP', 2: 'THUONG' });
+  assert.deepEqual(
+    changes.map(({ id, label, fromType, toType }) => ({ id, label, fromType, toType })),
+    [
+      { id: 1, label: 'A1', fromType: 'THUONG', toType: 'VIP' },
+      { id: 2, label: 'A2', fromType: 'VIP', toType: 'THUONG' },
+    ],
+  );
 });

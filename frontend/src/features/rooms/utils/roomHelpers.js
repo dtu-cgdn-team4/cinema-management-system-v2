@@ -144,3 +144,29 @@ export function buildPreviewMatrix(soHang, soGheMoiHang, maxRows = 12, maxCols =
     lastRowLabel: String.fromCharCode(64 + rows),
   };
 }
+
+/** Gom danh sách rạp theo thành phố để dựng <optgroup> gọn trên dropdown. */
+export function groupCinemasByCity(cinemas = []) {
+  const map = new Map();
+  for (const cinema of cinemas) {
+    const city = String(cinema?.city ?? '').trim() || 'Khác';
+    if (!map.has(city)) map.set(city, []);
+    map.get(city).push(cinema);
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, 'vi'))
+    .map(([city, items]) => ({ city, cinemas: items }));
+}
+
+/** Liệt kê danh sách ghế đang chờ đổi loại theo thứ tự hàng/cột để hiện trên panel tóm tắt. */
+export function listPendingSeatChanges(seats = [], pendingMap = {}) {
+  return seats
+    .filter((seat) => pendingMap[seat.id] !== undefined)
+    .map((seat) => ({
+      id: seat.id,
+      label: `${seat.tenHang}${seat.soGhe}`,
+      fromType: seat.loaiGhe,
+      toType: pendingMap[seat.id],
+      seat,
+    }));
+}
