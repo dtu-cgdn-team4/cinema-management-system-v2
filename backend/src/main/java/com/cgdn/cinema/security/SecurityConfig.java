@@ -80,6 +80,7 @@ public class SecurityConfig {
                                 "/api/v1/movies/**",
                                 "/api/v1/cinemas/**",
                                 "/api/v1/showtimes/**",
+                                "/api/v1/ticket-prices/**",
                                 "/api/v1/promotions/**").permitAll()
                         .requestMatchers("/api/v1/admin/**", "/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/staff/bookings/*/collect").hasRole("STAFF")
