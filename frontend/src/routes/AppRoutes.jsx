@@ -37,6 +37,7 @@ import HomePage from "@/features/home/pages/HomePage";
 import MovieDetailPage from "@/features/moviedetail/pages/MovieDetailPage";
 import PromotionListPage from "@/features/promotions/pages/PromotionListPage";
 import PromotionDetailPage from "@/features/promotions/pages/PromotionDetailPage";
+import TicketPricesPage from "@/features/pricing/pages/TicketPricesPage";
 import AdminPromotionListPage from "@/features/promotions/pages/AdminPromotionListPage";
 import AdminPromotionCreatePage from "@/features/promotions/pages/AdminPromotionCreatePage";
 import AdminPromotionEditPage from "@/features/promotions/pages/AdminPromotionEditPage";
@@ -97,7 +98,7 @@ const StaffRoute = ({ children }) => {
   }
 
   if (isAdminRole(user)) {
-    return <Navigate to="/admin/bookings" replace />;
+    return <Navigate to="/admin/dashboard" replace />;
   }
 
   if (!canPerformCounterActions(user)) {
@@ -359,6 +360,7 @@ export default function AppRoutes() {
         <Route path="/phim/:movieId" element={<MovieDetailPage />} />
         <Route path="/lich-chieu" element={<ShowtimeSelectionPage />} />
         <Route path="/rap-chieu" element={<CinemaSelectionPage />} />
+        <Route path="/bang-gia-ve" element={<TicketPricesPage />} />
         <Route path="/uu-dai" element={<PromotionListPage />} />
         <Route path="/uu-dai/:promotionId" element={<PromotionDetailPage />} />
         <Route path="/tai-khoan" element={<AccountPage />} />
