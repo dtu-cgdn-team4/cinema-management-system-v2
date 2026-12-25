@@ -61,7 +61,7 @@ public class ShowtimeService {
                 showtimes.stream().map(Showtime::getId).toList());
         return showtimes.stream().map(s -> {
             int totalSeats = seatsByRoom.getOrDefault(s.getRoom().getId(), 0);
-            Long showtimePrice = pricingService.getPricesForShowtime(s.getStartTime(), format).get(SeatType.THUONG);
+            Long showtimePrice = pricingService.getPricesForDay(s.getStartTime().getDayOfWeek()).get(SeatType.THUONG);
             return new ShowtimeResponse(
                     s.getId(),
                     s.getMovieId(),

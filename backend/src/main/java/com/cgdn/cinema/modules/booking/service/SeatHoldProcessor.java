@@ -81,7 +81,7 @@ public class SeatHoldProcessor {
             throw new BusinessException(ErrorCode.SEAT_ALREADY_TAKEN);
         }
 
-        Map<SeatType, Long> prices = pricingService.getPricesForShowtime(showtime.startTime(), showtime.format());
+        Map<SeatType, Long> prices = pricingService.getPricesForDay(showtime.startTime().getDayOfWeek());
         List<SeatHoldResponse.HeldSeat> seats = chosen.stream()
                 .map(s -> new SeatHoldResponse.HeldSeat(s.getId(), s.getLabel(), s.getType(), prices.get(s.getType())))
                 .toList();
