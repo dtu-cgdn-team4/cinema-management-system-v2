@@ -12,6 +12,7 @@ public record StaffBookingDetailResponse(
         PickupStatus pickupStatus,
         LocalDateTime paidAt,
         LocalDateTime collectedAt,
+        int printCount,
         Movie movie,
         Cinema cinema,
         Room room,
@@ -51,7 +52,10 @@ public record StaffBookingDetailResponse(
             String seatCode,
             String seatType,
             BigDecimal price,
-            String ticketCode) {
+            String ticketCode,
+            boolean checkedIn,
+            LocalDateTime checkedInAt,
+            String checkedInByName) {
     }
 
     public record Payment(

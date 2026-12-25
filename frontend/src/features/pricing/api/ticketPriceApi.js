@@ -6,3 +6,5 @@ export const ticketPriceApi = {
   update: (id, payload) => apiClient.put(`/admin/ticket-prices/${encodeURIComponent(id)}`, payload),
   delete: (id) => apiClient.delete(`/admin/ticket-prices/${encodeURIComponent(id)}`),
 };
+
+export const getTicketPrices = (config) => apiClient.get('/prices', config);

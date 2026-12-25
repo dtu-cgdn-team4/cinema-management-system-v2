@@ -145,11 +145,14 @@ export default function AdminMovieListPage() {
     };
   }, []);
 
+  const requestIdRef = useRef(0);
+
   /**
    * Tải danh sách phim từ Backend dựa theo bộ lọc (từ khóa, thể loại, tab trạng thái) và số trang.
    * Cập nhật đồng thời bảng danh sách phim và số lượng thống kê trên 4 tab.
    */
   const loadMovies = useCallback(async () => {
+    const currentRequestId = ++requestIdRef.current;
     setIsLoading(true);
     try {
       const response = await fetchAdminMovies({
@@ -159,6 +162,7 @@ export default function AdminMovieListPage() {
         page,
         size: pageSize,
       });
+      if (currentRequestId !== requestIdRef.current) return;
       setMovies(response.items);
       setTotalElements(response.totalElements);
       setTotalPages(response.totalPages);
@@ -167,10 +171,13 @@ export default function AdminMovieListPage() {
         setPage(response.page);
       }
     } catch (err) {
+      if (currentRequestId !== requestIdRef.current) return;
       const msg = await extractErrorMessage(err);
       showToast('error', msg);
     } finally {
-      setIsLoading(false);
+      if (currentRequestId === requestIdRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [debouncedKeyword, selectedGenreId, selectedStatus, page, pageSize, showToast]);
 

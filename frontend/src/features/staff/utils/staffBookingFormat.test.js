@@ -153,4 +153,22 @@ describe('staffBookingFormat', () => {
       },
     );
   });
+
+  it('validateReprintReason kiểm tra mã lý do và độ dài chi tiết khi chọn KHAC', () => {
+    assert.ok(staffBookingFormat.validateReprintReason('', ''));
+    assert.ok(staffBookingFormat.validateReprintReason('INVALID', ''));
+    assert.equal(staffBookingFormat.validateReprintReason('KET_GIAY', ''), '');
+    assert.equal(staffBookingFormat.validateReprintReason('MO_QR', 'Mực mờ'), '');
+    assert.ok(staffBookingFormat.validateReprintReason('KHAC', 'abc'));
+    assert.equal(staffBookingFormat.validateReprintReason('KHAC', 'Khách quên vé ở xe'), '');
+    assert.ok(staffBookingFormat.validateReprintReason('KET_GIAY', 'a'.repeat(501)));
+  });
+
+  it('trả về nhãn tiếng Việt chuẩn cho lý do in lại và loại cảnh báo', () => {
+    assert.equal(staffBookingFormat.getReprintReasonLabel('KET_GIAY'), 'Kẹt giấy / lỗi máy in');
+    assert.equal(staffBookingFormat.getAlertTypeLabel('NHAN_VIEN_VUOT_NGUONG'), 'Nhân viên vượt ngưỡng ngày');
+    assert.equal(staffBookingFormat.getAlertTypeLabel('DON_VE_VUOT_NGUONG'), 'Đơn in lại nhiều lần');
+    assert.equal(staffBookingFormat.getAlertTypeLabel('CA_HAI'), 'Vượt ngưỡng nhân viên & đơn');
+    assert.equal(staffBookingFormat.formatDateTimeFull('2026-11-25T18:05:00'), '18:05 25/11/2026');
+  });
 });

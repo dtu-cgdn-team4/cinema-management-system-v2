@@ -1,6 +1,8 @@
 package com.cgdn.cinema.modules.pricing.controller;
 
 import java.util.List;
+import com.cgdn.cinema.modules.pricing.dto.response.TicketPriceListResponse;
+import com.cgdn.cinema.modules.pricing.service.PricingService;
 import com.cgdn.cinema.common.response.ApiResponse;
 import com.cgdn.cinema.modules.pricing.dto.request.TicketPriceRequest;
 import com.cgdn.cinema.modules.pricing.dto.response.TicketPriceResponse;
@@ -22,6 +24,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class TicketPriceController {
 
     private final TicketPriceAdminService service;
+    private final PricingService pricingService;
+
+    @GetMapping("/api/v1/prices")
+    @Operation(summary = "Lấy bảng giá vé theo ngày cho trang khách hàng")
+    public ApiResponse<TicketPriceListResponse> getTicketPrices() {
+        return ApiResponse.success(pricingService.getTicketPriceList());
+    }
 
     @GetMapping("/api/v1/ticket-prices")
     @Operation(summary = "Lấy danh sách cấu hình giá đang áp dụng cho người dùng")

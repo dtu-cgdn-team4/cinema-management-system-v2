@@ -5,10 +5,15 @@ import com.cgdn.cinema.common.enums.Role;
 import com.cgdn.cinema.exception.BusinessException;
 import com.cgdn.cinema.exception.ErrorCode;
 import com.cgdn.cinema.infrastructure.export.ThermalTicketPdfExporter;
+import com.cgdn.cinema.modules.ticket.dto.request.ReprintTicketRequest;
+import com.cgdn.cinema.modules.ticket.dto.request.SeatCheckinRequest;
+import com.cgdn.cinema.modules.ticket.dto.request.VerifyReprintRequest;
+import com.cgdn.cinema.modules.ticket.dto.response.AdminReprintListResponse.AdminReprintItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Counts;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Detail;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PickupStatus;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.PickupStatusFilter;
+import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.ReprintSummaryCounts;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.SeatItem;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingReadModel.Summary;
 import com.cgdn.cinema.modules.ticket.repository.StaffBookingRepository;
@@ -216,19 +221,107 @@ class StaffBookingServiceTest {
     }
 
     @Test
-    void exportPdfAllowsCollectedAndPendingButBlocksExpired() {
+    void exportPdfAllowsFirstPrintAndBlocksSecondWithoutReasonAndExpired() {
         CustomUserDetails staff = principal(2L, Role.NHAN_VIEN, 1L);
-        Detail collected = sampleDetail(NOW_VN.minusHours(2), NOW_VN.minusHours(3));
-        Detail expired = sampleDetail(NOW_VN.minusMinutes(1), null);
-        when(repository.findDetailByCode("VE-COL", 1L)).thenReturn(Optional.of(collected));
+        Detail firstPrint = sampleDetail(NOW_VN.minusHours(2), NOW_VN.minusHours(3), 0);
+        Detail alreadyPrinted = sampleDetail(NOW_VN.plusHours(2), NOW_VN.minusMinutes(10), 1);
+        Detail expired = sampleDetail(NOW_VN.minusMinutes(1), null, 0);
+        when(repository.findDetailByCode("VE-COL", 1L)).thenReturn(Optional.of(firstPrint));
+        when(repository.markFirstPrintAtomically(10L, NOW_VN)).thenReturn(1);
+        when(repository.findDetailByCode("VE-PRT", 1L)).thenReturn(Optional.of(alreadyPrinted));
         when(repository.findDetailByCode("VE-EXP", 1L)).thenReturn(Optional.of(expired));
-        when(exporter.export(collected)).thenReturn(new byte[]{1, 2, 3});
+        when(exporter.export(firstPrint, 0)).thenReturn(new byte[]{1, 2, 3});
 
         assertThat(service.exportBookingPdf(staff, "VE-COL")).containsExactly(1, 2, 3);
+        assertThatThrownBy(() -> service.exportBookingPdf(staff, "VE-PRT"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.TICKET_REPRINT_REASON_REQUIRED);
         assertThatThrownBy(() -> service.exportBookingPdf(staff, "VE-EXP"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.BOOKING_EXPIRED);
+    }
+
+    @Test
+    void reprintRequiresValidReasonAndFlagsAbnormalThresholdAlerts() {
+        CustomUserDetails staff = principal(2L, Role.NHAN_VIEN, 1L);
+        Detail alreadyPrinted = sampleDetail(NOW_VN.plusHours(2), NOW_VN.minusMinutes(10), 1);
+        when(repository.findDetailByCode("VE-01", 1L)).thenReturn(Optional.of(alreadyPrinted));
+        when(repository.incrementPrintCountAtomically(10L, NOW_VN)).thenReturn(1);
+        when(repository.findPrintCount(10L)).thenReturn(3); // reprintNumber = 2 (>= 2)
+        when(repository.countStaffReprintsInDay(
+                2L, NOW_VN.toLocalDate().atStartOfDay(), NOW_VN.toLocalDate().plusDays(1).atStartOfDay()))
+                .thenReturn(2L); // prior 2 + this = 3 (>= 3)
+        when(exporter.export(alreadyPrinted, 2)).thenReturn(new byte[]{9, 9});
+
+        assertThatThrownBy(() -> service.reprintBookingPdf(
+                staff, "VE-01", new ReprintTicketRequest("KHAC", "abc")))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_REQUEST);
+
+        byte[] bytes = service.reprintBookingPdf(
+                staff, "VE-01", new ReprintTicketRequest("KHAC", "Khách làm ướt vé giấy"));
+        assertThat(bytes).containsExactly(9, 9);
+        verify(repository).lockUserForReprint(2L);
+        verify(repository).insertReprintLog(
+                10L, 2L, 1L, 2, "KHAC", "Khách làm ướt vé giấy",
+                NOW_VN, true, "CA_HAI");
+    }
+
+    @Test
+    void checkinRejectsAlreadyCheckedInSeatWithDetails() {
+        CustomUserDetails staff = principal(2L, Role.NHAN_VIEN, 1L);
+        Detail detail = sampleDetail(NOW_VN.plusHours(2), null, 0, NOW_VN.minusMinutes(5), "Lê A");
+        when(repository.findDetailByCode("VE-01", 1L)).thenReturn(Optional.of(detail));
+
+        var lookup = service.lookupCheckinByQr(staff, "VE-01-F5");
+        assertThat(lookup.alreadyUsed()).isTrue();
+        assertThat(lookup.scannedSeatCode()).isEqualTo("F5");
+
+        assertThatThrownBy(() -> service.checkInSeats(
+                staff, new SeatCheckinRequest("VE-01", List.of("F5"))))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> {
+                    BusinessException bex = (BusinessException) ex;
+                    assertThat(bex.getErrorCode()).isEqualTo(ErrorCode.TICKET_SEAT_ALREADY_CHECKED_IN);
+                    assertThat(bex.getMessage()).contains("F5").contains("Lê A");
+                });
+    }
+
+    @Test
+    void adminCanViewAndVerifyReprintsWhileStaffIsForbidden() {
+        CustomUserDetails staff = principal(2L, Role.NHAN_VIEN, 1L);
+        CustomUserDetails admin = principal(1L, Role.ADMIN, null);
+
+        assertThatThrownBy(() -> service.getAdminReprintLogs(staff, null, null, null, null, null, 0, 10))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORBIDDEN);
+
+        LocalDateTime dayStart = NOW_VN.toLocalDate().atStartOfDay();
+        when(repository.findReprintLogs(null, null, true, false, null, 0, 10))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+        when(repository.countReprintSummary(null, dayStart, dayStart.plusDays(1), 3))
+                .thenReturn(new ReprintSummaryCounts(4, 1, 1));
+
+        var res = service.getAdminReprintLogs(admin, null, null, true, false, null, 0, 10);
+        assertThat(res.counts().unverifiedAlerts()).isEqualTo(1);
+        assertThat(res.staffDailyThreshold()).isEqualTo(3);
+
+        AdminReprintItem logItem = new AdminReprintItem(
+                55L, "VE-01", "Đào", NOW_VN.plusHours(1), "Phòng 01", 1L, "Rạp 1",
+                List.of("F5"), "An", "0905123456", "an@example.test", 2L, "staff1", "Minh Anh",
+                2, "KET_GIAY", null, NOW_VN.minusMinutes(10), true, "DON_VE_VUOT_NGUONG",
+                true, "Quản Trị", NOW_VN, "Đã gọi khách");
+        when(repository.markReprintVerified(55L, 1L, NOW_VN, "Đã gọi khách")).thenReturn(1);
+        when(repository.findReprintLogById(55L)).thenReturn(Optional.of(logItem));
+
+        var verified = service.verifyReprintLog(admin, 55L, new VerifyReprintRequest("  Đã gọi khách  "));
+        assertThat(verified.verified()).isTrue();
+        assertThat(verified.verifyNote()).isEqualTo("Đã gọi khách");
+        verify(repository, times(1)).findReprintLogById(55L);
     }
 
     @Test
@@ -276,17 +369,34 @@ class StaffBookingServiceTest {
         verifyNoInteractions(repository, exporter);
     }
     private Detail sampleDetail(LocalDateTime endsAt, LocalDateTime collectedAt) {
+        return sampleDetail(endsAt, collectedAt, 0, null, null);
+    }
+
+    private Detail sampleDetail(
+            LocalDateTime endsAt, LocalDateTime collectedAt, int printCount) {
+        return sampleDetail(endsAt, collectedAt, printCount, null, null);
+    }
+
+    private Detail sampleDetail(
+            LocalDateTime endsAt,
+            LocalDateTime collectedAt,
+            int printCount,
+            LocalDateTime checkedInAt,
+            String checkedInByName) {
         Summary summary = new Summary(
                 10L, "VE-01", "ONLINE", "Nguyễn Văn An", "0905123456",
                 1L, "Đào, Phở và Piano", 5L, endsAt.minusHours(2), endsAt,
                 1L, "Phòng 01", 1L, "Lumière Landmark 81", "TP. HCM",
-                List.of("F5"), BigDecimal.valueOf(90000), NOW_VN.minusHours(4), collectedAt);
+                List.of("F5"), BigDecimal.valueOf(90000), NOW_VN.minusHours(4),
+                collectedAt, printCount);
         return new Detail(
                 summary,
                 "an@example.test",
                 BigDecimal.valueOf(90000),
                 BigDecimal.ZERO,
-                List.of(new SeatItem(1L, "F", 5, "F5", "VIP", BigDecimal.valueOf(90000))),
+                List.of(new SeatItem(
+                        101L, 1L, "F", 5, "F5", "VIP",
+                        BigDecimal.valueOf(90000), checkedInAt, checkedInByName)),
                 List.of());
     }
 

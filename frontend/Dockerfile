@@ -4,7 +4,8 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci
+RUN --mount=type=cache,id=galaxy-cinema-npm,target=/root/.npm \
+    npm ci --prefer-offline
 
 ARG VITE_API_BASE_URL=/api/v1
 ARG VITE_FIREBASE_API_KEY=AIzaSyExampleKeyPlaceholder

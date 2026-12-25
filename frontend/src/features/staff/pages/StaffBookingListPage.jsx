@@ -38,7 +38,7 @@ export default function StaffBookingListPage() {
       />
 
       {/* Vùng nội dung chính */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:overflow-hidden">
         {/* Topbar */}
         <StaffTopbar
           breadcrumbs={['Quản lý đặt vé', 'Danh sách đặt vé']}
@@ -49,7 +49,7 @@ export default function StaffBookingListPage() {
         />
 
         {/* Nội dung danh sách đặt vé */}
-        <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8">
+        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-5 sm:px-6 md:overflow-hidden lg:px-8">
           <BookingManagementWorkspace
             bookingsState={bookingsState}
             isAdmin={isAdmin}

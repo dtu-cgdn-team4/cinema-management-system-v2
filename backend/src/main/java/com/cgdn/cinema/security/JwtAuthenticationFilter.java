@@ -39,7 +39,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return "GET".equalsIgnoreCase(request.getMethod())
-                && "/api/v1/ticket-prices".equals(request.getServletPath());
+                && ("/api/v1/ticket-prices".equals(request.getServletPath())
+                || "/api/v1/prices".equals(request.getServletPath()));
     }
 
     @Override
