@@ -54,8 +54,12 @@ public class PricingService {
         ticketPriceRepository.findAll().stream()
                 .filter(p -> p.getDayOfWeek() == day.getValue())
                 .forEach(p -> prices.put(p.getSeatType(), p.getPrice().longValue()));
-        // ponytail: giá VIP chưa chốt (business-rules "Câu hỏi còn mở"), tạm lấy giá ghế thường
-        prices.putIfAbsent(SeatType.VIP, prices.get(SeatType.THUONG));
+        for (SeatType seatType : SeatType.values()) {
+            if (!prices.containsKey(seatType)) {
+                throw new IllegalStateException(
+                        "Thiếu cấu hình giá ghế " + seatType + " cho thứ " + day.getValue());
+            }
+        }
         return prices;
     }
 }
