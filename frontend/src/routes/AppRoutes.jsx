@@ -1,46 +1,54 @@
+import { lazy, Suspense } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import LoginPage from "@/features/auth/pages/LoginPage";
-import RegisterPage from "@/features/auth/pages/RegisterPage";
-import GoogleCallbackPage from "@/features/auth/pages/GoogleCallbackPage";
 import CustomerLayout from "@/layouts/CustomerLayout";
-import SeatSelectionPage from "@/features/booking/pages/SeatSelectionPage";
-import CheckoutPage from "@/features/booking/pages/CheckoutPage";
-import BookingSuccessPage from "@/features/booking/pages/BookingSuccessPage";
-import PaymentReturnPage from "@/features/payment/pages/PaymentReturnPage";
-import ShowtimeSelectionPage from "@/features/booking/pages/ShowtimeSelectionPage";
-import CinemaSelectionPage from "@/features/cinemas/pages/CinemaSelectionPage";
-import AccountPage from "@/features/account/pages/AccountPage";
-import PointHistoryPage from "@/features/account/pages/PointHistoryPage";
-import AdminMovieListPage from "@/features/admin/pages/AdminMovieListPage";
-import AdminMovieCreatePage from "@/features/admin/pages/AdminMovieCreatePage";
-import AdminMovieEditPage from "@/features/admin/pages/AdminMovieEditPage";
-import AdminEmployeeListPage from "@/features/employees/pages/AdminEmployeeListPage";
-import AdminMemberListPage from "@/features/members/pages/AdminMemberListPage";
-import AdminMemberEditPage from "@/features/members/pages/AdminMemberEditPage";
-import AdminBookingListPage from "@/features/admin/pages/AdminBookingListPage";
-import AdminRoomListPage from "@/features/rooms/pages/AdminRoomListPage";
-import AdminRoomSeatsPage from "@/features/rooms/pages/AdminRoomSeatsPage";
-import AdminRoomCreatePage from "@/features/rooms/pages/AdminRoomCreatePage";
-import StaffBookingListPage from "@/features/staff/pages/StaffBookingListPage";
-import StaffPosPage from "@/features/staff/pages/StaffPosPage";
-import { canPerformCounterActions, isAdminRole } from "@/features/staff/utils/staffBookingFormat";
-import AdminEmployeeCreatePage from "@/features/employees/pages/AdminEmployeeCreatePage";
-import AdminCustomerPromotePage from "@/features/employees/pages/AdminCustomerPromotePage";
-import AdminMovieReportPage from "@/features/admin/pages/AdminMovieReportPage";
-import AdminDashboardPage from "@/features/admin/pages/AdminDashboardPage";
-import AdminEmployeeEditPage from "@/features/employees/pages/AdminEmployeeEditPage";
-import { useAuth } from "@/context/AuthContext";
-import MovieListPage from "@/features/movies/pages/MovieListPage";
-import MemberTicketsPage from "@/features/tickets/pages/MemberTicketsPage";
-import MemberTicketDetailPage from "@/features/tickets/pages/MemberTicketDetailPage";
 import HomePage from "@/features/home/pages/HomePage";
-import MovieDetailPage from "@/features/moviedetail/pages/MovieDetailPage";
-import PromotionListPage from "@/features/promotions/pages/PromotionListPage";
-import PromotionDetailPage from "@/features/promotions/pages/PromotionDetailPage";
-import TicketPricesPage from "@/features/pricing/pages/TicketPricesPage";
-import AdminPromotionListPage from "@/features/promotions/pages/AdminPromotionListPage";
-import AdminPromotionCreatePage from "@/features/promotions/pages/AdminPromotionCreatePage";
-import AdminPromotionEditPage from "@/features/promotions/pages/AdminPromotionEditPage";
+import { canPerformCounterActions, isAdminRole } from "@/features/staff/utils/staffBookingFormat";
+import { useAuth } from "@/context/AuthContext";
+
+const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
+const RegisterPage = lazy(() => import("@/features/auth/pages/RegisterPage"));
+const GoogleCallbackPage = lazy(() => import("@/features/auth/pages/GoogleCallbackPage"));
+const SeatSelectionPage = lazy(() => import("@/features/booking/pages/SeatSelectionPage"));
+const CheckoutPage = lazy(() => import("@/features/booking/pages/CheckoutPage"));
+const BookingSuccessPage = lazy(() => import("@/features/booking/pages/BookingSuccessPage"));
+const PaymentReturnPage = lazy(() => import("@/features/payment/pages/PaymentReturnPage"));
+const ShowtimeSelectionPage = lazy(() => import("@/features/booking/pages/ShowtimeSelectionPage"));
+const CinemaSelectionPage = lazy(() => import("@/features/cinemas/pages/CinemaSelectionPage"));
+const AccountPage = lazy(() => import("@/features/account/pages/AccountPage"));
+const PointHistoryPage = lazy(() => import("@/features/account/pages/PointHistoryPage"));
+const AdminMovieListPage = lazy(() => import("@/features/admin/pages/AdminMovieListPage"));
+const AdminMovieCreatePage = lazy(() => import("@/features/admin/pages/AdminMovieCreatePage"));
+const AdminMovieEditPage = lazy(() => import("@/features/admin/pages/AdminMovieEditPage"));
+const AdminEmployeeListPage = lazy(() => import("@/features/employees/pages/AdminEmployeeListPage"));
+const AdminMemberListPage = lazy(() => import("@/features/members/pages/AdminMemberListPage"));
+const AdminMemberEditPage = lazy(() => import("@/features/members/pages/AdminMemberEditPage"));
+const AdminBookingListPage = lazy(() => import("@/features/admin/pages/AdminBookingListPage"));
+const AdminRoomListPage = lazy(() => import("@/features/rooms/pages/AdminRoomListPage"));
+const AdminRoomSeatsPage = lazy(() => import("@/features/rooms/pages/AdminRoomSeatsPage"));
+const AdminRoomCreatePage = lazy(() => import("@/features/rooms/pages/AdminRoomCreatePage"));
+const StaffBookingListPage = lazy(() => import("@/features/staff/pages/StaffBookingListPage"));
+const StaffPosPage = lazy(() => import("@/features/staff/pages/StaffPosPage"));
+const AdminEmployeeCreatePage = lazy(() => import("@/features/employees/pages/AdminEmployeeCreatePage"));
+const AdminCustomerPromotePage = lazy(() => import("@/features/employees/pages/AdminCustomerPromotePage"));
+const AdminMovieReportPage = lazy(() => import("@/features/admin/pages/AdminMovieReportPage"));
+const AdminDashboardPage = lazy(() => import("@/features/admin/pages/AdminDashboardPage"));
+const AdminEmployeeEditPage = lazy(() => import("@/features/employees/pages/AdminEmployeeEditPage"));
+const MovieListPage = lazy(() => import("@/features/movies/pages/MovieListPage"));
+const MemberTicketsPage = lazy(() => import("@/features/tickets/pages/MemberTicketsPage"));
+const MemberTicketDetailPage = lazy(() => import("@/features/tickets/pages/MemberTicketDetailPage"));
+const MovieDetailPage = lazy(() => import("@/features/moviedetail/pages/MovieDetailPage"));
+const PromotionListPage = lazy(() => import("@/features/promotions/pages/PromotionListPage"));
+const PromotionDetailPage = lazy(() => import("@/features/promotions/pages/PromotionDetailPage"));
+const TicketPricesPage = lazy(() => import("@/features/pricing/pages/TicketPricesPage"));
+const AdminPromotionListPage = lazy(() => import("@/features/promotions/pages/AdminPromotionListPage"));
+const AdminPromotionCreatePage = lazy(() => import("@/features/promotions/pages/AdminPromotionCreatePage"));
+const AdminPromotionEditPage = lazy(() => import("@/features/promotions/pages/AdminPromotionEditPage"));
+
+const RouteLoadingFallback = () => (
+  <div className="flex min-h-[50vh] items-center justify-center text-sm text-[#9d9ea5]">
+    Đang tải trang...
+  </div>
+);
 
 /** Bảo vệ các route quản trị: yêu cầu đã đăng nhập và có quyền ADMIN. */
 const AdminRoute = ({ children }) => {
@@ -138,7 +146,8 @@ export default function AppRoutes() {
   }
 
   return (
-    <Routes>
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <Routes>
       {/* Trang đăng ký độc lập */}
       <Route path="/dang-ky" element={<RegisterPage />} />
       <Route path="/register" element={<RegisterPage />} />
@@ -389,7 +398,8 @@ export default function AppRoutes() {
           }
         />
       </Route>
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
 
