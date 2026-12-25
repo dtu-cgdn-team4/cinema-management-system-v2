@@ -8,6 +8,7 @@ const NAV = [
   ['/trang-chu', 'Trang chủ'],
   ['/phim', 'Phim'],
   ['/rap-chieu', 'Rạp chiếu'],
+  ['/bang-gia-ve', 'Giá vé'],
   ['/uu-dai', 'Ưu đãi'],
 ];
 

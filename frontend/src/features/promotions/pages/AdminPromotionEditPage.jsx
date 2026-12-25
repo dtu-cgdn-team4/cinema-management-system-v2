@@ -45,6 +45,10 @@ export default function AdminPromotionEditPage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    setIsLoadingPage(true);
+    setLoadError('');
+    setFieldErrors({});
+    setGeneralError('');
     adminPromotionApi
       .getPromotionDetail(id, controller.signal)
       .then((detail) => {

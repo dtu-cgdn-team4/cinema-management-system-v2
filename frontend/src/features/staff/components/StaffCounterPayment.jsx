@@ -19,7 +19,10 @@ import {
   payCounterCash,
 } from '../api/staffPosApi';
 
-const newKey = () => crypto.randomUUID();
+const newKey = () =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `pos-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 const pending = 'CHO_THANH_TOAN';
 const terminal = ['THAT_BAI', 'CAN_DOI_SOAT'];
 

@@ -13,17 +13,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.jdbc.Sql;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@DataJpaTest(properties = {"spring.flyway.enabled=false", "spring.jpa.hibernate.ddl-auto=none",
+@DataJpaTest(properties = {"spring.flyway.enabled=true", "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.flyway.locations=classpath:db/migration",
         "spring.datasource.url=jdbc:h2:mem:price_week;MODE=MySQL;DATABASE_TO_LOWER=TRUE"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({PricingService.class, TicketPriceAdminService.class})
-@Sql("/pricing/legacy.sql")
-@Sql("/db/migration/V14__bang_gia_tuan.sql")
 class WeeklyPriceTest {
     @Autowired TicketPriceAdminService admin;
     @Autowired PricingService pricing;
@@ -42,6 +40,7 @@ class WeeklyPriceTest {
                 .isInstanceOf(BusinessException.class);
         admin.update(pair.id(), new TicketPriceRequest(BigDecimal.valueOf(180000)));
         assertThat(pricing.getPricesForDay(DayOfWeek.SUNDAY)).containsEntry(SeatType.GHE_DOI, 180000L);
+        assertThat(pricing.getTicketPriceList().days().get(6).prices()).containsEntry(SeatType.GHE_DOI, 180000L);
         assertThat(admin.getTicketPrices()).filteredOn(r -> !r.id().equals(pair.id()))
                 .containsExactlyElementsOf(before.stream().filter(r -> !r.id().equals(pair.id())).toList());
     }

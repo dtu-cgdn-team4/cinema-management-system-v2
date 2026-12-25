@@ -414,3 +414,9 @@ FROM dat_ve d
 WHERE d.ma_dat_ve IN ('GLX-STAFF-SALES-01', 'GLX-STAFF-SALES-02', 'GLX-STAFF-SALES-03', 'GLX-STAFF-SALES-04')
   AND NOT EXISTS (SELECT 1 FROM thanh_toan t WHERE t.dat_ve_id = d.id);
 
+-- Backfill idempotent cho dữ liệu mẫu đã nhận vé / bán tại quầy
+UPDATE dat_ve
+SET so_lan_in_ve = 1
+WHERE (nhan_ve_luc IS NOT NULL OR kenh = 'TAI_QUAY')
+  AND so_lan_in_ve = 0;
+

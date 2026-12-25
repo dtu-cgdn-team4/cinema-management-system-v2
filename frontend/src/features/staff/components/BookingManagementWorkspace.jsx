@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CheckCircle2, ChevronDown, QrCode, Search, X } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, QrCode, Search, ShieldCheck, X } from 'lucide-react';
 import { STATUS_FILTER_OPTIONS } from '../utils/staffBookingFormat';
 import QrScannerModal from './QrScannerModal';
+import ReprintReasonModal from './ReprintReasonModal';
+import SeatCheckinModal from './SeatCheckinModal';
 import StaffBookingTable from './StaffBookingTable';
 import TicketPreviewPdfModal from './TicketPreviewPdfModal';
 
@@ -31,12 +33,17 @@ export default function BookingManagementWorkspace({
     isLoading,
     loadError,
     isQrModalOpen,
+    isCheckinModalOpen,
     previewDetail,
     isLoadingDetail,
     isConfirmingCollect,
     exportingCode,
+    reprintTarget,
+    isReprinting,
+    reprintError,
     toast,
     setIsQrModalOpen,
+    setIsCheckinModalOpen,
     setPage,
     handleKeywordChange,
     handleStatusChange,
@@ -49,6 +56,9 @@ export default function BookingManagementWorkspace({
     handleQrScanCode,
     confirmCollectAndExport,
     reprintBookingPdf,
+    closeReprintModal,
+    submitReprintPdf,
+    handleSeatCheckedIn,
   } = bookingsState;
 
   // Phím tắt Cmd/Ctrl + K để focus nhanh vào ô tìm kiếm mã đặt vé / SĐT
@@ -92,7 +102,7 @@ export default function BookingManagementWorkspace({
   return (
     <>
       {/* Tiêu đề & Toast thông báo */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-[24px] font-bold tracking-tight text-[#202631]">
@@ -127,10 +137,10 @@ export default function BookingManagementWorkspace({
         )}
       </div>
 
-      {/* Card bảng chính */}
-      <section className="mt-6 overflow-visible rounded-xl border border-[#e7e9ed] bg-white">
+      {/* Card bảng chính — chỉ cuộn bên trong khung danh sách giống trang Quản lý phim */}
+      <section className="mt-4 flex flex-col rounded-xl border border-[#e7e9ed] bg-white md:min-h-0 md:flex-1 md:overflow-hidden">
         {/* Thanh tìm kiếm + lọc rạp (Admin) / Quét mã QR (Staff) + Dropdown lọc trạng thái */}
-        <div className="flex flex-col items-stretch gap-3 px-3 py-3 sm:px-5 sm:py-4 md:flex-row md:flex-wrap md:items-center md:justify-between">
+        <div className="flex shrink-0 flex-col items-stretch gap-3 px-3 py-3 sm:px-5 sm:py-4 md:flex-row md:flex-wrap md:items-center md:justify-between">
           <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
             <div className="relative w-full min-w-0 flex-1 sm:min-w-[260px] sm:max-w-[560px]">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6b7280]" />
@@ -160,14 +170,24 @@ export default function BookingManagementWorkspace({
             </div>
 
             {showCounterActions && (
-              <button
-                type="button"
-                onClick={() => setIsQrModalOpen(true)}
-                className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#dc2626] px-4 text-[14px] font-semibold text-white transition hover:bg-red-700 sm:w-auto"
-              >
-                <QrCode className="h-4 w-4" />
-                <span>Quét mã QR</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIsQrModalOpen(true)}
+                  className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#dc2626] px-4 text-[14px] font-semibold text-white transition hover:bg-red-700 sm:w-auto"
+                >
+                  <QrCode className="h-4 w-4" />
+                  <span>Quét mã QR</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsCheckinModalOpen(true)}
+                  className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-[#16a34a] bg-[#f0fdf4] px-4 text-[14px] font-semibold text-[#15803d] transition hover:bg-[#dcfce7] sm:w-auto"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>Soát vé vào rạp</span>
+                </button>
+              </>
             )}
           </div>
 
@@ -275,6 +295,21 @@ export default function BookingManagementWorkspace({
             isConfirming={isConfirmingCollect}
             onClose={closePreview}
             onConfirmAndExport={confirmCollectAndExport}
+          />
+
+          <ReprintReasonModal
+            key={reprintTarget?.bookingCode ?? 'closed-reprint'}
+            target={reprintTarget}
+            isSubmitting={isReprinting}
+            errorMessage={reprintError}
+            onClose={closeReprintModal}
+            onSubmit={submitReprintPdf}
+          />
+
+          <SeatCheckinModal
+            isOpen={isCheckinModalOpen}
+            onClose={() => setIsCheckinModalOpen(false)}
+            onCheckedIn={handleSeatCheckedIn}
           />
         </>
       )}

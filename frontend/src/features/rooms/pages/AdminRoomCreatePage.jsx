@@ -13,6 +13,7 @@ import {
   computeTotalSeats,
   CREATE_FAILED_MSG,
   CREATE_SUCCESS_MSG,
+  groupCinemasByCity,
   MAX_COLS,
   MAX_ROOM_NAME,
   MAX_ROWS,
@@ -75,6 +76,7 @@ export default function AdminRoomCreatePage() {
     () => buildPreviewMatrix(form.soHang, form.soGheMoiHang),
     [form.soHang, form.soGheMoiHang],
   );
+  const cinemaGroups = useMemo(() => groupCinemasByCity(cinemas), [cinemas]);
 
   const handleChange = (field) => (event) => {
     const { value } = event.target;
@@ -188,10 +190,14 @@ export default function AdminRoomCreatePage() {
                 className={inputClass('rapId')}
               >
                 <option value="">-- Chọn rạp --</option>
-                {cinemas.map((cinema) => (
-                  <option key={cinema.id} value={String(cinema.id)}>
-                    {cinema.name}
-                  </option>
+                {cinemaGroups.map((group) => (
+                  <optgroup key={group.city} label={group.city}>
+                    {group.cinemas.map((cinema) => (
+                      <option key={cinema.id} value={String(cinema.id)}>
+                        {cinema.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
               {fieldErrors.rapId && <p className="mt-1 text-[11px] text-rose-600">{fieldErrors.rapId}</p>}

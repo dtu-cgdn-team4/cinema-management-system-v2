@@ -69,6 +69,15 @@ public enum ErrorCode {
     BOOKING_ALREADY_COLLECTED(HttpStatus.CONFLICT, "Vé này đã được nhận trước đó"),
     BOOKING_EXPIRED(HttpStatus.CONFLICT, "Suất chiếu đã kết thúc, không thể nhận vé"),
     PDF_EXPORT_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể xuất file PDF vé xem phim"),
+    TICKET_REPRINT_REASON_REQUIRED(
+            HttpStatus.CONFLICT,
+            "Vé này đã được in trước đó. Vui lòng sử dụng chức năng in lại và nhập lý do."),
+    TICKET_SEAT_ALREADY_CHECKED_IN(
+            HttpStatus.CONFLICT,
+            "Vé ghế này đã được soát vào rạp trước đó"),
+    REPRINT_LOG_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "Không tìm thấy bản ghi lịch sử in lại vé"),
     SYSTEM_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "Hệ thống đang bận, vui lòng thử lại"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống, vui lòng thử lại sau");
 
