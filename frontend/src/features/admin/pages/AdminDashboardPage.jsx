@@ -42,7 +42,7 @@ async function loadAllBookingsForDate(dateFilter) {
 
 function MetricCard({ title, value, detail, icon: Icon, tone, selected, onClick }) {
   return (
-    <button type="button" aria-pressed={selected} onClick={onClick} className={`block w-full rounded-[14px] border p-5 text-left shadow-[0_2px_8px_-5px_#10182824] transition hover:-translate-y-0.5 hover:shadow-md ${selected ? 'border-[#dc2626] bg-gradient-to-b from-[#ef240d] to-[#c90000] text-white shadow-[0_7px_16px_#dc262640]' : 'border-[#eaecf0] bg-white'}`}>
+    <button type="button" aria-pressed={selected} onClick={onClick} className={`block w-full rounded-[14px] border p-5 text-left shadow-[0_2px_8px_-5px_#10182824] transition hover:-translate-y-0.5 hover:shadow-md ${selected ? 'border-[#E11D48] bg-[#E11D48] text-white shadow-[0_7px_16px_#E11D4840]' : 'border-[#eaecf0] bg-white'}`}>
       <div className="flex items-center justify-between"><p className={`text-xs font-medium ${selected ? 'text-white/90' : 'text-[#667085]'}`}>{title}</p><span className={`grid h-9 w-9 place-items-center rounded-xl ${selected ? 'bg-white/20 text-white' : tone}`}><Icon className="h-[17px] w-[17px]" /></span></div>
       <p className={`mt-3 text-[26px] font-bold tracking-tight ${selected ? 'text-white' : 'text-[#171b26]'}`}>{value}</p>
       <p className={`mt-1 text-[11px] ${selected ? 'text-white/75' : 'text-[#98a2b3]'}`}>{detail}</p>
