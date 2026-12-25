@@ -3,6 +3,8 @@ package com.cgdn.cinema.modules.pricing.service;
 import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import com.cgdn.cinema.common.enums.SeatType;
@@ -22,10 +24,17 @@ public class PricingService {
 
     /** Read-only catalog for the customer-facing ticket price page. */
     public TicketPriceListResponse getTicketPriceList() {
+        List<TicketPrice> allRows = ticketPriceRepository.findAll();
+        Map<Integer, Map<SeatType, Long>> grouped = new HashMap<>();
+        for (TicketPrice row : allRows) {
+            grouped.computeIfAbsent(row.getDayOfWeek(), k -> new EnumMap<>(SeatType.class))
+                    .put(row.getSeatType(), row.getPrice().longValue());
+        }
         var days = new ArrayList<TicketPriceListResponse.DayPrice>(7);
         for (DayOfWeek day : DayOfWeek.values()) {
-            days.add(new TicketPriceListResponse.DayPrice(
-                    day.getValue(), dayName(day), getPricesForDay(day)));
+            Map<SeatType, Long> dayPrices = grouped.getOrDefault(day.getValue(), new EnumMap<>(SeatType.class));
+            validateCompleteDayPrices(day.getValue(), dayPrices);
+            days.add(new TicketPriceListResponse.DayPrice(day.getValue(), dayName(day), dayPrices));
         }
         return new TicketPriceListResponse(days);
     }
@@ -54,12 +63,16 @@ public class PricingService {
         ticketPriceRepository.findAll().stream()
                 .filter(p -> p.getDayOfWeek() == day.getValue())
                 .forEach(p -> prices.put(p.getSeatType(), p.getPrice().longValue()));
+        validateCompleteDayPrices(day.getValue(), prices);
+        return prices;
+    }
+
+    private void validateCompleteDayPrices(int dayOfWeek, Map<SeatType, Long> prices) {
         for (SeatType seatType : SeatType.values()) {
             if (!prices.containsKey(seatType)) {
                 throw new IllegalStateException(
-                        "Thiếu cấu hình giá ghế " + seatType + " cho thứ " + day.getValue());
+                        "Thiếu cấu hình giá ghế " + seatType + " cho thứ " + dayOfWeek);
             }
         }
-        return prices;
     }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, UserRound, LogOut, Menu, X, ShieldCheck } from 'lucide-react';
+import { Search, UserRound, LogOut, Menu, X, ShieldCheck, Ticket } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import BrandLogo from './BrandLogo';
 import { useAuth } from '@/context/AuthContext';
@@ -14,21 +14,24 @@ const NAV = [
 
 export default function SiteHeader() {
   const { user, isAuthenticated, logout } = useAuth();
-  const isAdmin = Boolean(isAuthenticated && (user?.role === 'ADMIN' || user?.roleCode === 'ADMIN'));
-  const [menuOpen, setMenuOpen] = useState(false);
+  const role = user?.roleCode || user?.role;
+  const isAdmin = Boolean(isAuthenticated && role === 'ADMIN');
+  const isStaff = Boolean(isAuthenticated && (role === 'STAFF' || role === 'NHAN_VIEN'));
+  const [openMenuPath, setOpenMenuPath] = useState(null);
   const menuButton = useRef(null);
   const location = useLocation();
+  const menuOpen = openMenuPath === location.pathname;
 
-  useEffect(() => { setMenuOpen(false); }, [location]);
   useEffect(() => {
+    if (!menuOpen) return undefined;
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape' && menuOpen) {
-        setMenuOpen(false);
+      if (event.key === 'Escape') {
+        setOpenMenuPath(null);
         menuButton.current?.focus();
       }
     };
     const desktop = window.matchMedia('(min-width: 1024px)');
-    const closeOnDesktop = () => { if (desktop.matches) setMenuOpen(false); };
+    const closeOnDesktop = () => { if (desktop.matches) setOpenMenuPath(null); };
     document.addEventListener('keydown', closeOnEscape);
     desktop.addEventListener('change', closeOnDesktop);
     return () => {
@@ -69,6 +72,16 @@ export default function SiteHeader() {
                 >
                   <ShieldCheck size={17} strokeWidth={1.8} absoluteStrokeWidth />
                   <span>Quản trị</span>
+                </Link>
+              )}
+              {isStaff && (
+                <Link
+                  to="/staff/bookings"
+                  aria-label="Quầy vé nhân viên"
+                  className="hidden h-11 items-center gap-2 rounded-xl bg-[#ca3538] px-3 text-sm font-semibold text-white transition hover:bg-[#b02e31] sm:flex lg:h-12 lg:px-4"
+                >
+                  <Ticket size={17} strokeWidth={1.8} absoluteStrokeWidth />
+                  <span>Quầy vé</span>
                 </Link>
               )}
               <Link
@@ -118,7 +131,8 @@ export default function SiteHeader() {
             </Link>
           )}
           <button ref={menuButton} type="button" aria-expanded={menuOpen} aria-controls="mobile-navigation"
-            aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'} onClick={() => setMenuOpen((open) => !open)}
+            aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
+            onClick={() => setOpenMenuPath((cur) => (cur === location.pathname ? null : location.pathname))}
             className="flex size-11 items-center justify-center rounded-lg text-white hover:bg-card focus-visible:outline-2 focus-visible:outline-brand lg:hidden">
             {menuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
@@ -127,7 +141,7 @@ export default function SiteHeader() {
       {menuOpen && (
         <nav id="mobile-navigation" aria-label="Điều hướng trên điện thoại" className="border-t border-line bg-surface px-4 py-3 lg:hidden">
           {NAV.map(([to, label]) => (
-            <NavLink key={to} to={to} onClick={() => setMenuOpen(false)}
+            <NavLink key={to} to={to} onClick={() => setOpenMenuPath(null)}
               className={({ isActive }) => `flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold ${isActive ? 'bg-brand/15 text-brand' : 'text-muted hover:bg-card hover:text-white'}`}>
               {label}
             </NavLink>
@@ -135,14 +149,23 @@ export default function SiteHeader() {
           {isAdmin && (
             <NavLink
               to="/admin/movies"
-              onClick={() => setMenuOpen(false)}
+              onClick={() => setOpenMenuPath(null)}
               className="mt-1 flex min-h-11 items-center gap-2 rounded-lg bg-[#ca3538]/15 px-3 text-sm font-semibold text-[#ca3538] hover:bg-[#ca3538]/25"
             >
               <ShieldCheck size={18} /> Trang quản trị
             </NavLink>
           )}
+          {isStaff && (
+            <NavLink
+              to="/staff/bookings"
+              onClick={() => setOpenMenuPath(null)}
+              className="mt-1 flex min-h-11 items-center gap-2 rounded-lg bg-[#ca3538]/15 px-3 text-sm font-semibold text-[#ca3538] hover:bg-[#ca3538]/25"
+            >
+              <Ticket size={18} /> Quầy vé nhân viên
+            </NavLink>
+          )}
           {isAuthenticated && (
-            <button type="button" onClick={() => { setMenuOpen(false); logout(); }}
+            <button type="button" onClick={() => { setOpenMenuPath(null); logout(); }}
               className="mt-2 flex min-h-11 w-full items-center gap-2 border-t border-line px-3 text-sm text-muted">
               <LogOut size={18} /> Đăng xuất
             </button>

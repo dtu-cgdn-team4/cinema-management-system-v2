@@ -31,4 +31,31 @@ describe('getPostLoginRedirectPath', () => {
     assert.equal(getPostLoginRedirectPath({ roleCode: 'STAFF' }, '//evil.com'), '/staff/bookings');
     assert.equal(getPostLoginRedirectPath({ role: 'KHACH_HANG' }, 'https://evil.com'), '/');
   });
+
+  it('không chuyển hướng về trang trái quyền của vai trò trước đó sau khi đổi tài khoản', () => {
+    assert.equal(
+      getPostLoginRedirectPath({ role: 'NHAN_VIEN' }, '/admin/reports/movies'),
+      '/staff/bookings'
+    );
+    assert.equal(
+      getPostLoginRedirectPath({ roleCode: 'STAFF' }, '/admin'),
+      '/staff/bookings'
+    );
+    assert.equal(
+      getPostLoginRedirectPath({ role: 'ADMIN' }, '/staff/pos'),
+      '/admin/movies'
+    );
+    assert.equal(
+      getPostLoginRedirectPath({ role: 'KHACH_HANG' }, '/admin/movies'),
+      '/'
+    );
+    assert.equal(
+      getPostLoginRedirectPath({ role: 'KHACH_HANG' }, '/staff/bookings'),
+      '/'
+    );
+    assert.equal(
+      getPostLoginRedirectPath({ role: 'NHAN_VIEN' }, '/staff/pos'),
+      '/staff/pos'
+    );
+  });
 });

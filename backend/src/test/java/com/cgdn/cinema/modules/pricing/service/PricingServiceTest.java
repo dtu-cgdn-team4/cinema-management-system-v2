@@ -2,6 +2,8 @@ package com.cgdn.cinema.modules.pricing.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.cgdn.cinema.common.enums.SeatType;
@@ -79,6 +81,7 @@ class PricingServiceTest {
         assertThat(response.days().get(6).prices())
                 .containsEntry(SeatType.THUONG, 65000L)
                 .containsEntry(SeatType.VIP, 85000L);
+        verify(ticketPriceRepository, times(1)).findAll();
     }
 
     private TicketPrice priceRow(int dayOfWeek, SeatType seatType, long price) {

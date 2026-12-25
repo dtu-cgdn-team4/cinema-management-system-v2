@@ -19,6 +19,7 @@ export function formatVND(amount) {
 export function getStatusInfo(status) {
   switch (status) {
     case 'NOW_SHOWING': return { label: 'Đang chiếu', cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' };
+    case 'UPCOMING':
     case 'COMING_SOON': return { label: 'Sắp chiếu',  cls: 'bg-sky-500/15 text-sky-400 border-sky-500/30' };
     case 'ENDED':       return { label: 'Đã kết thúc', cls: 'bg-slate-500/15 text-slate-400 border-slate-500/30' };
     default:            return { label: status || '—', cls: 'bg-slate-500/15 text-slate-400 border-slate-500/30' };
