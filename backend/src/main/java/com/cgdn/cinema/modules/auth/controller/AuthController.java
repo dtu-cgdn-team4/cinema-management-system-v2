@@ -261,7 +261,7 @@ public class AuthController {
                 .from(REFRESH_TOKEN_COOKIE, session.refreshToken())
                 .httpOnly(true)
                 .secure(secure)
-                .sameSite("Lax")
+                .sameSite(jwtProperties.getRefreshCookieSameSite())
                 .path(AUTH_COOKIE_PATH);
         if (session.persistent()) {
             cookie.maxAge(Duration.ofMillis(jwtProperties.getRefreshExpirationMs()));
@@ -273,7 +273,7 @@ public class AuthController {
         return ResponseCookie.from(REFRESH_TOKEN_COOKIE, "")
                 .httpOnly(true)
                 .secure(secure)
-                .sameSite("Lax")
+                .sameSite(jwtProperties.getRefreshCookieSameSite())
                 .path(AUTH_COOKIE_PATH)
                 .maxAge(Duration.ZERO)
                 .build();
