@@ -41,7 +41,7 @@ public class Movie {
     private Integer duration;
 
     @Column(name = "phien_ban", nullable = false, length = 2)
-    private String format;
+    private String format = "2D";
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
