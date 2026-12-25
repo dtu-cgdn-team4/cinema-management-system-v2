@@ -1,0 +1,10 @@
+.employee-table-scroll,
+.employee-tabs-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.employee-table-scroll::-webkit-scrollbar,
+.employee-tabs-scroll::-webkit-scrollbar {
+  display: none;
+}

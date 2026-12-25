@@ -25,3 +25,7 @@ features/<ten-feature>/
 ├── hooks/
 └── pages/
 ```
+
+## Dữ liệu nhân viên
+
+Phân hệ nhân viên và quản lý phim gọi API backend. Hãy chạy backend và đăng nhập bằng tài khoản được cấp từ hệ thống.

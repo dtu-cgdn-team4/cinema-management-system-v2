@@ -1,0 +1,560 @@
+{
+  "info": {
+    "_postman_id": "d8f2a9c4-1b3e-4f7a-9c5d-2e6b8a419001",
+    "name": "Cinema Management - Admin Employee Update & Password API",
+    "description": "Collection kiểm thử API Quản lý nhân viên cho ADMIN (khớp dữ liệu seed mặc định trong R__sample_data.sql: admin/123456, staff_landmark id=2 mật khẩu 123456). Có thể chạy thẳng bằng Collection Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "employeeId",
+      "value": "2",
+      "type": "string"
+    },
+    {
+      "key": "employeeUsername",
+      "value": "staff_landmark",
+      "type": "string"
+    },
+    {
+      "key": "currentPassword",
+      "value": "123456",
+      "type": "string"
+    },
+    {
+      "key": "newPassword",
+      "value": "NewSecret@456",
+      "type": "string"
+    },
+    {
+      "key": "cinemaId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Xác thực Admin",
+      "item": [
+        {
+          "name": "1.1 Đăng nhập Admin (tự động lưu adminToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Có accessToken', () => pm.expect(json.data.accessToken).to.be.a('string').and.not.empty);",
+                  "if (json && json.data && json.data.accessToken) {",
+                  "    pm.collectionVariables.set('adminToken', json.data.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Xem & Cập nhật thông tin nhân viên",
+      "item": [
+        {
+          "name": "2.1 Lấy danh sách nhân viên",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees?page=0&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.2 Xem chi tiết nhân viên theo ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.username) {",
+                  "    pm.collectionVariables.set('employeeUsername', json.data.username);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.3 Cập nhật thông tin nhân viên (JSON - Thành công 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Không lộ password', () => pm.expect(json.data.password).to.be.undefined);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Trần Văn Long\",\n  \"email\": \"longtv@galaxy.vn\",\n  \"phoneNumber\": \"0905222333\",\n  \"dateOfBirth\": \"2003-08-20\",\n  \"gender\": \"MALE\",\n  \"citizenId\": \"048099002233\",\n  \"address\": \"Bình Thạnh, TP. Hồ Chí Minh\",\n  \"cinemaId\": {{cinemaId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.4 Cập nhật thông tin nhân viên (Multipart - bật field avatar nếu muốn đổi ảnh)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "fullName",
+                  "value": "Trần Văn Long",
+                  "type": "text"
+                },
+                {
+                  "key": "address",
+                  "value": "Bình Thạnh, TP. Hồ Chí Minh",
+                  "type": "text"
+                },
+                {
+                  "key": "avatar",
+                  "type": "file",
+                  "src": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.5 Sửa thông tin gửi kèm password bị chặn (400 INVALID_REQUEST)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('errorCode = INVALID_REQUEST', () => pm.expect(json.errorCode).to.eql('INVALID_REQUEST'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"NewSecret@456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Cập nhật mật khẩu nhân viên",
+      "item": [
+        {
+          "name": "3.1 Sai mật khẩu hiện tại (400 CURRENT_PASSWORD_INVALID)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('errorCode = CURRENT_PASSWORD_INVALID', () => pm.expect(json.errorCode).to.eql('CURRENT_PASSWORD_INVALID'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"WrongPass@1\",\n  \"newPassword\": \"{{newPassword}}\",\n  \"confirmPassword\": \"{{newPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}", "password"]
+            }
+          }
+        },
+        {
+          "name": "3.2 Mật khẩu mới yếu (400 VALIDATION_ERROR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('errorCode = VALIDATION_ERROR', () => pm.expect(json.errorCode).to.eql('VALIDATION_ERROR'));",
+                  "pm.test('Có lỗi trường newPassword', () => pm.expect(json.errors).to.have.property('newPassword'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{currentPassword}}\",\n  \"newPassword\": \"weak\",\n  \"confirmPassword\": \"weak\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}", "password"]
+            }
+          }
+        },
+        {
+          "name": "3.3 Mật khẩu mới trùng mật khẩu cũ (400 VALIDATION_ERROR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('errorCode = VALIDATION_ERROR', () => pm.expect(json.errorCode).to.eql('VALIDATION_ERROR'));",
+                  "pm.test('Có lỗi trường newPassword', () => pm.expect(json.errors).to.have.property('newPassword'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{currentPassword}}\",\n  \"newPassword\": \"{{currentPassword}}\",\n  \"confirmPassword\": \"{{currentPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}", "password"]
+            }
+          }
+        },
+        {
+          "name": "3.4 Xác nhận mật khẩu không khớp (400 VALIDATION_ERROR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "const json = pm.response.json();",
+                  "pm.test('errorCode = VALIDATION_ERROR', () => pm.expect(json.errorCode).to.eql('VALIDATION_ERROR'));",
+                  "pm.test('Có lỗi trường confirmPassword', () => pm.expect(json.errors).to.have.property('confirmPassword'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{currentPassword}}\",\n  \"newPassword\": \"{{newPassword}}\",\n  \"confirmPassword\": \"Mismatch@456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}", "password"]
+            }
+          }
+        },
+        {
+          "name": "3.5 Nhân viên không tồn tại (404 EMPLOYEE_NOT_FOUND)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));",
+                  "const json = pm.response.json();",
+                  "pm.test('errorCode = EMPLOYEE_NOT_FOUND', () => pm.expect(json.errorCode).to.eql('EMPLOYEE_NOT_FOUND'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{currentPassword}}\",\n  \"newPassword\": \"{{newPassword}}\",\n  \"confirmPassword\": \"{{newPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/999999/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "999999", "password"]
+            }
+          }
+        },
+        {
+          "name": "3.6 Chưa đăng nhập (401 UNAUTHORIZED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "const json = pm.response.json();",
+                  "pm.test('errorCode = UNAUTHORIZED', () => pm.expect(json.errorCode).to.eql('UNAUTHORIZED'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{currentPassword}}\",\n  \"newPassword\": \"{{newPassword}}\",\n  \"confirmPassword\": \"{{newPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}", "password"]
+            }
+          }
+        },
+        {
+          "name": "3.7 Đổi mật khẩu thành công (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('code = 200', () => pm.expect(json.code).to.eql(200));",
+                  "pm.test('Không trả password', () => pm.expect(pm.response.text()).to.not.include(pm.collectionVariables.get('newPassword')));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{currentPassword}}\",\n  \"newPassword\": \"{{newPassword}}\",\n  \"confirmPassword\": \"{{newPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/employees/{{employeeId}}/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "employees", "{{employeeId}}", "password"]
+            }
+          }
+        },
+        {
+          "name": "3.8 Đăng nhập Nhân viên bằng mật khẩu mới (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Có accessToken', () => pm.expect(json.data.accessToken).to.be.a('string').and.not.empty);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{employeeUsername}}\",\n  \"password\": \"{{newPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
