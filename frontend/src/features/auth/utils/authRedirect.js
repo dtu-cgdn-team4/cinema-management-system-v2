@@ -4,12 +4,13 @@
  */
 export function getPostLoginRedirectPath(user, requestedPath) {
   const role = user?.roleCode || user?.role;
-  const defaultPath =
-    role === 'ADMIN'
-      ? '/admin/movies'
-      : role === 'STAFF' || role === 'NHAN_VIEN'
-        ? '/staff/bookings'
-        : '/';
+  const isAdmin = role === 'ADMIN';
+  const isStaff = role === 'STAFF' || role === 'NHAN_VIEN';
+  const defaultPath = isAdmin
+    ? '/admin/movies'
+    : isStaff
+      ? '/staff/bookings'
+      : '/';
 
   if (
     typeof requestedPath === 'string' &&
@@ -19,6 +20,14 @@ export function getPostLoginRedirectPath(user, requestedPath) {
     !requestedPath.startsWith('/dang-nhap') &&
     !requestedPath.startsWith('/login')
   ) {
+    const isAdminRoute = requestedPath === '/admin' || requestedPath.startsWith('/admin/');
+    const isStaffRoute = requestedPath === '/staff' || requestedPath.startsWith('/staff/');
+    if (isAdminRoute && !isAdmin) {
+      return defaultPath;
+    }
+    if (isStaffRoute && !isStaff) {
+      return defaultPath;
+    }
     return requestedPath;
   }
 

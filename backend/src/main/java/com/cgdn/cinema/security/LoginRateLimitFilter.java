@@ -26,6 +26,7 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
     private static final long WINDOW_MILLIS = 60_000L;
     private static final long WINDOW_NANOS = WINDOW_MILLIS * 1_000_000L;
     private static final int CLEANUP_INTERVAL = 256;
+    private static final int MAX_TRACKED_IPS = 10_000;
 
     private final ObjectMapper objectMapper;
     private final Map<String, RequestWindow> windows = new ConcurrentHashMap<>();
@@ -52,6 +53,14 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
         }
 
         String key = clientIp;
+        if (!windows.containsKey(key) && windows.size() >= MAX_TRACKED_IPS) {
+            removeExpiredWindows(now);
+            if (windows.size() >= MAX_TRACKED_IPS) {
+                writeTooManyRequests(response, 60L);
+                return;
+            }
+        }
+
         AtomicReference<RequestDecision> decisionReference = new AtomicReference<>();
         windows.compute(key, (ip, window) -> {
             RequestWindow current = window == null ? new RequestWindow() : window;
@@ -68,17 +77,21 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
         response.setHeader("X-RateLimit-Remaining", String.valueOf(decision.remaining()));
 
         if (!decision.allowed()) {
-            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-            response.setHeader("Retry-After", String.valueOf(decision.retryAfterSeconds()));
-            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-            objectMapper.writeValue(response.getOutputStream(), ApiResponse.error(
-                    HttpStatus.TOO_MANY_REQUESTS.value(),
-                    "RATE_LIMIT_EXCEEDED",
-                    "Bạn đã gửi quá nhiều yêu cầu đăng nhập. Vui lòng thử lại sau."));
+            writeTooManyRequests(response, decision.retryAfterSeconds());
             return;
         }
         filterChain.doFilter(request, response);
+    }
+
+    private void writeTooManyRequests(HttpServletResponse response, long retryAfterSeconds) throws IOException {
+        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        response.setHeader("Retry-After", String.valueOf(retryAfterSeconds));
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        objectMapper.writeValue(response.getOutputStream(), ApiResponse.error(
+                HttpStatus.TOO_MANY_REQUESTS.value(),
+                "RATE_LIMIT_EXCEEDED",
+                "Bạn đã gửi quá nhiều yêu cầu đăng nhập. Vui lòng thử lại sau."));
     }
 
     private void removeExpiredWindows(long now) {
