@@ -1,0 +1,49 @@
+name: Deploy Backend to Render
+
+on:
+  workflow_run:
+    workflows: ["Cinema CMS - CI Pipeline"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-deploy-main
+  cancel-in-progress: false
+
+jobs:
+  trigger-render-deploy:
+    name: Trigger Render Deploy Hook
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.event == 'push'
+      )
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Kiểm tra secret RENDER_DEPLOY_HOOK_URL
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::error::Thiếu GitHub Actions secret RENDER_DEPLOY_HOOK_URL. Vui lòng thêm secret này trong Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Kích hoạt Render Deploy (nhánh main)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          http_code=$(curl -sS -o /dev/null -w "%{http_code}" -X POST "$RENDER_DEPLOY_HOOK_URL")
+          echo "Render Deploy Hook trả về HTTP $http_code"
+          if [ "$http_code" -lt 200 ] || [ "$http_code" -ge 300 ]; then
+            echo "::error::Kích hoạt Render Deploy thất bại (HTTP $http_code)."
+            exit 1
+          fi
+          echo "Đã gửi yêu cầu deploy bản main mới nhất lên Render thành công."
