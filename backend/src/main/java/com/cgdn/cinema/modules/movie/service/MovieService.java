@@ -638,6 +638,7 @@ public class MovieService {
         movie.setProductionCompany(payload.getHangSanXuat().trim());
         movie.setDirector(payload.getDaoDien().trim());
         movie.setDuration(payload.getThoiLuong());
+        movie.setFormat(payload.getPhienBan());
         movie.setAgeRating(payload.getNhanTuoi() != null
                 ? payload.getNhanTuoi()
                 : (movie.getAgeRating() != null ? movie.getAgeRating() : AgeRating.P));
@@ -674,7 +675,7 @@ public class MovieService {
                 .nhanTuoi(movie.getAgeRating().name())
                 .ngayKhoiChieu(movie.getReleaseDate())
                 .ngayKetThuc(movie.getEndDate())
-                .dinhDang("2D")
+                .dinhDang(movie.getFormat())
                 .tongSuatChieu(tongSuatChieu)
                 .trangThaiHienThi(resolveDisplayStatus(movie))
                 .trangThai(movie.getStatus())

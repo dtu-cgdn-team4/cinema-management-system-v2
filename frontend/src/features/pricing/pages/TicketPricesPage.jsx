@@ -15,7 +15,7 @@ const PERIODS = [
 const SEAT_INFO = {
   THUONG: { name: 'Ghế thường', description: 'Thoải mái cho mọi hành trình', badge: 'Phổ biến', image: standardSeatsImage },
   VIP: { name: 'Ghế VIP', description: 'Không gian rộng rãi, vị trí đẹp', badge: 'Được yêu thích', image: vipSeatsImage },
-  DOI: { name: 'Ghế đôi', description: 'Không gian riêng tư dành cho hai người', badge: 'Cho 2 khách', image: coupleSeatsImage },
+  GHE_DOI: { name: 'Ghế đôi', description: 'Không gian riêng tư dành cho hai người', badge: 'Cho 2 khách', image: coupleSeatsImage },
 };
 
 const formatVnd = (amount) => amount == null
@@ -121,7 +121,7 @@ export default function TicketPricesPage() {
                   className="mb-3 h-40 w-full rounded-xl object-cover sm:h-44"
                   loading="lazy"
                 />
-                <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${type === 'VIP' ? 'bg-amber-400/10 text-amber-300' : type === 'DOI' ? 'bg-rose-400/10 text-rose-300' : 'bg-emerald-400/10 text-emerald-300'}`}>{seat.badge}</span>
+                <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${type === 'VIP' ? 'bg-amber-400/10 text-amber-300' : type === 'GHE_DOI' ? 'bg-rose-400/10 text-rose-300' : 'bg-emerald-400/10 text-emerald-300'}`}>{seat.badge}</span>
                 <div className="mt-2 flex items-end justify-between gap-3">
                   <div>
                     <h2 className="text-sm font-bold">{seat.name}</h2>

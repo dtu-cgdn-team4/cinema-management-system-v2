@@ -91,7 +91,7 @@ class MovieDetailPageIntegrationTest {
                 .andExpect(jsonPath("$.data.rooms[0].format").value("2D"))
                 .andExpect(jsonPath("$.data.rooms[0].prices[*].seatType", contains("THUONG", "VIP")))
                 .andExpect(jsonPath("$.data.rooms[0].prices[0].amount").value(50000))
-                .andExpect(jsonPath("$.data.rooms[0].prices[1].amount").value(70004))
+                .andExpect(jsonPath("$.data.rooms[0].prices[1].amount").value(74000))
                 .andExpect(jsonPath("$.data.rooms[0].showtimes[*].id", contains(9316, 9302, 9301, 9315)))
                 .andExpect(jsonPath("$.data.rooms[0].showtimes[1].totalSeats").value(8))
                 .andExpect(jsonPath("$.data.rooms[0].showtimes[1].availableSeats").value(4))
@@ -119,7 +119,7 @@ class MovieDetailPageIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.rooms", hasSize(1)))
                 .andExpect(jsonPath("$.data.rooms[0].prices[0].amount").value(65000))
-                .andExpect(jsonPath("$.data.rooms[0].prices[1].amount").value(70005))
+                .andExpect(jsonPath("$.data.rooms[0].prices[1].amount").value(75000))
                 .andExpect(jsonPath("$.data.rooms[0].showtimes[*].id", contains(9314, 9313)));
     }
 

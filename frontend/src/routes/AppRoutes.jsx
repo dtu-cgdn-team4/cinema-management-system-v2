@@ -43,6 +43,8 @@ const TicketPricesPage = lazy(() => import("@/features/pricing/pages/TicketPrice
 const AdminPromotionListPage = lazy(() => import("@/features/promotions/pages/AdminPromotionListPage"));
 const AdminPromotionCreatePage = lazy(() => import("@/features/promotions/pages/AdminPromotionCreatePage"));
 const AdminPromotionEditPage = lazy(() => import("@/features/promotions/pages/AdminPromotionEditPage"));
+const AdminTicketPriceListPage = lazy(() => import("@/features/pricing/pages/AdminTicketPriceListPage"));
+const AdminTicketPriceEditPage = lazy(() => import("@/features/pricing/pages/AdminTicketPriceEditPage"));
 
 const RouteLoadingFallback = () => (
   <div className="flex min-h-[50vh] items-center justify-center text-sm text-[#9d9ea5]">
@@ -340,6 +342,23 @@ export default function AppRoutes() {
         element={
           <AdminRoute>
             <AdminPromotionEditPage />
+          </AdminRoute>
+        }
+      />
+
+      <Route
+        path="/admin/ticket-prices"
+        element={
+          <AdminRoute>
+            <AdminTicketPriceListPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/ticket-prices/:id/edit"
+        element={
+          <AdminRoute>
+            <AdminTicketPriceEditPage />
           </AdminRoute>
         }
       />

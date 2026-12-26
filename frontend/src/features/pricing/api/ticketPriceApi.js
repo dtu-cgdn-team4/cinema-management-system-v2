@@ -1,4 +1,9 @@
-import apiClient from '../../../services/apiClient';
+import apiClient from '@/services/apiClient';
 
-/** Weekly public ticket prices used by the customer price page. */
+export const ticketPriceApi = {
+  getAll: (signal) => apiClient.get('/admin/ticket-prices', { signal }),
+  getById: (id, signal) => apiClient.get(`/admin/ticket-prices/${encodeURIComponent(id)}`, { signal }),
+  update: (id, payload) => apiClient.put(`/admin/ticket-prices/${encodeURIComponent(id)}`, payload),
+};
+
 export const getTicketPrices = (config) => apiClient.get('/prices', config);

@@ -52,7 +52,4 @@ VALUES
     (9607, 9302, 9510, 'DA_THANH_TOAN', NULL),
     (9608, 9310, 9510, 'DA_THANH_TOAN', NULL);
 
-DELETE FROM bang_gia WHERE loai_ghe = 'VIP';
-INSERT INTO bang_gia (thu_trong_tuan, loai_ghe, gia)
-VALUES (1, 'VIP', 70001), (2, 'VIP', 70002), (3, 'VIP', 70003), (4, 'VIP', 70004),
-       (5, 'VIP', 70005), (6, 'VIP', 70006), (7, 'VIP', 70007);
+UPDATE bang_gia_tuan SET gia = 70000 + 1000 * thu_trong_tuan WHERE loai_ghe = 'VIP';

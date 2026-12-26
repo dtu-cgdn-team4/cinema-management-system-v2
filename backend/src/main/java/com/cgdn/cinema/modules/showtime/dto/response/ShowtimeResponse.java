@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 public record ShowtimeResponse(
         Long id,
         Long movieId,
+        String format,
         Long cinemaId,
         String cinemaName,
         LocalDateTime startTime,
