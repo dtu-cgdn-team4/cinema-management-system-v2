@@ -64,7 +64,7 @@ public class BookingCheckoutService {
         Map<Long, Seat> roomSeats = roomService.getSeats(showtime.room().id()).stream()
                 .collect(Collectors.toMap(Seat::getId, Function.identity()));
         DayOfWeek showDay = showtime.startTime().getDayOfWeek();
-        Map<SeatType, Long> prices = pricingService.getPricesForDay(showDay);
+        Map<SeatType, Long> prices = pricingService.getPricesForDay(showtime.startTime().getDayOfWeek());
         List<BookingCheckoutResponse.Seat> seats = new ArrayList<>();
         for (SeatHold hold : holds) {
             Seat seat = roomSeats.get(hold.getSeatId());

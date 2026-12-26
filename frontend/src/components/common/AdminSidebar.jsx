@@ -1,5 +1,6 @@
 import {
   Armchair,
+  BadgeDollarSign,
   ChartNoAxesCombined,
   Clapperboard,
   ContactRound,
@@ -15,6 +16,7 @@ import BrandLogo from './BrandLogo';
 const ADMIN_NAV_ITEMS = [
   { key: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard, path: '/admin/dashboard' },
   { key: 'movies', label: 'Phim', icon: Clapperboard, path: '/admin/movies' },
+  { key: 'ticket-prices', label: 'Giá vé', icon: BadgeDollarSign, path: '/admin/ticket-prices' },
   { key: 'bookings', label: 'Đặt vé', icon: Ticket, path: '/admin/bookings' },
   { key: 'promotions', label: 'Khuyến mãi', icon: Ticket, path: '/admin/promotions' },
   { key: 'rooms', label: 'Phòng chiếu', icon: Armchair, path: '/admin/rooms' },

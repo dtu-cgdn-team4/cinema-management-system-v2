@@ -4,6 +4,7 @@ import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.List;
 import java.util.stream.Collectors;
 import com.cgdn.cinema.common.enums.SeatType;
 import com.cgdn.cinema.modules.pricing.entity.TicketPrice;
@@ -22,10 +23,11 @@ public class PricingService {
 
     /** Read-only catalog for the customer-facing ticket price page. */
     public TicketPriceListResponse getTicketPriceList() {
+        var weeklyPrices = ticketPriceRepository.findAll();
         var days = new ArrayList<TicketPriceListResponse.DayPrice>(7);
         for (DayOfWeek day : DayOfWeek.values()) {
             days.add(new TicketPriceListResponse.DayPrice(
-                    day.getValue(), dayName(day), getPricesForDay(day)));
+                    day.getValue(), dayName(day), pricesForDay(day, weeklyPrices)));
         }
         return new TicketPriceListResponse(days);
     }
@@ -44,17 +46,22 @@ public class PricingService {
 
     /** Giá theo thứ trong tuần của một loại ghế (Q&A #34: khung giờ không ảnh hưởng giá). */
     public Map<DayOfWeek, Long> getPricesByDay(SeatType seatType) {
-        return ticketPriceRepository.findBySeatType(seatType).stream()
-                .collect(Collectors.toMap(p -> DayOfWeek.of(p.getDayOfWeek()), p -> p.getPrice().longValue()));
+        return ticketPriceRepository.findAll().stream()
+                .filter(row -> row.getSeatType() == seatType)
+                .collect(Collectors.toMap(p -> DayOfWeek.of(p.getDayOfWeek()), p -> p.getPrice().longValueExact()));
     }
 
     /** Giá từng loại ghế trong một ngày. */
     public Map<SeatType, Long> getPricesForDay(DayOfWeek day) {
+        return pricesForDay(day, ticketPriceRepository.findByDayOfWeek(day.getValue()));
+    }
+
+    private Map<SeatType, Long> pricesForDay(DayOfWeek day, List<TicketPrice> rows) {
         Map<SeatType, Long> prices = new EnumMap<>(SeatType.class);
-        ticketPriceRepository.findAll().stream()
+        rows.stream()
                 .filter(p -> p.getDayOfWeek() == day.getValue())
-                .forEach(p -> prices.put(p.getSeatType(), p.getPrice().longValue()));
-        for (SeatType seatType : SeatType.values()) {
+                .forEach(p -> prices.put(p.getSeatType(), p.getPrice().longValueExact()));
+        for (SeatType seatType : List.of(SeatType.THUONG, SeatType.VIP, SeatType.GHE_DOI)) {
             if (!prices.containsKey(seatType)) {
                 throw new IllegalStateException(
                         "Thiếu cấu hình giá ghế " + seatType + " cho thứ " + day.getValue());

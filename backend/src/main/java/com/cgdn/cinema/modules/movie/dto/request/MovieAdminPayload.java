@@ -20,6 +20,8 @@ public interface MovieAdminPayload {
 
     Integer getThoiLuong();
 
+    String getPhienBan();
+
     AgeRating getNhanTuoi();
 
     String getTrailerUrl();

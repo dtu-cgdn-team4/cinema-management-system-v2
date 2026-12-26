@@ -18,7 +18,7 @@ import org.hibernate.type.SqlTypes;
 @Getter
 @Setter
 @Entity
-@Table(name = "bang_gia")
+@Table(name = "bang_gia_tuan")
 public class TicketPrice {
 
     @Id

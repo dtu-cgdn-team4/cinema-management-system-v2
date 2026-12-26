@@ -40,6 +40,9 @@ public class Movie {
     @Column(name = "thoi_luong")
     private Integer duration;
 
+    @Column(name = "phien_ban", nullable = false, length = 2)
+    private String format = "2D";
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "nhan_tuoi")

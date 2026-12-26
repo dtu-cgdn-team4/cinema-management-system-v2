@@ -1,12 +1,12 @@
 package com.cgdn.cinema.security;
 
-import com.cgdn.cinema.common.response.ApiResponse;
-import com.cgdn.cinema.exception.ErrorCode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import com.cgdn.cinema.common.response.ApiResponse;
+import com.cgdn.cinema.exception.ErrorCode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -34,6 +34,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.jwtTokenProvider = jwtTokenProvider;
         this.userDetailsService = userDetailsService;
         this.objectMapper = objectMapper;
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return "GET".equalsIgnoreCase(request.getMethod())
+                && ("/api/v1/ticket-prices".equals(request.getServletPath())
+                || "/api/v1/prices".equals(request.getServletPath()));
     }
 
     @Override

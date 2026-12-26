@@ -73,7 +73,7 @@ public interface MovieDetailRepository extends Repository<MovieDetailEntity, Lon
     @Query(value = """
             select distinct seat.phong_chieu_id as roomId, seat.loai_ghe as seatType, price.gia as amount
             from ghe seat
-            left join bang_gia price on price.loai_ghe = seat.loai_ghe
+            left join bang_gia_tuan price on price.loai_ghe = seat.loai_ghe
                                    and price.thu_trong_tuan = :dayOfWeek
             where seat.phong_chieu_id in (:roomIds) and seat.trang_thai = 1
             order by seat.phong_chieu_id, seat.loai_ghe
