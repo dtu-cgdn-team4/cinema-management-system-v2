@@ -12,6 +12,7 @@ public class JwtProperties {
     private long expirationMs = 900000L;
     private long refreshExpirationMs = 604800000L;
     private boolean refreshCookieSecure;
+    private String refreshCookieSameSite = "Lax";
 
     public String getSecret() {
         return secret;
@@ -43,6 +44,14 @@ public class JwtProperties {
 
     public void setRefreshCookieSecure(boolean refreshCookieSecure) {
         this.refreshCookieSecure = refreshCookieSecure;
+    }
+
+    public String getRefreshCookieSameSite() {
+        return refreshCookieSameSite;
+    }
+
+    public void setRefreshCookieSameSite(String refreshCookieSameSite) {
+        this.refreshCookieSameSite = refreshCookieSameSite;
     }
 }
 
